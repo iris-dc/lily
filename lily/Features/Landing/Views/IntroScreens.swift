@@ -157,6 +157,7 @@ private struct TapPulse: View {
     }
 }
 
+#if DEBUG
 #Preview("Screens") {
     let events = IntroFixtures.events(now: .now)
     ScrollView {
@@ -169,3 +170,4 @@ private struct TapPulse: View {
     }
     .background(Color.lilySurface)
 }
+#endif

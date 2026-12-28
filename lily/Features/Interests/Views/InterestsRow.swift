@@ -20,9 +20,11 @@ struct InterestsRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         InterestsRow(store: AppDependencies.makeMock().profile) {}
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

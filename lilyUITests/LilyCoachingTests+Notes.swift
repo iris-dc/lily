@@ -1,7 +1,6 @@
 import XCTest
 
-/// The coach's side of a finished session's notes, against the mock coach's world. A test in an extension is
-/// discovered only when `@objc`.
+/// The coach's side of a finished session's notes, against the mock coach's world.
 extension LilyCoachingTests {
     private static let workedOn = "We worked on the serve toss."
     private static let toPractise = "Fifty tosses a day."

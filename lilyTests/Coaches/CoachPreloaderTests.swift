@@ -106,7 +106,7 @@ struct CoachPreloaderTests {
 
     /// A guest has no bookings to open, and a coach whose account is gone has no page.
     @Test func aGuestAndADeletedCoachAskForNothing() async {
-        preloader.preload(coachesOf: [booking("b1", with: .fixture(id: "coach-3", deleted: true))])
+        preloader.preload(coachesOf: [booking("b1", with: .fixture(id: "coach-3")).withCoachGone()])
         identity.currentUserID = nil
         preloader.preload(coachesOf: [booking("b2", with: marta)])
         await drain()

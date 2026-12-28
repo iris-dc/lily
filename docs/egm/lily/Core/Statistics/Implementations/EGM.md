@@ -51,3 +51,9 @@ app target's default isolation.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Statistics`)
+
+- **2026-12-26, the low bucket (T3).** `maxBuffered` (`AppConfig.Statistics.maxBuffered`, 50) is Laurel's
+  `statistics.max-batch-size`: a flush posts the whole buffer as one body, which is therefore never refused for
+  its length. It is no retry buffer: a failed post is dropped
+  [`lily/Core/Statistics/Implementations/RemoteInteractionRecorder.swift:RemoteInteractionRecorder`]. Test
+  (unrun): `RemoteInteractionRecorderTests.aFlushNeverPostsMoreThanTheBackendTakes`.

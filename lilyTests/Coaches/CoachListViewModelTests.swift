@@ -252,4 +252,21 @@ struct CoachListViewModelTests {
         viewModel.replace(.fixture(id: "stranger"))
         #expect(viewModel.coaches == [rated], "the backend's order cannot be guessed, so nobody is added")
     }
+
+    /// A booking was just made on the coach's page, which read the next free start after it; the list reloads
+    /// for the same change and the backend's hint still names the start that was taken. The page's stands.
+    @Test func aListAnswerWithinTheMinuteDoesNotTakeBackTheStartThePageRead() async {
+        let taken = Date(timeIntervalSince1970: 1_800_010_000)
+        let next = taken.addingTimeInterval(3 * .hour)
+        harness.repository.listed = [marta.read(nextFreeAt: taken, includingHours: true), jonas]
+        let viewModel = harness.makeViewModel()
+        await viewModel.load()
+
+        viewModel.replace(marta.read(nextFreeAt: next, includingHours: true))
+        harness.changes.recordChange()
+        await viewModel.loadIfStale()
+
+        #expect(requests.count == 2 && viewModel.coaches.first?.nextFreeAt == next)
+        #expect(viewModel.coaches.last == jonas)
+    }
 }

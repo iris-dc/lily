@@ -29,12 +29,13 @@ struct RealtimeSessionControllerTests {
         #expect(harness.groups.requestedScopes == [.mine], "the resume protocol reloads Mine once")
     }
 
-    /// The token is sent by the transport; a signed-in user without one stays off the socket rather than 401-ing.
+    /// The token is sent by the transport; a signed-in user without one stays off the socket rather than 401-ing,
+    /// and the connect is tried again along the backoff (`RealtimeFirstConnectTests`).
     @Test func aSignedInUserWithoutATokenStaysDisconnected() async {
         let harness = RealtimeHarness(tokens: FakeAuthTokenProvider(token: nil))
         await harness.connect()
         #expect(harness.transport.connectCount == 0 && harness.controller.state == .disconnected)
-        #expect(harness.sleep.held.isEmpty, "a first connect's missing token arms no timer")
+        #expect(harness.sleep.held.count == 1, "one retry waits, nothing loops")
     }
 
     @Test func suspendClosesAndResumeReopensWithAFreshMineLoad() async {
@@ -248,7 +249,7 @@ struct RealtimeSessionControllerTests {
 
     @Test func consumersLeaveNoContinuationBehind() async {
         let harness = RealtimeHarness()
-        let stream = harness.controller.envelopes(for: "g1")
+        let stream = harness.controller.news(for: "g1")
         let reader = Task { for await _ in stream {} }
         await settle(until: { harness.controller.consumers.count == 1 })
 

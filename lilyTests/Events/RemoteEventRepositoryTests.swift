@@ -110,6 +110,46 @@ struct RemoteEventRepositoryTests {
         #expect(client.requests.allSatisfy { $0.body == nil && $0.queryItems.isEmpty })
     }
 
+    /// The host's removal deletes the person's own row under the participants; the answer is the game as the host
+    /// now sees it.
+    @Test func removeParticipantDeletesThePersonsRow() async throws {
+        client.responses = [event]
+
+        let answered = try await repository.removeParticipant(eventId: "evt_01J", userId: "sub-2")
+
+        #expect(answered == event)
+        let request = try #require(client.requests.first)
+        #expect(request.method == .delete && request.path == "/api/events/evt_01J/participants/sub-2")
+        #expect(request.body == nil && request.queryItems.isEmpty)
+    }
+
+    /// Three codes speak of the game on these routes: `NOT_A_PARTICIPANT` on a removal is about the person
+    /// removed, `EVENT_STARTED` on a removal closes the removals (on an invite it closes the invites), `BANNED` on
+    /// a join is the host's removal. Everything else keeps its meaning, and a leave's `NOT_A_PARTICIPANT` stays
+    /// the caller's own.
+    @Test func theRosterRoutesRestateThreeCodes() async {
+        func coded(_ status: Int, _ code: String) -> APIError {
+            .http(status: status, body: APIErrorBody(code: code, message: "m"))
+        }
+        let removal: [(APIError, AppError)] = [(coded(409, "NOT_A_PARTICIPANT"), .eventRemoval(.alreadyOut)),
+                                               (coded(409, "EVENT_STARTED"), .eventRemoval(.gameBegan)),
+                                               (coded(403, "NOT_HOST"), .notHost),
+                                               (coded(409, "HOST_CANNOT_LEAVE"), .hostCannotLeave),
+                                               (coded(404, "EVENT_NOT_FOUND"), .eventNotFound),
+                                               (coded(409, "TRY_AGAIN"), .tryAgain),
+                                               (.http(status: 500, body: nil), .participationFailed)]
+        for (error, expected) in removal {
+            client.error = error
+            await #expect(throws: expected) { try await repository.removeParticipant(eventId: "e", userId: "u") }
+        }
+        client.error = coded(403, "BANNED")
+        await #expect(throws: AppError.eventRemoval(.removedByHost)) { try await repository.join(eventId: "e") }
+        client.error = coded(409, "NOT_A_PARTICIPANT")
+        await #expect(throws: AppError.notAParticipant) { try await repository.leave(eventId: "e") }
+        client.error = coded(404, "EVENT_NOT_FOUND")
+        await #expect(throws: AppError.eventNotFound) { try await repository.leave(eventId: "e") }
+    }
+
     /// The list comes as `{items}` without a cursor; the contract sample is the backend's, host first.
     @Test func participantsGetTheParticipantsResourceAndUnwrapTheItems() async throws {
         let page = try ContractSamples.decode(Page<EventParticipant>.self, from: ContractSamples.eventParticipants)

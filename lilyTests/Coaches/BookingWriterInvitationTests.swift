@@ -58,18 +58,22 @@ struct BookingWriterInvitationTests {
         #expect(logger.count(in: .coaches, at: .info, mentioning: "landed despite") == 1)
     }
 
-    /// The word filter refuses the message: nothing is approved, the popup says why, and the refusal is a state
-    /// the sheet expects, logged at warning and never read back.
-    @Test func aMessageTheWordFilterRefusesApprovesNothing() async {
+    /// A refusal that says nothing of the request (one write too many) approves nothing: the popup says why,
+    /// and it is a state the sheet expects, logged at warning and never read back. The message itself is never
+    /// a reason: it is stored as written.
+    @Test func aRefusalThatIsNoNewsOfTheRequestApprovesNothing() async {
         let booking = seedReceived()
-        repository.writeError = AppError.contentRejected
+        let refusal = AppError.rateLimited(retryAfter: 60)
+        repository.writeError = refusal
 
         #expect(await writer.approve(booking, message: Self.message) == nil)
 
-        #expect(harness.errorCenter.current?.error == .contentRejected && repository.lookedUpIDs.isEmpty)
+        #expect(harness.errorCenter.current?.error == refusal && repository.lookedUpIDs.isEmpty)
         #expect(repository.stored["r1"]?.status == .pending && harness.changes.version == 0)
         #expect(logger.count(in: .coaches, at: .warning, mentioning: "Approving booking r1 failed") == 1)
         #expect(logger.count(in: .coaches, at: .error) == 0)
+        #expect(refusal.isBookingRefusal && !refusal.saysTheBookingMoved)
+        // A link in a request's note or a review's text is refused the same way.
         #expect(AppError.contentRejected.isBookingRefusal && !AppError.contentRejected.saysTheBookingMoved)
     }
 

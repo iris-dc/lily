@@ -86,7 +86,7 @@ struct ActivitySessionTests {
 
     /// A coach whose account is gone reads as the tombstone, as on every other row of theirs.
     @Test func aDeletedCoachReadsAsTheTombstone() {
-        let gone = Booking.fixture(coach: .fixture(deleted: true)).approving(at: Self.start - .day)
+        let gone = Booking.fixture().withCoachGone().approving(at: Self.start - .day)
 
         let row = ActivitySession(booking: gone, role: .booker)
 

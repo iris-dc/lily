@@ -19,4 +19,10 @@ final class RemoteDeviceRepository: DeviceRepository {
                                                        logPath: AppConfig.API.Paths.device(token: AppConfig.Push.redactedToken))
         return try await client.send(request, failingWith: .unknown)
     }
+
+    func unregisterAll(before moment: Date) async throws {
+        var request = APIRequest<NoContent>.delete(AppConfig.API.Paths.devices)
+        request.queryItems = [URLQueryItem(name: AppConfig.API.Query.before, value: APIJSONCoding.instantText(moment))]
+        _ = try await client.send(request, failingWith: .unknown)
+    }
 }

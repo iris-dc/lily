@@ -10,6 +10,9 @@ struct EventCardList: View {
     var horizontalPadding: CGFloat = DesignTokens.Layout.screenMargin
     /// Inside a readable column (a group's detail) the list keeps one column on every width.
     var singleColumn = false
+    /// Told when the list's last card shows, so a list that comes a page at a time asks for its next page there;
+    /// `nil` for a list that is whole.
+    var onReachEnd: (() -> Void)?
 
     var body: some View {
         AdaptiveCardGrid(data: events, singleColumn: singleColumn) { event in
@@ -18,6 +21,9 @@ struct EventCardList: View {
             }
             .buttonStyle(.plain)
             .lilyHoverable()
+            .onAppear {
+                if event.id == events.last?.id { onReachEnd?() }
+            }
         }
         .padding(.horizontal, horizontalPadding)
     }

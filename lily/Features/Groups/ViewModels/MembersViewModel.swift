@@ -149,9 +149,14 @@ final class MembersViewModel {
 
     /// One action at a time; the gate repeats a `TRY_AGAIN` once, keeps a dismissed screen quiet and sends a failure
     /// to the popup. Every action is safe to repeat, so a refusal needs no second-guessing: the next load shows the
-    /// roster as it is.
+    /// roster as it is. An action asked for while another is out is not sent, and says so: the row menus stay live
+    /// during a write, and a confirmed removal must not be lost without a word.
     private func act(_ name: String, _ change: () async throws -> Void) async {
-        guard !isBusy else { return }
+        guard !isBusy else {
+            logger.warning(.groups, "\(name) in group \(group.id) held: another roster write is still out")
+            errorCenter.report(AppError.tryAgain)
+            return
+        }
         isBusy = true
         defer { isBusy = false }
         await gate.run("\(name) in group \(group.id)", change)

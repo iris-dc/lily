@@ -24,6 +24,24 @@ nonisolated extension AccessibilityIdentifiers {
     /// The pinned bar's chat and invite circles.
     static let tournamentActionChat = "tournament-action-chat"
     static let tournamentActionInvite = "tournament-action-invite"
+    /// The chat of a tournament past registration: the menu's leave, the bar's way back where the chat was, and
+    /// the organiser's removal on a player's row.
+    static let tournamentLeaveChat = "tournament-leave-chat"
+    static let tournamentRejoinChat = "tournament-rejoin-chat"
+    static let tournamentRemoveFromChat = "tournament-remove-from-chat"
+    /// The organiser's way back for a player they took out: the menu's list of them, a row of it with its
+    /// button, and the item on that player's row in the roster.
+    static let tournamentChatRemovals = "tournament-chat-removals"
+    static let tournamentChatRemovalsList = "tournament-chat-removals-list"
+    static let tournamentLetBackIntoChat = "tournament-let-back-into-chat"
+
+    static func tournamentChatRemoval(_ userID: String) -> String {
+        "tournament-chat-removal-\(userID)"
+    }
+
+    static func tournamentChatRemovalLetBack(_ userID: String) -> String {
+        "tournament-chat-removal-let-back-\(userID)"
+    }
     /// The bracket, the standings table and the matches list, each containing its cells or rows.
     static let tournamentBracket = "tournament-bracket"
     static let tournamentStandings = "tournament-standings"
@@ -36,6 +54,7 @@ nonisolated extension AccessibilityIdentifiers {
     static let matchDispute = "match-dispute"
     static let matchRecord = "match-record"
     static let matchWalkover = "match-walkover"
+    static let matchCorrect = "match-correct"
     /// The organiser's schedule: the link on the match sheet, then the time, the place and its map row, Save and Clear.
     static let matchSchedule = "match-schedule"
     static let matchScheduleTime = "match-schedule-time"

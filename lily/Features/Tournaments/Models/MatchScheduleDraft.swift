@@ -30,7 +30,7 @@ nonisolated struct MatchScheduleDraft: Equatable, Sendable {
         latest = max(InstantWindow.forms.latest(now: now), proposed)
     }
 
-    var trimmedLocationName: String { locationName.trimmed }
+    var trimmedLocationName: String { locationName.asName }
 
     /// What keeps the time from being sent: the backend takes the stored time unchanged or one inside its window,
     /// and a picker that reaches a stored time outside the window also offers the times between the two.

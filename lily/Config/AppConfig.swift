@@ -47,7 +47,8 @@ nonisolated enum AppConfig {
         static let nearlyFullRatio = 0.75
         /// Events the landing's Explore miniature draws, the mock feed's first ones.
         static let introSampleEventCount = 3
-        /// Distance choices in the Explore filter, in metres from the reference point, and the one applied by default.
+        /// The radius the Explore filter starts from, in metres from the reference point; the slider's ends are in
+        /// `AppConfig+Events.swift`.
         static let defaultFilterRadiusMeters: Double = 10_000
         /// Length of the date range the filter proposes when dates are switched on.
         static let defaultFilterDateSpanDays = 7
@@ -80,12 +81,9 @@ nonisolated enum AppConfig {
         /// What an edit is held to beyond `Creation`'s limits. The backend requires only the future, so a host fixing
         /// the place of a game that starts in ten minutes is not told to move the start as well.
         enum Editing {
-            /// An edit's start must lie this far ahead of the device clock: enough for the round trip and clock skew,
-            /// so the backend still sees the future when the request lands and Save never earns its 400.
+            /// A start an edit moves lies this far ahead of the device clock, a game's and a tournament's alike:
+            /// room for the round trip and clock skew, so the backend still sees the future and Save earns no 400.
             static let startMargin: TimeInterval = 60
-            /// What a tournament edit needs beyond the future: nothing. `TournamentDraft.Rules.editing` reads it, and
-            /// its backend has no future check.
-            static let minimumLeadTime: TimeInterval = 0
         }
     }
 
@@ -97,6 +95,9 @@ nonisolated enum AppConfig {
         /// A failed load is not retried by a reappearing tab before this has passed, so switching tabs while the
         /// backend is down neither hammers it nor repeats the popup; pull-to-refresh is not held back.
         static let retryAfterFailure: TimeInterval = 10
+        /// How long the caller's rooms wait after a chat line moved one before their snapshot is written: lines
+        /// come in bursts, and each write is a whole encode and a file on the main actor.
+        static let snapshotQuiet: Duration = .seconds(2)
         /// Where the tabs' lists keep their last answer under `Caches/`, one JSON file per list and caller, for the
         /// first frame of the next launch (`ListSnapshotStore`).
         static let snapshotDirectoryName = "ListSnapshots"
@@ -151,7 +152,8 @@ nonisolated enum AppConfig {
         static let animationsResumeFallback: TimeInterval = 3
     }
 
-    /// The Laurel backend. Paths are relative to `baseURL`; the request shapes are documented in the README.
+    /// The Laurel backend. Paths are relative to `baseURL`; what each route takes and answers is described in
+    /// `docs/notes/auth-and-backend.md`.
     enum API {
         /// Plain HTTP needs no ATS exception here: ATS exempts unqualified host names.
         static let localBaseURL = URL(string: "http://localhost:8080")!
@@ -170,14 +172,15 @@ nonisolated enum AppConfig {
         /// The longest `Retry-After` of a `TRY_AGAIN` the one automatic repeat sits out; a longer one fails the write.
         static let tryAgainLaterMaxWait: TimeInterval = 15
         /// Debug builds identify the signed-in user to the local backend with `Headers.localUserID` (it runs without
-        /// Cognito). Release builds never send it; they will carry a Cognito token instead.
+        /// Cognito). Release builds never send it: the Cognito access token is what says who is calling.
         #if DEBUG
         static let sendsLocalUserHeader = true
         #else
         static let sendsLocalUserHeader = false
         #endif
 
-        /// A rejected or missing token; the backend sends no body with it, so the status alone must be recognised.
+        /// A rejected or missing token. Laurel's own refusal carries `{code: UNAUTHENTICATED}`, the balancer's or a
+        /// proxy's carries none, so the status alone must be recognised.
         static let unauthorizedStatus = 401
         /// The backend's rate limit; recognised by status too, in case the `{code, message}` body is missing.
         static let rateLimitedStatus = 429
@@ -224,25 +227,11 @@ nonisolated enum AppConfig {
         }
     }
 
-    /// Usage statistics a signed-in user's taps produce (`POST /api/interactions`); guests send nothing.
-    enum Statistics {
-        /// Buffered interactions are sent as soon as this many have gathered.
-        static let batchSize = 10
-        /// A smaller batch is sent this long after its first interaction.
-        static let flushDelay: Duration = .seconds(30)
-        /// Beyond this the oldest buffered interaction is dropped: a backend that stays down must not grow memory.
-        static let maxBuffered = 100
-        /// A sign-out flushes what is buffered while the Bearer still goes out, and waits for it this long at most: a
-        /// stalled network must not hold the sign-out (`API.requestTimeout` is 15 s).
-        static let signOutFlushTimeout: Duration = .seconds(3)
-        /// The most type names a `filter_applied` carries, the backend's `FilterSummaryDto.MAX_TYPES`: a longer list is
-        /// a `400 VALIDATION_FAILED` for the whole batch, which the recorder drops without retry, so `EventType.known`
-        /// must stay within it.
-        static let maxFilterTypes = 48
-    }
-
     /// Process arguments recognised at launch (used by UI tests). Debug builds only: `AppDependencies` reads them
-    /// when `isHonored` is true, so a release build cannot be started as a guest or on mock data from the outside.
+    /// when `isHonored` is true, so a release build cannot be started on mock data or against another backend
+    /// from the outside. Foundation's own argument domain is another matter: `UserDefaults.standard` reads
+    /// `-<key> <value>` in every configuration, so a stored choice (the language, the cached session's kind) can
+    /// still be set for one run; the pool settles a session named that way, and requests carry its token alone.
     enum LaunchArguments {
         #if DEBUG
         static let isHonored = true
@@ -267,8 +256,8 @@ nonisolated enum AppConfig {
         /// With the mock events, the first list load fails with a network error and every later one answers, so the
         /// root error popup and the list's failed state can be walked without a backend.
         static let mockEventsFail = "-mock-events-fail"
-        /// Keeps every error popup up until it is dismissed instead of letting it fade after `ErrorPopup.autoDismissDelay`,
-        /// so a UI test on a slow runner finds the popup it provoked rather than the place it just left.
+        /// Keeps every error popup up until it is dismissed instead of letting it fade by itself (`ErrorPopup`: after
+        /// `autoDismissDelay` at the least), so a UI test on a slow runner finds the popup it provoked, not the place it left.
         static let holdPopups = "-hold-popups"
         /// Freezes the aurora on its first frame, as Reduce Motion does: the 30 fps mesh and grain keep the simulator's
         /// compositor at two fifths of a core on a Mac and starve a runner that renders in software.

@@ -25,7 +25,8 @@ struct SettingsConfigTests {
     @Test func everyDeletionConsequenceSymbolExists() {
         for name in [Symbols.deletionGroupsTransferring, Symbols.deletionGroupsDeleted,
                      Symbols.deletionEventsCancelled, Symbols.deletionEntriesWithdrawn,
-                     Symbols.deletionTournamentsCancelled, Symbols.deletionMessages] {
+                     Symbols.deletionTournamentsCancelled, Symbols.deletionBookingsCancelled,
+                     Symbols.deletionPacksClosed, Symbols.deletionMessages] {
             #expect(UIImage(systemName: name) != nil, "no SF Symbol named \(name)")
         }
     }
@@ -35,7 +36,8 @@ struct SettingsConfigTests {
         let copy = [Copy.title, Copy.approximate, Copy.messagesSentence, Copy.irreversible, Copy.dialogTitle,
                     Copy.confirmAction, Copy.deleting, Copy.deletedTitle, Copy.deletedMessage,
                     Copy.groupsTransferring(2), Copy.groupsDeleted(2), Copy.eventsCancelled(2),
-                    Copy.entriesWithdrawn(2), Copy.tournamentsCancelled(2)]
+                    Copy.entriesWithdrawn(2), Copy.tournamentsCancelled(2), Copy.bookingsCancelled(2),
+                    Copy.packsClosed(2)]
         #expect(Set(copy).count == copy.count, "every key reads its own text")
         for text in copy {
             #expect(!text.isEmpty)

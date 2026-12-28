@@ -31,6 +31,27 @@ struct CoachingScheduleTruthTests {
         }
     }
 
+    /// "Show these hours" draws the gap as rows at once: the grid is kept per week and minute, so the kept one
+    /// goes with the tap, not with the minute.
+    @Test func aGapThatIsExpandedIsDrawnAsRowsAtOnce() async throws {
+        harness.open([HoursInterval("09:00", "12:00")])
+        let viewModel = await harness.makeLoadedViewModel()
+        let before = try #require(viewModel.grid)
+        let gaps = before.lines(within: AppConfig.Coaches.scheduleEditorRows).compactMap { line -> ClosedRange<ClockTime>? in
+            if case .gap(let range) = line { return range }
+            return nil
+        }
+        let gap = try #require(gaps.last, "the hours after the open ones are one mark")
+        let builds = viewModel.gridBuilds
+        #expect(!before.rows.contains(gap.lowerBound) && !before.rows.contains(gap.upperBound))
+
+        viewModel.expand(gap)
+
+        let after = try #require(viewModel.grid)
+        #expect(after.rows.contains(gap.lowerBound) && after.rows.contains(gap.upperBound), "in the same minute")
+        #expect(viewModel.gridBuilds == builds + 1, "built once more, for the tap")
+    }
+
     /// The hours the coach just discarded are no base for an edit: a tap while the reset is out writes nothing.
     @Test func aTapWhileADayIsBeingResetWritesNothing() async {
         harness.open([HoursInterval("09:00", "12:00")])

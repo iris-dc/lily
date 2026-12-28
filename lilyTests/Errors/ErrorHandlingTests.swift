@@ -69,7 +69,8 @@ struct ErrorMessageMapperTests {
         #expect(ErrorMessageMapper.message(for: .inviteeAlreadyJoined).title == "They're already in this event")
         #expect(ErrorMessageMapper.message(for: .cannotInviteToEvent).title == "Only players can invite")
         #expect(ErrorMessageMapper.message(for: .eventInviteLimit).title == "Can't invite more people")
-        #expect(ErrorMessageMapper.message(for: .eventInviteLimit).body == "This event has invited as many people as it can.")
+        #expect(ErrorMessageMapper.message(for: .eventInviteLimit).body
+                == "This event has invited as many people as it can, or isn't taking new people at the moment.")
     }
 
     /// The room behind an event or a tournament can be unavailable — a backend that predates it, or a room the
@@ -105,9 +106,6 @@ struct ErrorMessageMapperTests {
         #expect(ErrorMessageMapper.message(for: .groupCreationFailed).title == "Couldn't create your group")
         #expect(ErrorMessageMapper.message(for: .inviteExpired).title == "Invite expired")
         #expect(ErrorMessageMapper.message(for: .messageSendFailed).title == "Not sent")
-        #expect(ErrorMessageMapper.message(for: .termsRequired)
-                == ErrorMessage(title: "The terms of use changed", body: "Please try again in a moment."),
-                "the refusal laurel retired (2026-11-08) keeps transitional copy, never an acceptance prompt")
         #expect(ErrorMessageMapper.message(for: .replyTargetNotFound)
                 == ErrorMessage(title: "That message is gone", body: "It was deleted before your reply was sent."))
         #expect(ErrorMessageMapper.message(for: .membershipLimitReached).body.contains("\(AppConfig.Groups.maxMemberships)"))
@@ -157,8 +155,8 @@ struct ErrorMessageMapperTests {
     @Test func peopleErrorsHaveTheirOwnTitles() {
         #expect(ErrorMessageMapper.message(for: .profileUnavailable).title == "Couldn't load this profile")
         #expect(ErrorMessageMapper.message(for: .conversationFailed).title == "Couldn't start the conversation")
-        #expect(ErrorMessageMapper.message(for: .conversationLimit).title == "You have too many conversations")
-        #expect(ErrorMessageMapper.message(for: .conversationLimit).body.contains("\(AppConfig.People.maxConversations)"))
+        #expect(ErrorMessageMapper.message(for: .conversationLimit).title == "You can't start more conversations")
+        #expect(ErrorMessageMapper.message(for: .conversationLimit).body.hasPrefix("You've started 200 conversations, the most"))
     }
 
     @Test func providerFailureNamesProvider() {

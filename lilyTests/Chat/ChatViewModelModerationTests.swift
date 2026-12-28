@@ -85,13 +85,4 @@ struct ChatViewModelModerationTests {
         #expect(harness.chatLogs(.error).isEmpty)
         #expect(messageIDs(in: viewModel.rows) == ["m1", "m2", "m3"])
     }
-
-    @Test func aMessagesReportTargetNamesTheMessageAndTheRoom() {
-        let viewModel = RealtimeHarness().makeChatViewModel(for: group)
-
-        let target = viewModel.reportTarget(for: m1)
-
-        #expect(target == .message(id: "m1", groupID: "g"))
-        #expect(target.kind == .message && target.groupID == "g")
-    }
 }

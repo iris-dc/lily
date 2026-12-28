@@ -264,14 +264,4 @@ struct GroupDetailViewModelTests {
 
         #expect(harness.presentedError == nil && harness.logs().isEmpty)
     }
-
-    @Test func termsRequiredReachesThePopupWithoutARefetch() async {
-        let viewModel = harness.makeGroupDetailViewModel(.fixture(id: "g"))
-        harness.repository.actionError = AppError.termsRequired
-
-        await viewModel.join()
-
-        #expect(harness.presentedError == .termsRequired)
-        #expect(harness.repository.fetchedGroupIDs.isEmpty)
-    }
 }

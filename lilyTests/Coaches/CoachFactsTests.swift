@@ -42,6 +42,19 @@ struct CoachFactsTests {
         #expect(trialAndTwo.priceLine?.contains(AppBranding.Coaches.Find.from(AppBranding.Events.free)) == false)
     }
 
+    /// Amounts in two currencies are not compared: each currency names its own lowest, in the order the offers
+    /// name them, and "from" stands only where that currency has something dearer.
+    @Test func offersInTwoCurrenciesAreNotComparedByAmount() {
+        let zloty = CoachOffer(id: "pl", name: "Lesson", minutes: 60, price: Price(amount: 150, currencyCode: "PLN"), packs: nil)
+        let longer = CoachOffer(id: "pl2", name: "Long", minutes: 90, price: Price(amount: 220, currencyCode: "PLN"), packs: nil)
+        let euro = CoachOffer.fixture(id: "eu", euros: 40)
+        let (inZloty, inEuros) = (Price(amount: 150, currencyCode: "PLN").text, Price(amount: 40, currencyCode: "EUR").text)
+
+        #expect(Coach.fixture(offers: [zloty, euro, longer]).priceLine
+            == "\(AppBranding.Coaches.Find.from(inZloty)) · \(inEuros)", "the 150 zł offer is named, not hidden behind €40")
+        #expect(Coach.fixture(offers: [euro, zloty]).priceLine == "\(inEuros) · \(inZloty)", "neither has a dearer one")
+    }
+
     @Test func anOfferSaysItsPriceAndItsLength() {
         #expect(CoachOffer.fixture(euros: 45).priceText == Price(amount: 45, currencyCode: "EUR").text)
         #expect(CoachOffer.fixture(euros: nil).priceText == AppBranding.Events.free)
@@ -62,13 +75,6 @@ struct CoachFactsTests {
         #expect(edge == Self.text(saturday, LilyTheme.DateStyles.weekdayTime))
         #expect(later == Self.text(nextSunday, LilyTheme.DateStyles.dayTime))
         #expect(later != Self.text(nextSunday, LilyTheme.DateStyles.weekdayTime), "the two forms differ")
-    }
-
-    /// The stored name is a snapshot; the card, the hero and the page's title all read this one.
-    @Test func aDeletedCoachIsShownAsTheDeletedUser() {
-        #expect(Coach.fixture().shownName == "Marta Kowalska")
-        #expect(Coach.fixture(deleted: false).shownName == "Marta Kowalska")
-        #expect(Coach.fixture(deleted: true).shownName == AppBranding.DeletedUser.name)
     }
 
     @Test func aCoachWithNoFreeStartSaysSo() {

@@ -21,7 +21,7 @@ final class SystemRowContent {
         switch message.kind {
         case .eventCreated:
             let title = message.eventId.flatMap { linked.events[$0]?.title } ?? AppBranding.Chat.eventCreatedFallbackTitle
-            return AppBranding.Chat.eventCreated(by: message.senderName, title: title)
+            return AppBranding.Chat.eventCreated(by: message.shownSenderName, title: title)
         case .tournamentStarted:
             return AppBranding.Chat.tournamentStarted(format: linkedTournament(for: message)?.format)
         case .matchResult:
@@ -43,12 +43,14 @@ final class SystemRowContent {
         }
     }
 
-    /// "Marta pinned «…»" from the quote the note carries; a quote without words reads as its placeholder.
+    /// "Marta pinned «…»" from the quote the note carries; a quote without words reads as its placeholder, and
+    /// one whose message is gone as "Message deleted". Whoever pinned it is named as every row names its sender:
+    /// "Deleted user" once their account is gone, never the name the backend stored in its place.
     private func pinnedText(for message: ChatMessage) -> String {
         guard let quote = message.replyTo, !quote.displayText.isEmpty else {
-            return AppBranding.Chat.messagePinned(by: message.senderName)
+            return AppBranding.Chat.messagePinned(by: message.shownSenderName)
         }
-        return AppBranding.Chat.messagePinned(by: message.senderName, excerpt: quote.displayText)
+        return AppBranding.Chat.messagePinned(by: message.shownSenderName, excerpt: quote.displayText)
     }
 
     /// Fetches what a row needs to word itself (a game's title, a started tournament's format). Quiet on failure: the

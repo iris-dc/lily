@@ -66,10 +66,28 @@ nonisolated struct CreateEntryPayload: Encodable, Equatable, Sendable {
     let name: String?
 }
 
-/// Body of `PUT .../matches/{matchId}/result`.
+/// Body of `PUT .../matches/{matchId}/result`, and of `POST .../matches/{matchId}/confirm`, where it names the
+/// score its sender saw.
 nonisolated struct MatchResultPayload: Encodable, Equatable, Sendable {
     let scoreA: Int
     let scoreB: Int
+}
+
+/// Body of `PUT .../matches/{matchId}/correction`: a score or a winner by walkover, never both; the absent half is
+/// omitted.
+nonisolated struct MatchCorrectionPayload: Encodable, Equatable, Sendable {
+    let scoreA: Int?
+    let scoreB: Int?
+    let winnerEntryId: String?
+
+    init(_ correction: MatchCorrection) {
+        switch correction {
+        case let .score(scoreA, scoreB):
+            (self.scoreA, self.scoreB, winnerEntryId) = (scoreA, scoreB, nil)
+        case let .walkover(winnerEntryID):
+            (scoreA, scoreB, winnerEntryId) = (nil, nil, winnerEntryID)
+        }
+    }
 }
 
 /// Body of `POST .../matches/{matchId}/walkover`.
@@ -88,7 +106,9 @@ nonisolated struct MatchSchedulePayload: Encodable, Equatable, Sendable {
     }
 }
 
-/// Body of `POST .../entries/{entryId}/members/manual`: the hand-added player's name.
+/// Body of `POST .../entries/{entryId}/members/manual`: the hand-added player's name, and the id the add chose
+/// for them, so the backend adds one player however often the add is sent.
 nonisolated struct ManualMemberPayload: Encodable, Equatable, Sendable {
     let name: String
+    let clientMemberId: String
 }

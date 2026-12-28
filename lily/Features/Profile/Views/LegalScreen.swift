@@ -47,6 +47,7 @@ struct LegalScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         LegalScreen(title: AppBranding.Moderation.privacyLink,
@@ -54,3 +55,4 @@ struct LegalScreen: View {
                     sections: AppBranding.Privacy.sections)
     }
 }
+#endif

@@ -80,6 +80,12 @@ before the app was last away. The count is this directory's; the rule that reads
   `StayCounter` modifier, which reads `\.scenePhase`. It stands once, on the root view
   (`lily/App/AppRootView.swift:AppRootView`).
 
+- `ReadStamp` (`lily/Core/Changes/ReadStamp.swift:ReadStamp`, 2026-12-25, review findings XB-05 and LE-03): `nonisolated
+  struct: Equatable, Sendable` of `version: Int` (a `ChangeTracker` count), `stay: Int` (`AppStays.current`) and
+  `at: Date`; `staleness(at current: ReadStamp, staleAfter: TimeInterval = AppConfig.Lists.staleAfter) -> String?`
+  (`ReadStamp.swift:ReadStamp.staleness`). What a screen's copy of one thing was read for; the one user is the
+  tournament detail ([`../../Features/Tournaments/ViewModels/EGM.md`](../../Features/Tournaments/ViewModels/EGM.md)).
+
 ## Invariants
 
 - `ContentFreshness.stalenessReason` answers, in order: `"never loaded"` (or `"retry after failure"` when a load failed
@@ -95,12 +101,29 @@ before the app was last away. The count is this directory's; the rule that reads
   `acknowledge(version:after:)` is for the one change that moved the counter from `previous` to `version`: it stamps
   the content only when the loaded version is `previous`, so content that was already behind (a change recorded
   elsewhere and not read yet, or nothing loaded at all) stays stale and the next `decision` still answers
-  `"changed elsewhere"` or `"never loaded"`. A store that records a change for its own write on the counter it is
-  judged by takes the counter before and after and calls this one (`MyBookingsStore.apply`, its one caller).
-  `MyCoachStore` is judged by a counter of its own (`ownChanges`, since 2026-12-08), on which its save records
-  nothing: it calls the plain form with the version taken before the save was sent, since the answer is the whole
-  coach as the backend held it then (`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save`)
-  (`ContentFreshness.swift:acknowledge(version:after:)`, `StoreLoader.swift:acknowledge(version:after:)`).
+  `"changed elsewhere"` or `"never loaded"`. Whoever records a change for its own write on the counter it is
+  judged by takes the counter before and after and calls this one. The callers, by rule (the entry named
+  `MyBookingsStore.apply` as "its one caller" and said the coach's save "records nothing" until 2026-12-26;
+  neither was so by then):
+  - an own write on the judged counter, the feature's shared one: `MyBookingsStore.apply(_:)`, and
+    `MyPacksStore.apply(_:)` and `countSession(_:was:sentAfter:recordedAfter:)`
+    (`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.apply`,
+    `lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.apply`, `MyPacksStore.countSession`);
+  - an own write on a private counter while a read of the same thing may be out: `MyCoachStore` is judged by a
+    counter of its own (`ownChanges`, since 2026-12-08). Its save and its photo writes first call the plain form
+    with the version taken before the write was sent, since the answer is the whole coach as the backend held
+    it then, and then record the write on `ownChanges` and call this form: a read that left before the write
+    and answers after it is dropped and runs once more, and with none out the store stays current. The usual
+    invitation's save, whose answer is one field, records and calls this form alone
+    (`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save`,
+    `lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.writePhotos`,
+    `lily/Features/Coaches/State/MyCoachStore+Invitation.swift:MyCoachStore.saveInvitation`);
+  - a view model's own write, on its own `ContentFreshness`: `CoachingDashboardViewModel.write(on:_:)` calls
+    this form only when its write moved the shared counter by exactly one, so a change that arrived while the
+    write was out is still owed a read
+    (`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.write`).
+  A new store copies the rule that fits its counter, never "the plain form alone" for a write a read can
+  overtake (`ContentFreshness.swift:acknowledge(version:after:)`, `StoreLoader.swift:acknowledge(version:after:)`).
 - `ListState`: `.content` whenever not empty; else `.loading` during the initial load; else `.failed` when the load
   failed, else `.empty`. A failed reload keeps what is on screen (`ListState.swift:init(isInitialLoad:isEmpty:loadFailed:)`).
 - `LoadPhase` carries no rule: the mapping from a state is its owner's, and an owner that can never be gone never
@@ -152,6 +175,12 @@ before the app was last away. The count is this directory's; the rule that reads
   `onChange` for a page under a pushed chat), so a page that counted the app's leaving itself would never hear of one
   that happened while it was covered, and would take its old copy for fresh on the way back
   (`lily/Core/Changes/AppStays.swift:View.countsStays`).
+
+- **2026-12-25.** A copy stamped with a `ReadStamp` is owed a read at `current` when, in this order, the change
+  count differs ("changed elsewhere"), the stay differs ("read before the app's last return"), or `current.at` is
+  `staleAfter` or more after the stamp's `at` ("older than TTL"); else `staleness` is `nil`
+  (`ReadStamp.swift:ReadStamp.staleness`). The type asks nothing by itself and runs no timer: a screen holds its
+  stamp against the stamp of the occasion it is asked on.
 
 ## Side Effects
 
@@ -224,3 +253,14 @@ before the app was last away. The count is this directory's; the rule that reads
   once by the time it shows again), and
   `CoachesRootReturnHostedTests.theCallersLoadsRunAgainWhenTheAppComesBackToTheRoot`. Not pinned by a test: that
   `AppRootView` mounts the modifier (no test hosts the root view). The gate: the merge gate of 2026-12-18.
+
+- **2026-12-25.** `ReadStampTests` (`lilyTests/Changes/ReadStampTests.swift`): each reason, the TTL's boundary, and
+  the order in which reasons are named.
+
+- **2026-12-26, the low bucket (T3).** `ContentFreshness`: a `now` before the stamp (a device clock set back) is stale, reason
+  "clock moved back", and ends the wait after a failure
+  [`lily/Core/Changes/ContentFreshness.swift:ContentFreshness.stalenessReason(now:version:userID:position:)`,
+  `ContentFreshness.isWaitingToRetry(now:version:userID:)`]. New `PendingEntryFlag(list:snapshots:)`:
+  `isPending(_:)` and `set(_:for:)` keep one Bool per user under `list` in the session's snapshots; held by
+  `InterestsPrompt` and `PremiumWelcome` [`lily/Core/Changes/PendingEntryFlag.swift:PendingEntryFlag`]. Tests
+  (unrun): `ContentFreshnessTests.aClockThatMovedBackMakesContentStaleAndEndsTheCooldown`.

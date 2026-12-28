@@ -1,13 +1,11 @@
 import SwiftUI
 
 /// The long-press menu of a bubble, drawing what `MessageMenuItems` decided: Reply, Copy, Pin or Unpin, Retract vote,
-/// Delete, and for another member's live message Report and Block, which the transcript presents through `onReport` and
-/// `onBlock`.
+/// Delete, and for another member's live message Block, which the transcript presents through `onBlock`.
 struct MessageContextMenu: View {
     let items: MessageMenuItems
     let row: MessageRow
     let viewModel: ChatViewModel
-    let onReport: () -> Void
     let onBlock: () -> Void
 
     private typealias Copy = AppBranding.Chat
@@ -39,10 +37,6 @@ struct MessageContextMenu: View {
             Button(Copy.deleteMessage, systemImage: DesignTokens.Symbols.delete, role: .destructive) {
                 Task { await viewModel.delete(message) }
             }
-        }
-        if items.offers(.report) {
-            Button(AppBranding.Moderation.reportMessage, systemImage: DesignTokens.Symbols.report, action: onReport)
-                .accessibilityIdentifier(AccessibilityIdentifiers.messageReport)
         }
         if items.offers(.block) {
             Button(AppBranding.Moderation.block, systemImage: DesignTokens.Symbols.block, role: .destructive, action: onBlock)

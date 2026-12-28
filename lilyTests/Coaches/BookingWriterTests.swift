@@ -65,6 +65,22 @@ struct BookingWriterTests {
         #expect(harness.errorCenter.current?.error == .bookingRequestFailed && store.bookings.count == 1)
     }
 
+    /// The earlier sending under this id landed with another note, and this one's answer is lost as well. The
+    /// booking the look finds is not this request: the caller is told what the backend tells the same resend,
+    /// their bookings are read again, and nothing counts as sent.
+    @Test func aLookedUpBookingWithOtherDetailsIsNoReplay() async {
+        let id = "b00c1e00-0000-4000-8000-000000000001"
+        repository.stored[id] = Booking.fixture(id: id, note: "First note")
+        repository.writeError = AppError.network
+
+        #expect(await writer.request(.fixture(note: "Changed my mind")) == nil)
+
+        #expect(repository.lookedUpIDs == [id] && harness.errorCenter.current?.error == .bookingAlreadyRequested)
+        #expect(repository.listedRoles == [.booker] && store.bookings.map(\.note) == ["First note"])
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "landed") == 0, "it is no replay")
+        #expect(logger.count(in: .coaches, at: .warning, mentioning: "earlier sending", id) == 1)
+    }
+
     /// A start that was just taken is reported, and the grids behind are told to reload.
     @Test func aTakenStartIsReportedAndInvalidatesTheGrid() async {
         repository.writeError = AppError.slotUnavailable

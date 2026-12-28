@@ -20,19 +20,21 @@ final class EventListViewModel {
     @ObservationIgnored var startedFromSnapshot = false
     /// Bumped by `clear()`: a load still out when the session ended must not end the next caller's load or reload.
     @ObservationIgnored private var loadGeneration = 0
+    /// Where the caller's own games stand between pages, kept by the `+Paging` file.
+    var paging = OwnGamesPaging()
 
     /// Shared with the filter and freshness extensions in the sibling files, hence not `private`.
     let recorder: any InteractionRecorder
     let now: () -> Date
-    private let logger: any Logging
+    let logger: any Logging
     /// What the wait for the first fix sleeps on; injected so a test moves it by hand.
     private let sleep: Sleep
     let scope: EventScope
-    private let repository: any EventRepository
+    let repository: any EventRepository
     let identity: any IdentityProvider
     private let locationService: any LocationService
     let changes: ChangeTracker
-    private let errorCenter: ErrorCenter
+    let errorCenter: ErrorCenter
     /// Where every filter change is kept for the next launch; a no-op for the lists that start from `.everything`.
     private let filterStore: any EventFilterStore
     /// Where the list's last answer is kept for the first frame of the next launch; a no-op for a list that is no tab's.
@@ -77,7 +79,7 @@ final class EventListViewModel {
     /// The list and its snapshot, under the caller the content belongs to: an answer under the caller it was requested
     /// for (a guest's landing after a sign-in is the guest's, not the new user's, who is reloaded by caller), a local
     /// change under the caller who made it. `isJoined` and Home's own games are one caller's.
-    private func keep(_ next: [SportEvent], for userID: String?) {
+    func keep(_ next: [SportEvent], for userID: String?) {
         events = next
         snapshots.save(next, for: ListSnapshotKey(list: scope.snapshotList, userID: userID))
     }
@@ -134,6 +136,7 @@ final class EventListViewModel {
             logger.debug(.cache, "Events for scope \(scope): \(reason) while loading; reloading")
             await load()
         }
+        await loadMoreIfOwed()
     }
 
     /// Takes the event the detail screen just changed, so the list is right on the way back without a round trip:
@@ -154,6 +157,7 @@ final class EventListViewModel {
             Self.insertByStart(event, into: &next)
         }
         keep(next, for: identity.currentUserID)
+        noteOwnWrite(event)
         recordOwnChange("Event \(event.id) replaced in scope \(scope)")
     }
 
@@ -181,6 +185,7 @@ final class EventListViewModel {
             break
         }
         keep(next, for: identity.currentUserID)
+        noteOwnWrite(event)
         recordOwnChange("Event \(event.id) added to scope \(scope)")
     }
 
@@ -193,24 +198,20 @@ final class EventListViewModel {
         events = []
         startedFromSnapshot = false
         freshness.reset()
+        paging.startOver()
     }
 
-    /// Whether a list in start order lists `event`, held or not: Home the caller's own games, a group's Events that
-    /// group's games (one the caller left stays). Explore's relevance order cannot be guessed on device, so it never
-    /// takes a game it does not hold.
+    /// Whether a list in start order lists `event`, held or not: Home the caller's own games that have not begun, a
+    /// group's Events that group's games (one the caller left stays). Explore's relevance order cannot be guessed on
+    /// device, so it never takes a game it does not hold.
     private func listsByStart(_ event: SportEvent) -> Bool {
         switch scope {
         case .upcoming: false
-        case .joined: event.participates
+        case .joined: event.participates && startsAhead(event)
         // The history is fetched when its screen opens, never grown on device.
         case .past: false
         case .group(let id): event.group?.id == id
         }
-    }
-
-    /// Into a local copy where a change has more than one step, so the list (and its snapshot) is written once.
-    private static func insertByStart(_ event: SportEvent, into events: inout [SportEvent]) {
-        events.insert(event, at: events.firstIndex { $0.startsAt > event.startsAt } ?? events.endIndex)
     }
 
     /// This list already shows the change it applied; every other list reloads on its next appearance.
@@ -264,12 +265,12 @@ final class EventListViewModel {
         let version = changes.version
         let userID = identity.currentUserID
         do {
-            let loaded = try await repository.events(in: scope, near: position)
+            let answer = try await firstAnswer(near: position)
             guard userID == nil || identity.currentUserID == userID else {
                 logger.debug(.cache, "Events for scope \(scope) answered for a caller who signed out; dropped")
                 return false
             }
-            keep(loaded, for: userID)
+            keep(settled(answer), for: userID)
             freshness.recordSuccess(at: now(), version: version, userID: userID, position: position)
             logger.info(.events, "Loaded \(events.count) events for scope \(scope); with position: \(position != nil)")
             return true

@@ -243,6 +243,9 @@ nonisolated enum EventScope: Hashable, Sendable {
         }
     }
 
+    /// The caller's own games come a page at a time; Explore and a group's games are whole lists.
+    var isPaged: Bool { self == .joined || self == .past }
+
     /// The list's name in its snapshot's file (`ListSnapshotKey`).
     var snapshotList: String {
         switch self {

@@ -19,8 +19,8 @@ struct ScreenTitle: View {
     }
 }
 
-/// The line under a `ScreenTitle`, on its own for a screen that makes that line a link (the event detail's host).
-struct ScreenSubtitle: View {
+/// The line under a `ScreenTitle`.
+private struct ScreenSubtitle: View {
     let text: String
 
     var body: some View {

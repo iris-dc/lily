@@ -90,7 +90,7 @@ final class LilyIPadTests: LilyUITestCase {
         selectHomeSegment("Groups")
         let tile = app.buttons[MockIDs.kickersRow]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(tile.label.contains(" km") || tile.label.contains(" m"),
+        XCTAssertTrue(waitForDistance(to: "Görlitzer Park", on: tile),
                       "the tile shows the distance from the mock position: \(tile.label)")
     }
 
@@ -128,9 +128,11 @@ final class LilyIPadTests: LilyUITestCase {
         XCTAssertFalse(app.otherElements["chats-nothing-chosen"].exists)
 
         XCUIDevice.shared.orientation = .landscapeLeft
+        waitForOrientation(landscape: true)
         XCTAssertTrue(composer.waitForExistence(timeout: 5), "the room survives a rotation")
         XCTAssertTrue(kickers.waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .portrait
+        waitForOrientation(landscape: false)
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
     }
 

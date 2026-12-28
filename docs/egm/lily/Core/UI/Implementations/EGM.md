@@ -34,7 +34,12 @@ environment by `AppRootView`.
     [link], applicationActivities: nil)`
     [`lily/Core/UI/Implementations/WindowShareStage.swift:WindowShareStage.activitySheet(for:)`].
   - `static func keyWindow() -> UIWindow?`: the key window among the connected window scenes
-    [`lily/Core/UI/Implementations/WindowShareStage.swift:WindowShareStage.keyWindow()`].
+    [`lily/Core/UI/Implementations/WindowShareStage.swift:WindowShareStage.keyWindow()`] (gone by 2026-12-26:
+    `window(of:)` takes the anchor's window, else the injected `frontWindow`).
+
+- **2026-12-25** (LG1-06, LH-03). `SystemScreenReader`: `isRunning` is `UIAccessibility.isVoiceOverRunning`;
+  `announce` posts an `AccessibilityNotification.Announcement` of high priority
+  (`lily/Core/UI/Implementations/SystemScreenReader.swift:SystemScreenReader`).
 
 ## Invariants
 
@@ -107,3 +112,6 @@ environment by `AppRootView`.
   on the first tap with `ShareLink` too), so no automated check fails with the old control put back; the proof
   is a phone on iOS 27. No UI walk taps behind a presentation in flight (XCUITest waits for the app to idle);
   the hosted suite covers that with plain controllers, not with `UIActivityViewController`.
+
+- **2026-12-26, the low bucket (T3).** `WindowShareStage.keyWindow()` is gone: the front window is
+  `UIApplication.shared.keySceneWindow` [`lily/Core/UI/Implementations/WindowShareStage.swift:WindowShareStage`].

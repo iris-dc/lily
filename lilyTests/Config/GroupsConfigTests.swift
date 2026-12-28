@@ -28,8 +28,6 @@ struct GroupsConfigTests {
     @Test func moderationPaths() {
         #expect(Paths.reports == "/api/reports")
         #expect(Paths.block(userID: "u1") == "/api/blocks/u1")
-        #expect(AppConfig.Moderation.termsURL.absoluteString == "https://api.iskra.red/terms")
-        #expect(AppConfig.Moderation.privacyURL.absoluteString == "https://api.iskra.red/privacy")
     }
 
     /// The three forms and the contact sheet read one declaration per shared hint, so each catalog key has one home.

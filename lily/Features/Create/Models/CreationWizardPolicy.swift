@@ -37,7 +37,7 @@ nonisolated enum CreationWizardPolicy {
         let kindsOffered: [CreationKind]
         /// The seed, normalized: a kind the flags do not offer is dropped, and a seed without one takes the first
         /// offered kind (the event), so the wizard always knows its kind and opens on that kind's first step — the
-        /// menu owns the choice (the kind page left with the owner's third design round, 2026-11-11).
+        /// menu owns the choice (the wizard has no kind page).
         let seed: CreationSeed
         /// The flags the opening was decided under, carried so the step lists derive from the same context — the
         /// event flow's hosting-group page follows the groups flag (`CreationSteps.eventSteps(opening:)`).

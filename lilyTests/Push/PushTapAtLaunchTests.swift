@@ -111,8 +111,8 @@ struct PushTapAtLaunchTests {
         #expect(session.auth.restoreCount == 1 && launch.controller.state == .signedIn(TestFixtures.user))
     }
 
-    /// With the check answered a tap waits for nothing more, and nobody signed in keeps it.
-    @Test func aTapAfterTheCheckOpensAtOnceAndWaitsWhereNobodyIsSignedIn() async {
+    /// With the check answered a tap waits for nothing more, and where nobody is signed in it is dropped.
+    @Test func aTapAfterTheCheckOpensAtOnceAndIsDroppedWhereNobodyIsSignedIn() async {
         let launch = launch(cached: .signedIn(TestFixtures.session), pool: TestFixtures.session)
         session.auth.releaseRequests()
         await launch.sync.restore()
@@ -124,6 +124,6 @@ struct PushTapAtLaunchTests {
         await launch.controller.signOut()
         push.relay.notificationTapped(.event(id: "e1"))
         await drain()
-        #expect(push.coordinator.pendingTap == .event(id: "e1") && push.events.fetchedEventIDs == ["e1"])
+        #expect(push.coordinator.pendingTap == nil && push.events.fetchedEventIDs == ["e1"])
     }
 }

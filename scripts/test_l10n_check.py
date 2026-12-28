@@ -127,6 +127,43 @@ class TranslationProblemsTests(unittest.TestCase):
         }}}
         self.assertEqual(l10n_check.translation_problems(strings, ["ru"]), [])
 
+    def test_an_empty_value_is_reported(self):
+        strings = {"Hello": {"localizations": {"ru": string_unit("  "), "es": plural(one="Hola", other="")}}}
+        problems = l10n_check.translation_problems(strings, ["ru", "es"])
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(all("value is empty" in problem for problem in problems), problems)
+        self.assertRegex(problems[0], r"\bru\b")
+        self.assertRegex(problems[1], r"\bes\b")
+
+    def test_a_value_not_marked_translated_is_reported(self):
+        left = {"stringUnit": {"state": "new", "value": "Привет"}}
+        strings = {"Hello": {"localizations": {"ru": left}}}
+        problems = l10n_check.translation_problems(strings, ["ru"])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("'new'", problems[0])
+        self.assertRegex(problems[0], r"\bru\b")
+
+    def test_a_plural_form_not_marked_translated_is_reported(self):
+        russian = {"variations": {"plural": {
+            "one": {"stringUnit": {"state": "translated", "value": "%lld место"}},
+            "other": {"stringUnit": {"state": "needs_review", "value": "%lld места"}},
+        }}}
+        problems = l10n_check.translation_problems({"%lld spots": {"localizations": {"ru": russian}}}, ["ru"])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("'needs_review'", problems[0])
+
+    def test_the_source_languages_state_is_the_extractions_and_is_not_asked(self):
+        english = {"stringUnit": {"state": "new", "value": "iskra"}}
+        strings = {"CFBundleDisplayName": {"localizations": {"en": english}}}
+        problems = l10n_check.translation_problems(strings, ["ru"], source_only=frozenset({"CFBundleDisplayName"}))
+        self.assertEqual(problems, [])
+
+    def test_a_language_with_nothing_the_check_reads_is_reported(self):
+        by_device = {"variations": {"device": {"iphone": string_unit("Привет")}}}
+        problems = l10n_check.translation_problems({"Hello": {"localizations": {"ru": by_device}}}, ["ru"])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("no string unit and no plural form", problems[0])
+
     def test_the_catalog_name_is_in_the_message(self):
         strings = {"NSCameraUsageDescription": {"localizations": {"en": string_unit("To take a photo")}}}
         problems = l10n_check.translation_problems(strings, ["ru"], catalog="InfoPlist.xcstrings")
@@ -187,6 +224,40 @@ class UsageKeysTests(unittest.TestCase):
     def test_blocks_of_one_name_are_merged(self):
         pbxproj = configuration("Release") + configuration("Release", INFOPLIST_KEY_NSCameraUsageDescription="a")
         self.assertEqual(l10n_check.usage_keys(pbxproj), {"Release": {CAMERA}})
+
+
+class UsageTextsTests(unittest.TestCase):
+    EVENTS = "iskra shows events near you."
+    CATALOG = {"NSLocationWhenInUseUsageDescription": {"localizations": {"en": string_unit(EVENTS)}}}
+
+    def texts(self, **wording):
+        return l10n_check.usage_texts("".join(
+            configuration(name, INFOPLIST_KEY_NSLocationWhenInUseUsageDescription=text)
+            for name, text in wording.items()
+        ))
+
+    def test_the_texts_are_read_by_configuration_with_their_quotes(self):
+        pbxproj = configuration("Release", INFOPLIST_KEY_NSCameraUsageDescription='Say \\"cheese\\".')
+        self.assertEqual(l10n_check.usage_texts(pbxproj), {"Release": {CAMERA: {'Say "cheese".'}}})
+
+    def test_a_usage_text_that_differs_from_the_catalogs_english_is_reported(self):
+        texts = self.texts(Release="iskra shows games near you.", Staging=self.EVENTS, Debug=self.EVENTS)
+        problems = l10n_check.usage_text_problems(self.CATALOG, texts)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("Release sets 'iskra shows games near you.'", problems[0])
+        self.assertIn(repr(self.EVENTS), problems[0])
+
+    def test_usage_texts_that_read_as_the_catalog_pass(self):
+        texts = self.texts(Release=self.EVENTS, Staging=self.EVENTS, Debug=self.EVENTS)
+        self.assertEqual(l10n_check.usage_text_problems(self.CATALOG, texts), [])
+
+    def test_only_shipping_configurations_are_held_to_the_catalog(self):
+        texts = self.texts(Release=self.EVENTS, Staging=self.EVENTS, Debug="A development wording.")
+        self.assertEqual(l10n_check.usage_text_problems(self.CATALOG, texts), [])
+
+    def test_a_key_the_catalog_lacks_is_the_key_checks_to_report(self):
+        texts = self.texts(Release=self.EVENTS, Staging=self.EVENTS)
+        self.assertEqual(l10n_check.usage_text_problems({}, texts), [])
 
 
 class InfoPlistProblemsTests(unittest.TestCase):

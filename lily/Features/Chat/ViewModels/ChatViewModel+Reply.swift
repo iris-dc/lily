@@ -2,8 +2,8 @@ import Foundation
 
 /// Replying. The quote rides on the draft, so `send()` carries it and the fresh draft after a send has none; the unsent
 /// bubble shows it; a tap on a quote brings the original on screen, loading older pages while it lies before the
-/// history held. Whether a quoted original is gone is this device's knowledge: the backend never rewrites a stored
-/// quote, so the room's tombstones decide.
+/// history held. A quoted original is gone when the backend says so on the quote, or when this room knows the message
+/// as deleted (a delete of this device's not answered yet, a tombstone a page brought).
 extension ChatViewModel {
     /// The message the composer answers; `nil` while the draft is a plain message.
     var replyTarget: ReplyQuote? { draft.replyTo }
@@ -24,7 +24,7 @@ extension ChatViewModel {
     }
 
     func quoteIsDeleted(_ quote: ReplyQuote) -> Bool {
-        room.isDeleted(id: quote.messageId)
+        quote.isDeleted || room.isDeleted(id: quote.messageId)
     }
 
     /// Brings the quoted original into the history held, loading at most `AppConfig.Chat.maxReplyLookupPages` pages

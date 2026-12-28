@@ -58,13 +58,12 @@ them are in [Views](../Views/EGM.md).
   fades are keyed by
   [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.State`,
   `GroupLoaderViewModel.group`, `GroupLoaderViewModel.phase`].
-- `InvitePeopleViewModel`: `typealias Content = CandidateListContent` (`loading`, `failed`, `nobody`, `noMatches`,
-  `people`; the enum moved to [Models](../Models/EGM.md) 2026-12-01, shared with a group chat's picker); `let target: InviteTarget`,
-  `private(set)` `candidates`, `isLoading`, `loadFailed`, `sendingUserIDs: Set<String>`, settable `query`; computed
-  `visible`, `content`, `showsSearch`; `isSending(_:)` (no view reads it since 2026-11-29, when the invite row lost
-  its spinner; `invite` still guards the second tap on `sendingUserIDs`), `load()`, `invite(_:)`; `init(target:,
-  repository: any
-  InviteRepository, errorCenter:, logger:, tryAgainDelay:)`; owns a `WriteGate`
+- `InvitePeopleViewModel`: `typealias Content = CandidateListContent` (the enum is in
+  [Models](../Models/EGM.md), shared with a group chat's picker); `let target: InviteTarget`, `private(set)`
+  `candidates`, `isLoading`, `loadFailed`, `closure: ErrorMessage?` (the words of a read the target itself
+  refused), `sendingUserIDs: Set<String>` (what guards a second tap on a row), settable `query`; computed
+  `visible`, `content`, `showsSearch`; `load()`, `invite(_:)`; `init(target:, repository: any InviteRepository,
+  errorCenter:, logger:, tryAgainDelay:)`; owns a `WriteGate`
   [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.init`].
 - `MembersViewModel`: `enum MemberAction: CaseIterable { makeAdmin, removeAdmin, remove, ban }` with `title`,
   `isDestructive`, `confirmation(for:) -> GroupConfirmation?`; `private(set)` `group`, `members`, `bans`, `isLoading`,
@@ -76,6 +75,19 @@ them are in [Views](../Views/EGM.md).
   `private(set) isSubmitting`, `isSubmitted`; computed `trimmedComment`, `canSubmit`; `submit()`; `init(target:,
   title:, repository: any ModerationRepository, errorCenter:, logger:)`
   [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.init`].
+- Since 2026-12-25: `PendingInvitesViewModel` (`group`, `invites`, `hasLoaded`, `loadFailed`, `isBusy`, `content`:
+  `loading | failed | empty | invites` with its `phase`; `load()`, `withdraw(_:)`)
+  [`lily/Features/Groups/ViewModels/PendingInvitesViewModel.swift:PendingInvitesViewModel`].
+
+- **2026-12-25** (review finding XA-02). `DiscoverGroupsViewModel`: `canLookFurther: Bool`, `foundNothingSoFar:
+  Bool` (`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel+Paging.swift:DiscoverGroupsViewModel.canLookFurther`,
+  `.foundNothingSoFar`), beside `ask(_:from:near:generation:)` and `noteEnd(of:)`, which the main file calls;
+  `nextCursor` is observed now, since `nothingMatched` reads it, and it, `endedShort`, `repository`, `logger` and
+  the read of `searchGeneration` are the module's for that file.
+- Since 2026-12-26: `GroupDetailViewModel.init(..., rooms: any RoomEnding, ...)`; `refreshFromStore() -> Bool`
+  (discardable); `refresh()`, `followStore()`, `readAgain(_:as:for:)`, `GroupRefetch`
+  [`lily/Features/Groups/ViewModels/GroupDetailViewModel+Refresh.swift:GroupDetailViewModel`]; `endRoomIfOut(wasMember:)`
+  [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:GroupDetailViewModel.endRoomIfOut`].
 
 ## Invariants
 
@@ -173,11 +185,22 @@ them are in [Views](../Views/EGM.md).
   `GroupLoaderViewModel.phase`].
 - Invite: `load()` is dropped while loading; `invite` is dropped for an unknown, already invited or in-flight
   candidate; `visible` is `candidates.matching(query)` (`localizedStandardContains`, no debounce) and `content` is
-  `CandidateListContent(hasLoaded:loadFailed:isEmpty:hasMatches:)`, both shared with `PeoplePicker` since 2026-12-01:
-  `.failed`/`.loading`
+  `.closed(closure)` while a closure stands, else
+  `CandidateListContent(hasLoaded:loadFailed:isEmpty:hasMatches:)`, as `PeoplePicker`'s is: `.failed`/`.loading`
   before the first answer, `.nobody` without candidates, `.noMatches` when the filter empties them, else `.people`
   [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.content`]
   [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`].
+- Invite, a read the target refused: a game that answers the read of its candidates with `.eventInviteLimit`
+  (its cap, or a game withheld while its host is suspended, which answers a player so) or `.eventNotFound` (it
+  is not there for the caller) takes no invites, which no retry and no connection changes. `load()` then empties
+  `candidates`, keeps the refusal's copy in `closure`, logs one warning "No invites into <target>: <error>" under
+  the target's category and reports nothing to `ErrorCenter`; a later read that answers clears the closure.
+  Every other failure of the read sets `loadFailed`, logs at error and reaches the popup; the same two answers
+  on a send are that invite's refusal and reach the popup through the gate
+  (`InvitePeopleViewModelTests.aGameThatTakesNoInvitesSaysSoInPlaceOfTheList`,
+  `aRefusedSendIntoAGameThatTakesNoMoreInvitesReachesThePopup`, `aGamesOtherRefusalsOfTheReadStayFailures`)
+  [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.load`,
+  `InvitePeopleViewModel.closure`].
 - Members: `actions(for:)` is empty unless the caller is a member and the row is not the caller; `makeAdmin`/
   `removeAdmin` need `canChangeRoles` and a `.member`/`.admin` target; `remove` and `ban` follow `GroupAccess.canRemove`/
   `canBan`; `perform` re-checks the action is allowed; `load()` sends nothing unless `canSeeMembers`, and fetches bans
@@ -192,13 +215,42 @@ them are in [Views](../Views/EGM.md).
   [`lily/Config/AppConfig+Moderation.swift`:`AppConfig.Moderation.commentMaxLength`].
 - Report, a refusal the sheet expects (2026-12-22): a failed `submit()` is logged at warning when
   `PhotoFailure.isExpected(error)` names it (of the refusals it names, the one a report meets is `.photo(.gone)`,
-  the reported photo taken down before the report arrived), and at error otherwise; either way the error
+  the reported photo taken down before the report arrived) or when it is `.overtaken(.personOutOfReach)` (a
+  reported person the reporter shares no room and no game with), and at error otherwise; either way the error
   reaches the popup and the sheet stays unsubmitted, and a cancellation is silent
   [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.submit`]
   [`lily/Core/Errors/PhotoFailure.swift`:`PhotoFailure.isExpected(_:)`].
 
 - **2026-12-24.** `GroupDetailViewModel`'s `isGroupConflict` names `.tryAgainLater` beside `.tryAgain`
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:AppError.isGroupConflict`].
+- Pending invites (2026-12-25). `load()` keeps the last list on a failure and reports it; a backend that does not
+  serve the list shows nothing pending. `withdraw(_:)` is single flight and runs through `WriteGate`
+  (`.insufficientRole`, `.groupNotFound` and `.notAMember` are expected refusals); the row leaves when the
+  backend answered. After `.network` or `.inviteUnavailable` the list is read back before any popup
+  (`LostAnswer`): a list without the invite means it went.
+- A leave on the detail (2026-12-25): answered for a private community it sets `isGone` (the group is not there
+  for somebody outside it, and every read from the screen would be refused); a public group's detail stays up
+  as before [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:GroupDetailViewModel.leave`]. Verified by
+  `lilyTests/Groups/GroupDetailPrivateLeaveTests.swift`.
+
+- **2026-12-25.** One ask of the list (`search()`, `loadMore()`) is at most `AppConfig.Groups.pageRequestsPerAsk`
+  requests: the next page is asked for while a page shows nothing new and carries a cursor
+  (`DiscoverGroupsViewModel+Paging.swift:DiscoverGroupsViewModel.ask`). A search publishes nothing until its ask
+  ended; a newer search ends the follow-ups of an older one. `nothingMatched` needs `nextCursor == nil`.
+  `canLookFurther` is true when the last ask ended with nothing new and a cursor, and no search is out;
+  `clear()` forgets it. One info line when an ask ends so ("Discover looked through its pages for one ask").
+- 2026-12-26. `refreshFromStore()` answers `true` only when Mine moved, does not hold the group, the copy says
+  member and Mine has loaded and is not loading; `followStore()` then runs `refresh()`. `refresh()` reads the
+  group unless the screen is gone: a fresh group is applied as an own write's answer, `GROUP_NOT_FOUND` is
+  `markGone()`, a failure is a warning ("Could not refresh group <id> on a refresh") and changes nothing; an
+  answer for another caller is dropped. After a leave or delete that settled, a lost answer's read-back and a
+  refresh, a caller who was a member and is gone or no longer one has `rooms.endRoomLocally(group.id, ...)` run
+  once per settle [`lily/Features/Groups/ViewModels/GroupDetailViewModel+Refresh.swift:GroupDetailViewModel.refresh`].
+- **2026-12-26.** `[lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift:InvitePeopleViewModel]`: an invite
+  refused as `.overtaken(.personOutOfReach)` is an expected refusal (a warning), the row leaves the list and the
+  candidates are read again quietly (`catchUp(without:)`; a failed re-read is a warning, no second popup).
+  `[lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:GroupDetailViewModel]`'s `apply` keeps the owner name
+  it showed (`keepingOwnerName(of:)`).
 
 ## Side Effects
 
@@ -233,8 +285,12 @@ them are in [Views](../Views/EGM.md).
   and, since 2026-12-22, for a report of a photo that is gone ("Report on <kind> <id> failed: <error>", the line
   a fault writes at error);
   error for other failures; `.location` debug for the proposed spot; `.cache` debug for a position that changed
-  mid-search; invite and report lines go under the target's `logCategory`
+  mid-search; invite and report lines go under the target's `logCategory`, among them the invite sheet's warning
+  "No invites into <target>: <error>" for a read the target itself refused
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift`:`GroupDetailViewModel.logSuccess`].
+- 2026-12-25, log lines (category groups): debug "Loaded <n> pending invites of group <id>", warning "The backend does
+  not list the invites of group <id> yet", error "Loading the pending invites of group <id> failed: <error>",
+  info "Withdrawing the invite of <user> into group <id> succeeded".
 
 ## Verification
 
@@ -250,3 +306,26 @@ them are in [Views](../Views/EGM.md).
   `PhotoReportTests.aGonePhotoReachesThePopupAndLogsAtWarning` (a report of an avatar that fails with
   `.photo(.gone)` is not submitted, reaches the popup, and writes one warning that mentions `avatar` and the
   user id, and no error line).
+- 2026-12-25: `lilyTests/Groups/PendingInvitesTests.swift`.
+- **2026-12-25.** `DiscoverGroupsPagingTests` (`lilyTests/Groups/DiscoverGroupsPagingTests.swift`), over
+  `FakeGroupRepository.pagesByCursor`.
+- 2026-12-26: `lilyTests/Groups/GroupDetailReadAgainTests.swift`.
+- **2026-12-26** (compiled, not run). `InviteReachTests`; `DeletedGroupOwnerNameTests`.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `InvitePeopleViewModel.isSending(_:)` is removed (`sendingUserIDs` is what the tests read).
+- Invariants: `DiscoverGroupsViewModel` re-searches after a position change only when the answered search was for
+  the scope now shown, and reports the scope's type through `GroupScope.typeName`
+  [`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel.swift:DiscoverGroupsViewModel`]. `MembersViewModel.act`
+  tapped while another roster write is out reports `AppError.tryAgain` instead of dropping the tap
+  [`lily/Features/Groups/ViewModels/MembersViewModel.swift:MembersViewModel.act`].
+- Side Effects: warning "<action> in group <id> held: another roster write is still out".
+- Verification: `lilyTests/Groups/DiscoverGroupsMidSearchTests.swift` (+1), `MembersViewModelTests.swift` (+1),
+  `InvitePeopleViewModelTests.swift` (written, not run).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `CreateGroupViewModel` hands its `CreateFlow` the wire payload as the attempt's details
+  (`details: CreateGroupPayload(draft:)`) and takes `geocoder:` from its caller (no mock default)
+  [`lily/Features/Groups/ViewModels/CreateGroupViewModel.swift:CreateGroupViewModel`].

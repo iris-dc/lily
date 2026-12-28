@@ -12,7 +12,7 @@ final class LilyDiscoverTests: LilyUITestCase {
         let volley = app.buttons[MockIDs.volleyRow]
         XCTAssertTrue(volley.waitForExistence(timeout: 10), "the carousel shows public groups to a guest")
         XCTAssertTrue(volley.label.contains("Beach Mitte"), "the tile names the place: \(volley.label)")
-        XCTAssertTrue(volley.label.contains(" km") || volley.label.contains(" m"), "the tile shows the distance: \(volley.label)")
+        XCTAssertTrue(waitForDistance(to: "Beach Mitte", on: volley), "the tile shows the distance: \(volley.label)")
 
         showDiscover()
         let firstCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'group-row-'")).firstMatch
@@ -24,7 +24,7 @@ final class LilyDiscoverTests: LilyUITestCase {
 
     /// A public group walks the wizard's six steps — Name, the optional Description, Type and Who can join as
     /// auto-advancing cards, Place, then Permissions with the create button. A public group needs a place, and a
-    /// typed name alone is no place (round 5): Next stays off with the pick-a-suggestion hint until a suggestion is
+    /// typed name alone is no place: Next stays off with the pick-a-suggestion hint until a suggestion is
     /// tapped, and the detail and Home then show the new group with its place.
     @MainActor
     func testCreatingAPublicGroupNeedsAPlaceThatTheDetailShows() {

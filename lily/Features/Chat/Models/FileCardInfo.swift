@@ -2,15 +2,17 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// What a file card shows, for a stored file and for a picked one alike: the name (the kind's word when the sender
-/// gave none), the size in the reader's units, and a glyph for the type, which comes from the content type when the
-/// system knows it and from the name's extension otherwise. Pure, so the copy is tested without a view.
+/// gave none, and never with a direction control in it), the size in the reader's units, and a glyph for the
+/// type, which comes from the name's extension when the system knows it, since that is what the file opens as,
+/// and from the content type otherwise. Pure, so the copy is tested without a view.
 nonisolated struct FileCardInfo: Equatable, Sendable {
     let displayName: String
     let sizeBytes: Int
     let type: UTType?
 
     init(fileName: String?, contentType: String, sizeBytes: Int) {
-        displayName = fileName.flatMap { $0.isEmpty ? nil : $0 } ?? AppBranding.Chat.Attachments.fileFallbackName
+        let shown = fileName.map(Self.shownName)
+        displayName = shown.flatMap { $0.isEmpty ? nil : $0 } ?? AppBranding.Chat.Attachments.fileFallbackName
         self.sizeBytes = sizeBytes
         type = Self.type(contentType: contentType, fileName: fileName)
     }
@@ -26,13 +28,30 @@ nonisolated struct FileCardInfo: Equatable, Sendable {
         Int64(sizeBytes).formatted(.byteCount(style: .file).locale(locale))
     }
 
-    /// A type the content type names, unless it is the generic octet stream, which only the extension can refine.
+    /// The type the name's extension stands for when the system declares one: the sender's content type and the
+    /// sender's name need not agree, and the preview is named, and so opened, by the extension. Else the type the
+    /// content type names, unless it is the generic octet stream, which says nothing.
     static func type(contentType: String, fileName: String?) -> UTType? {
+        if let named = extensionType(of: fileName), named.isDeclared { return named }
         if let type = UTType(mimeType: contentType), type != .data { return type }
+        return nil
+    }
+
+    private static func extensionType(of fileName: String?) -> UTType? {
         guard let fileName, let dot = fileName.lastIndex(of: "."), dot < fileName.index(before: fileName.endIndex) else {
             return nil
         }
         return UTType(filenameExtension: String(fileName[fileName.index(after: dot)...]))
+    }
+
+    /// The name without what would make it read as another: control characters and
+    /// `AppConfig.Chat.Attachments.fileNameDroppedScalars`.
+    static func shownName(_ fileName: String) -> String {
+        let dropped = AppConfig.Chat.Attachments.fileNameDroppedScalars
+        let kept = fileName.unicodeScalars.filter { scalar in
+            scalar.properties.generalCategory != .control && !dropped.contains { $0.contains(scalar.value) }
+        }
+        return String(String.UnicodeScalarView(kept))
     }
 }
 

@@ -32,10 +32,13 @@ struct AppDependenciesOpenedLinkTests {
                                feedbackRepository: repositories.feedback,
                                interactionRecorder: repositories.interactions,
                                locationService: MockLocationService(),
+                               geocoder: MockGeocodingService(),
                                groupRepositories: repositories.groups,
                                coachRepositories: repositories.coaches,
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
+                               premium: .mock(identity: identity, logger: logger),
+                               photos: .mock(store: MockPhotoStore(), logger: logger),
                                listSnapshots: InMemoryListSnapshotStore(),
                                defaults: makeTestDefaults())
     }

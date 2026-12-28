@@ -10,7 +10,7 @@ final class AppSyncRealtimeTransport: RealtimeTransport {
     /// One live subscription, keyed by the client-chosen frame id it subscribed under.
     struct Entry {
         let channel: RealtimeChannel
-        let continuation: AsyncThrowingStream<RealtimeEnvelope, any Error>.Continuation
+        let continuation: AsyncThrowingStream<RealtimeDelivery, any Error>.Continuation
         /// Walks `reconnectBackoffSeconds` across `SubscriptionCheckFailed` retries; `subscribe_success` resets it.
         var retries = Backoff()
         var retryTask: Task<Void, Never>?
@@ -59,7 +59,7 @@ final class AppSyncRealtimeTransport: RealtimeTransport {
             logger.warning(.chat, "Realtime endpoint is not usable; catch-up only")
             throw RealtimeTransportError.unavailable
         }
-        guard let token = await tokenProvider?.accessToken() else {
+        guard let token = await tokenProvider?.accessToken().value else {
             logger.warning(.chat, "No access token for the realtime socket; catch-up only")
             throw RealtimeTransportError.unavailable
         }
@@ -80,8 +80,8 @@ final class AppSyncRealtimeTransport: RealtimeTransport {
         isConnected = true
     }
 
-    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeEnvelope, any Error> {
-        let (stream, continuation) = AsyncThrowingStream<RealtimeEnvelope, any Error>.makeStream()
+    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeDelivery, any Error> {
+        let (stream, continuation) = AsyncThrowingStream<RealtimeDelivery, any Error>.makeStream()
         guard isConnected else {
             continuation.finish(throwing: RealtimeTransportError.connectionLost)
             return stream

@@ -53,7 +53,8 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   place). Derived: `participation: Participation`, `permissions: EventPermissions` (chat behind
   `AppConfig.FeatureFlags.chat`), `panelAction: EventPanelAction` (2026-12-04, what the map's panel offers for
   this event), `canEdit`, `showsParticipants`,
-  `hostProfile: UserProfileDestination?`, `isSelf(_:)`. Methods: `loadParticipants()`, `recordViewed()`, `join()`,
+  `hostProfile: UserProfileDestination?` (no such member: marked 2026-12-26, review finding LC-09; the People
+  card's rows open a profile through `EventPeopleDestination`), `isSelf(_:)`. Methods: `loadParticipants()`, `recordViewed()`, `join()`,
   `leave()`, `openChat()`, `accept(_:)`, `show(_ listed: SportEvent)` (2026-12-04, the list's newer copy for a
   surface that stays up over the list).
 - `EventLoaderViewModel` (`lily/Features/Events/ViewModels/EventLoaderViewModel.swift`, 2026-11-15): the group
@@ -100,11 +101,31 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   game's stored spot, so a failed geocode reaches the popup through the gate's report; `placeSuggestions(for:)` is
   biased to `draft.coordinate ?? original.location.coordinate`.
   `extension EditEventViewModel: EventDraftEditing {}`.
-- **2026-12-23.** `CreateEventViewModel.latestTime` and `EditEventViewModel.latestTime` are
-  `EventDraft.latestTime(now: now())`
+- `CreateEventViewModel.latestTime` and `EditEventViewModel.latestTime` are `EventDraft.latestTime(now: now())`,
+  and their `earliestFinish` is `EventDraft.earliestFinish(now: now())`
   [`lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel.latestTime`,
-  `lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.latestTime`]; both view models'
-  `issues` carry `.tooFarAhead` through the draft, so `canSubmit` is false past the window.
+  `lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.latestTime`,
+  `EditEventViewModel.earliestFinish`]; both view models' `issues` carry `.tooFarAhead` through the draft, so
+  `canSubmit` is false past the window. `EditEventViewModel` judges its draft by
+  `EventDraft.Rules.editing(participantCount:storedFinish:)` with the stored game's finish, so its `issues` carry
+  `.endsTooFarBack` for a finish that is not the stored one and lies further back than the forms' window, and
+  none for the stored finish of a game long begun
+  [`lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.issues`].
+- Since 2026-12-25: `EventDetailViewModel.isGone`, `isGuest`, `followChanges()`, `readAgain(after:)`, `noteGone(by:)`;
+  its `init` takes `changes: ChangeTracker`
+  [`lily/Features/Events/ViewModels/EventDetailViewModel+Presence.swift:EventDetailViewModel`].
+  `EventPeopleViewModel.isBusy`, `isGone`, `canRemove(_:)`, `remove(_:)`; its `init` takes `changes:` too, and
+  `now: () -> Date = { .now }` after `tryAgainDelay`
+  [`lily/Features/Events/ViewModels/EventPeopleViewModel.swift:EventPeopleViewModel`].
+- `[lily/Features/Events/ViewModels/EventListViewModel+Paging.swift:OwnGamesPaging]`: `nonisolated
+  struct OwnGamesPaging: Equatable, Sendable` (`nextCursor`, `pageOutFor: Int?`, `isLoadingMore` (derived),
+  `owesNextPage`, `generation`, `ownWrites`, `startOver()`);
+  `[lily/Features/Events/ViewModels/EventListViewModel+Paging.swift:EventListViewModel]`: `var hasMore: Bool`,
+  `var totalCount: Int?`, `func loadMore() async`, `func loadMoreIfOwed() async`, `func noteOwnWrite(_:)`,
+  `func startsAhead(_:) -> Bool`, `static func insertByStart(_:into:)`, `firstAnswer(near:)`, `settled(_:)`; the
+  main file holds `var paging`.
+  `[lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.fixedStart]`: `var
+  fixedStart: Date?`.
 
 ## Invariants
 
@@ -132,7 +153,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `positionReason != nil && !isLoading`; `refreshUserLocation()` first calls `locationService.forgetMissingFix()`.
 - `awaitsAnswerForPosition = requestPosition != nil && !loadFailed && (!hasLoaded || positionReason != nil)`.
 - `replace(_:)`: Explore updates the row in place and never takes a game it does not hold; `.joined` and `.group`
-  re-insert by `startsAt` when `listsByStart` (`participates` / the same group id) or drop the row. `add(_:)`: no-op
+  re-insert by `startsAt` when `listsByStart` (`participates` and `startsAhead` / the same group id) or drop
+  the row: Home's list holds the caller's games whose start is not past, the listing's own rule, so a change to
+  a game that began takes it off the list and never puts it there. `add(_:)`: no-op
   for an id already held; Explore inserts an `isListed` game at index 0; start-order lists insert by start when
   `listsByStart`. Both then `changes.recordChange()` and `freshness.acknowledge(version:)`.
 - `clear()`: `loadGeneration += 1`, `isLoading = false`, `events = []`, `startedFromSnapshot = false`,
@@ -174,13 +197,16 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - Detail write (`EventDetailViewModel.update`, `@discardableResult ... -> Bool`): one change at a time (`isBusy`,
   held exactly while the write settles); the write runs through
   `WriteGate.run(_:settling:_:)` with `what` = "<action> for event <id>" (one `TRY_AGAIN` repeated after
-  `tryAgainDelay`, a cancellation silent, a 409 in `isParticipationConflict` (`.eventFull`, `.alreadyJoined`,
-  `.notAParticipant`, `.hostCannotLeave`, `.tryAgain`) logged at warning, anything else at error, the failure
+  `tryAgainDelay`, a cancellation silent, a refusal in `isParticipationRefusal` logged at warning (the 409s of
+  `isParticipationConflict`: `.eventFull`, `.alreadyJoined`, `.notAParticipant`, `.hostCannotLeave`, `.tryAgain`,
+  `.tryAgainLater`; the host's removal of the caller, `.eventRemoval(.removedByHost)`; and `.eventNotFound`, on
+  which the screen closes), anything else at error, the failure
   reported unless the read-back found it landed); on success `apply` (→ `onChange`), log, `loadParticipants()`; it
   answers whether the change landed, and `join()` runs `pushOptIn.offerReminders()` after a landed update returned, so
   the offer never holds `isBusy` and a leave started during the prompt owns the flag to its own end.
 - Detail read-back (`LostAnswer<SportEvent>`, `eventReadBack`): `.participationFailed` and `.network` leave the
-  outcome unknown, every `isParticipationConflict` refusal is worth another look; `repository.event(id:)` is applied
+  outcome unknown, every `isParticipationConflict` refusal is worth another look (the host's removal and a game
+  that is gone leave nothing to read back); `repository.event(id:)` is applied
   before the popup and the roster reloads after every fresh event; an unknown outcome whose fresh event shows
   `participates == wantsToParticipate` reports nothing.
 - Detail room seams (2026-11-15): a landed `join()` runs `syncRoomAfterJoin()` — `myGroups.reload()`, then the room
@@ -199,7 +225,7 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - `loadParticipants()` is a no-op for guests (`showsParticipants = identity.currentUserID != nil`);
   `recordViewed()` records once per instance; `canEdit = participation == .hosting`; `hostProfile` is `nil` for a
   guest, an unknown host, the caller themselves or a deleted host (`event.deleted == true` — a tombstone opens no
-  profile, 2026-11-07).
+  profile, 2026-11-07). (The `hostProfile` clause describes a member the code no longer has: marked 2026-12-26.)
 - The map's panel (2026-12-04): `panelAction` is `EventPanelAction(event:userID: identity.currentUserID, now:
   now())`, read from the same event, identity and clock as `participation`
   (`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.panelAction`). `show(_:)`
@@ -267,7 +293,46 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   and every `.rateLimited` expected: their failure line is a warning, never an error
   [`lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.init`,
   `lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel.init`].
-  `EventDetailViewModel`'s `isParticipationConflict` names `.tryAgainLater` beside `.tryAgain`.
+  `isParticipationConflict` names `.tryAgainLater` beside `.tryAgain`; it and `isParticipationRefusal` stand in
+  [`lily/Features/Events/Models/AppError+Participation.swift:AppError.isParticipationRefusal`].
+  `EventPeopleViewModel`'s gate expects its removal refusals (`.eventRemoval`, `.notHost`, `.hostCannotLeave`,
+  `.tryAgain`, `.tryAgainLater`) and `.eventNotFound`, which closes the page: each logs at warning
+  [`lily/Features/Events/ViewModels/EventPeopleViewModel.swift:EventPeopleViewModel.init`].
+- The detail follows the events tracker (2026-12-25). `followChanges()` runs for the tracker's version: the first
+  version seen and every version the detail's own writes made (`acknowledgedVersion`) ask for nothing; any
+  other reads the game again and, when it differs, the roster. A read that was cancelled leaves the version
+  unacknowledged, so it is made again; a failed read is a warning and no popup.
+- Gone. `AppError.eventNotFound` on any request of the detail (the game was cancelled, it is a private group's
+  and the caller is out of the group, or it is withheld while its host is suspended and the caller is not in
+  it) sets `isGone` once: the game's room leaves Mine, the tracker moves, the view dismisses. The read made for a change elsewhere shows no popup; a request
+  the user asked for shows it as before. `EventPeopleViewModel.isGone` is the same for the roster page (its
+  load's popup stands, the tracker tells the detail under it).
+- `isGuest` (2026-12-25): the game's group is private and is not among Mine's communities, judged only once Mine has
+  loaded (a member is never a guest on a first frame).
+- The host's removal. `canRemove(_:)`: the caller hosts the game, the row is neither the host's nor
+  the caller's, and `event.startsAt > now()`: the backend takes nobody out of a game that has begun. `remove(_:)`
+  asks for the host and the person alone, so a row drawn before the start still sends and the refusal
+  (`.eventRemoval(.gameBegan)`) says why; it is single flight, runs through `WriteGate` (one `TRY_AGAIN` repeated; refusals
+  that are product states log at warning), drops the row and moves the tracker when it landed. `.network`,
+  `.participationFailed` and the removal's refusals read the roster back first (`LostAnswer`): a list without
+  the person means it landed and nothing is shown; otherwise the popup stands over a list that agrees.
+- A paged scope's load reads the first page alone and replaces the list; `loadMore()` runs only with a
+  cursor and no load in flight, appends by id (a repeat dropped, `.joined` rows by their start), follows empty pages
+  that name a next one within `pageRequestsPerAsk` requests, drops an answer asked before a reload or under another
+  user, and on a failure reports it and keeps the list and the cursor. An ask made while a load is out, or while
+  a page asked for a list that was read again since is still out, is remembered (`paging.owesNextPage`, one
+  debug line "The next page of scope <scope> waits for the read that is out") and made once by
+  `loadMoreIfOwed()` when that load (`load()`'s end) or page settles: the row that asked is on screen already
+  and gets no second `onAppear`. An ask made while this list's own page is out is that page's and is dropped.
+  `totalCount` is `visibleEvents.count` once no cursor stands and `nil` while one does. A game the caller wrote
+  within `ownWriteGrace` stands over an answer, a first page and a later one alike: one they are in that the
+  answer lacks is put in while its start is not past (`startsAhead`: `startsAt >= now()`; the answer lacks a
+  game that began on purpose), one they left is taken out. `noteOwnWrite(_:)` records such a write on a `.joined`
+  list without changing its rows; the composition root calls it on Home's list for a write made on any
+  screen. `clear()` starts
+  the paging over. `EditEventViewModel`: `fixedStart` is the stored start once `original.startsAt <= now()`; `issues`,
+  `hasChanges` and `submit()` judge and send the draft with that start; `.startsAtTooSoon` is dropped whenever the
+  start is the stored one; `.overtaken(.eventBegan)` is an expected refusal (a warning).
 
 ## Side Effects
 
@@ -298,6 +363,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join()`].
 - **2026-12-23.** `Create failed for event <clientId>: eventLimit` is logged once at warning under `.events`
   (a refusal the screen expects); every other kept failure of a create stays one error line.
+- 2026-12-25, log lines (category events): info "Event <id> read again after <occasion>: <count>", info "Event <id> is
+  no longer there for the caller; closing its detail" / "... closing its list of people", warning "Could not
+  read event <id> again after <occasion>: <error>", info "Removing <user> from event <id> succeeded: <count>".
 
 ## Verification
 
@@ -346,3 +414,35 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 
 - **2026-12-24.** `EditEventViewModelTests.theEventLimitOnAnEditReachesThePopupAsAWarning`,
   `aThrottledEditIsLoggedAsAWarning`; `CreateEventOutcomeTests.theHoursAllowanceReachesThePopupAsAWarningAndKeepsTheDraft`.
+- 2026-12-25: `lilyTests/Events/EventDetailPresenceTests.swift`, `EventPeopleRemovalTests.swift`.
+- `lilyTests/Events/EventListPagingTests.swift` (the pages, an ask that had to wait, the total),
+  `EventListOwnWritesTests.swift` (what stands over a lagging answer, a first page and a later one, and a
+  write told from another screen), `EditBegunEventTests.swift` (the kept start, and a new finish held to the
+  window), `EventPeopleRemovalTests.swift` (no removal offered once the game began; the refusal's words);
+  `lilyTests/App/AppDependenciesEventFactoryTests.swift` (a join and a create on any screen are noted by
+  Home's list).
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `CreateEventViewModel` lost `belongsToGroups`, `showsGroupRow`, `explainsNoEligibleGroups` and its
+  stored `errorCenter`; `EditEventViewModel` lost `showsGroupRow`. Neither `submit()` can fail on the place any
+  more (`PlaceResolver.resolve` does not throw; `AppError.placeNotFound` is gone).
+- Invariants: `issues` reads an observed counter that `submit()` moves when it finds the draft no longer passing,
+  so a form whose start aged past the limit draws its hint and its button again
+  [`lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.issues`]. On
+  `AppError.startMovesSpent` the edit puts the draft's start back to the stored one before the popup, so the next
+  Save carries the other changes [`EditEventViewModel.swift:EditEventViewModel.submit`]. A join refused while the
+  read-back shows the caller in still syncs the room into Mine, and a leave refused while it shows them out
+  still reloads Mine and drops the room; the popup stays
+  [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join`].
+- Side Effects: debug "Update of event <id> held: the draft no longer passes (<n> issues)" and "Create held: ...";
+  the start allowance logs at warning through the gate (`isExpected`).
+- Verification: `lilyTests/Events/EditEventStartMovesTests.swift` (4), `EventDraftAgedStartTests.swift` (3),
+  `EventDetailRoomTests.swift` (+3; written, not run).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `CreateEventViewModel` hands its `CreateFlow` the wire payload as the attempt's details
+  (`details: CreateEventPayload(draft:)`), so a draft edited after an attempt nobody learned the outcome of is
+  sent as an update [`lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel`].
+  `CreateEventViewModel.init` and `EditEventViewModel.init` take `geocoder:` from their caller (no mock default).

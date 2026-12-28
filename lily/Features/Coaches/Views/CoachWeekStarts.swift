@@ -44,11 +44,7 @@ struct CoachWeekStarts: View {
         case .empty:
             EmptyStateView(symbolName: DesignTokens.Symbols.game, title: Copy.emptyTitle, message: Copy.emptyMessage)
         case .failed:
-            EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
-                                      message: AppBranding.Groups.loadFailedMessage,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await model.reload() }
-            }
+            EmptyStateView.loadFailed(titled: Copy.loadFailedTitle) { await model.reload() }
         }
     }
 }

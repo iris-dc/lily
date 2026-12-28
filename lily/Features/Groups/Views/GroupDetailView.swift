@@ -22,6 +22,8 @@ struct GroupDetailView: View {
     /// above both presenters, so a mid-flow width-class change re-hosts the same flow (`GroupDetailView+Create`).
     @State var wizardModel: AppCreationWizardModel?
     @State private var confirmation: GroupConfirmation?
+    /// The pending invites page, pushed from the menu on the stack this detail is on.
+    @State private var pendingInvites: PendingInvitesDestination?
     let dependencies: AppDependencies
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutMode) var layoutMode
@@ -100,6 +102,9 @@ struct GroupDetailView: View {
             }
         }
         .chatDestination(item: $viewModel.openedChat, dependencies: dependencies)
+        .navigationDestination(item: $pendingInvites) { destination in
+            PendingInvitesView(viewModel: dependencies.makePendingInvitesViewModel(for: destination.group))
+        }
         .toolbar {
             if viewModel.showsMenu {
                 ToolbarItem(placement: .topBarTrailing) { menu }
@@ -110,7 +115,7 @@ struct GroupDetailView: View {
         .task(id: dependencies.eventChanges.version) { await events.loadIfStale() }
         // A Mine reload or a sibling's write under the open detail: the header and the actions follow the fresh group.
         .task(id: StoreKey(changes: dependencies.groupChanges.version, loads: dependencies.myGroups.loadVersion)) {
-            viewModel.refreshFromStore()
+            await viewModel.followStore()
         }
         .task(id: dependencies.tournamentChanges.version) {
             if AppConfig.FeatureFlags.tournaments { await tournaments.loadIfStale() }
@@ -163,7 +168,9 @@ struct GroupDetailView: View {
                    confirmationButton(for: confirmation)
                    Button(AppBranding.Forms.cancel, role: .cancel) {}
                },
-               message: { _ in })
+               message: { confirmation in
+                   if let message = confirmation.message(in: group) { Text(message) }
+               })
     }
 
     private var sectionPicker: some View {
@@ -190,6 +197,7 @@ struct GroupDetailView: View {
     private var menu: some View {
         GroupDetailMenu(viewModel: viewModel,
                         onEdit: { presentedSheet = .edit },
+                        onPendingInvites: { pendingInvites = PendingInvitesDestination(group: group) },
                         onLeave: { confirmation = .leave },
                         onReport: { presentedSheet = .report },
                         onDelete: { confirmation = .delete })
@@ -219,8 +227,11 @@ struct GroupDetailView: View {
             : nil
     }
 
-    /// Pull-to-refresh reloads what the open segment shows, and the roster behind the People card.
+    /// Pull-to-refresh reads the group itself, then reloads what the open segment shows and the roster behind the
+    /// People card; a group found gone closes the screen and asks for nothing more.
     private func refresh() async {
+        await viewModel.refresh()
+        guard !viewModel.isGone else { return }
         switch shownSection {
         case .tournaments: await tournaments.load()
         case .events: await events.load()
@@ -229,6 +240,7 @@ struct GroupDetailView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -237,3 +249,4 @@ struct GroupDetailView: View {
                         dependencies: dependencies)
     }
 }
+#endif

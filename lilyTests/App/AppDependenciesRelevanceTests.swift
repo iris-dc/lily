@@ -42,7 +42,7 @@ struct AppDependenciesRelevanceTests {
         stored.save(Self.makeFilter())
         let reset = AppDependencies.makeEventFilterStore(startsFresh: true, defaults: defaults, logger: logger)
         #expect(reset.load() == nil && stored.load() == nil)
-        #expect(AppDependencies.makeMock().eventFilterStore is NoOpEventFilterStore, "previews store nothing")
+        #expect(makePreviewDependencies().eventFilterStore is NoOpEventFilterStore, "previews store nothing")
     }
 
     @Test func theCompositionRootForgetsTheStoredFilterOnAResetSessionLaunch() {
@@ -59,7 +59,7 @@ struct AppDependenciesRelevanceTests {
     /// Discover asks the shared location service for the position it sends and shows distances by; the group form
     /// proposes it as the spot.
     @Test func discoverAndTheGroupFormTakeTheLocationService() async {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
 
         let discover = dependencies.makeDiscoverGroupsViewModel()
         await discover.loadUserLocation()

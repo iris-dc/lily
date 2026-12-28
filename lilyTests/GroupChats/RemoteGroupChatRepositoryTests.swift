@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct RemoteGroupChatRepositoryTests {
-    private static let otherFailures: [APIError] = [
+    nonisolated private static let otherFailures: [APIError] = [
         .http(status: 500, body: nil), .http(status: 400, body: APIErrorBody(code: "VALIDATION_FAILED", message: "m")),
         .decodingFailed, .notHTTPResponse,
     ]
@@ -38,7 +38,7 @@ struct RemoteGroupChatRepositoryTests {
         client.error = refusal("GROUP_ID_REUSED")
         await #expect(throws: AppError.createIdReused) { try await repository.create(.fixture()) }
         client.error = refusal("USER_NOT_FOUND", status: 404)
-        await #expect(throws: AppError.userNotFound) { try await repository.create(.fixture()) }
+        await #expect(throws: AppError.overtaken(.personOutOfReach)) { try await repository.create(.fixture()) }
         client.error = URLError(.notConnectedToInternet)
         await #expect(throws: AppError.network) { try await repository.create(.fixture()) }
     }

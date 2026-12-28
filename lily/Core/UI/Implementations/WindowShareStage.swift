@@ -13,7 +13,7 @@ final class WindowShareStage: ShareStage {
     private let frontWindow: @MainActor () -> UIWindow?
 
     init(makeSheet: @escaping @MainActor (URL) -> UIViewController = { WindowShareStage.activitySheet(for: $0) },
-         frontWindow: @escaping @MainActor () -> UIWindow? = { WindowShareStage.keyWindow() }) {
+         frontWindow: @escaping @MainActor () -> UIWindow? = { UIApplication.shared.keySceneWindow }) {
         self.makeSheet = makeSheet
         self.frontWindow = frontWindow
     }
@@ -59,14 +59,6 @@ final class WindowShareStage: ShareStage {
     /// The system's share sheet for a link.
     static func activitySheet(for link: URL) -> UIViewController {
         UIActivityViewController(activityItems: [link], applicationActivities: nil)
-    }
-
-    /// The window the person is in, among the scenes the app has on screen.
-    static func keyWindow() -> UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
     }
 
     /// The controller on top of what `window` presents, leaving out one on its way out: that one presents

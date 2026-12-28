@@ -9,6 +9,10 @@ struct PendingCoachPhoto: Identifiable {
         case failed
         /// Uploaded and waiting for the coach to exist: the become-a-coach flow adds it once the coach is stored.
         case ready
+
+        /// Waiting its turn: nothing of the picture is sent yet. An upload under way never reads so, since a
+        /// share that was reported is never nothing (`CoachPhotosModel.note`).
+        static let queued = State.uploading(0)
     }
 
     let id: UUID

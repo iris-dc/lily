@@ -105,13 +105,14 @@ struct GroupChatSheetsViewModelTests {
 
     @Test func anUnknownPersonReloadsThePeople() async {
         let viewModel = await addSheetWithMartaPicked()
-        chats.addResult = .failure(.userNotFound)
+        chats.addResult = .failure(.overtaken(.personOutOfReach))
         chats.candidatesResult = .success([ayse])
         harness.repository.result = .success([chat])
 
         await viewModel.submit()
 
-        #expect(harness.presentedError == .userNotFound && viewModel.picker.pickedIDs.isEmpty && !viewModel.canSubmit)
+        #expect(harness.presentedError == .overtaken(.personOutOfReach))
+        #expect(viewModel.picker.pickedIDs.isEmpty && !viewModel.canSubmit)
     }
 
     /// The backend commits before it answers: the roster says whether the people are in.

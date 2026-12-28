@@ -81,6 +81,9 @@ struct PendingMessageBubble: View {
         if message.canRetry {
             Button(Copy.retry, systemImage: DesignTokens.Symbols.send) { Task { await viewModel.retry(message) } }
         }
+        if !message.text.isEmpty {
+            Button(Copy.copyMessage, systemImage: DesignTokens.Symbols.copy) { viewModel.copyWords(of: message) }
+        }
         deleteButton
     }
 

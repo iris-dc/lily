@@ -47,7 +47,9 @@ struct TypeFilterPanel: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var type: EventType? = .padel
     TypeFilterPanel(typeFilter: $type) {}
 }
+#endif

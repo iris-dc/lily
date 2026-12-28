@@ -7,7 +7,7 @@ import UIKit
 enum KeyboardDismissal {
     /// Ends editing at once, without the wait: the chat's tap-to-dismiss, where nothing opens next.
     static func dismiss() {
-        keyWindow?.endEditing(true)
+        UIApplication.shared.keySceneWindow?.endEditing(true)
     }
 
     static func dismissAndWait(atMost timeout: Duration) async {
@@ -17,7 +17,7 @@ enum KeyboardDismissal {
         let observer = center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { seen.isGoing = true }
         }
-        keyWindow?.endEditing(true)
+        UIApplication.shared.keySceneWindow?.endEditing(true)
         center.removeObserver(observer)
         guard seen.isGoing else { return }
         try? await Deadline.within(timeout) {
@@ -25,13 +25,6 @@ enum KeyboardDismissal {
                 return
             }
         }
-    }
-
-    private static var keyWindow: UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
     }
 }
 

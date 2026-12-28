@@ -90,9 +90,10 @@ final class GroupChatInviteLinkViewModel {
     }
 
     /// Puts the link on the pasteboard and says so on the button for `AppConfig.AssociatedLinks.copiedDuration`.
+    /// The link lets its holder into the chat, so it is copied for this device alone and for a while.
     func copy() async {
         guard let link else { return }
-        pasteboard.copy(link.absoluteString)
+        pasteboard.copy(secret: link.absoluteString, for: AppConfig.InviteLinks.copyLifetime)
         logger.debug(.groups, "Invite link of group chat \(chatID) copied")
         await copied.raise()
     }
@@ -100,9 +101,17 @@ final class GroupChatInviteLinkViewModel {
     private func landed(_ what: String, replacing old: URL, despite error: any Error) async -> Bool {
         let readBack = LostAnswer<URL>(category: .groups,
                                        logger: logger,
-                                       leavesOutcomeUnknown: { $0 == .network || $0 == .inviteLinkUnavailable },
+                                       leavesOutcomeUnknown: { $0.leavesInviteLinkOutcomeUnknown },
                                        refetch: { [self] in try await repository.inviteLink(chatID: chatID) },
                                        apply: { [self] in link = $0 })
         return await readBack.settle(what, despite: error) { $0 != old }.isLanded
+    }
+}
+
+extension AppError {
+    /// A lost connection, or the invite link routes' fallback for an answer without a known code: the backend may
+    /// have joined the caller or replaced the link before either. Read by both link view models.
+    var leavesInviteLinkOutcomeUnknown: Bool {
+        self == .network || self == .inviteLinkUnavailable
     }
 }

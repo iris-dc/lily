@@ -1,6 +1,6 @@
 import XCTest
 
-/// The composer's keyboard across the screens a room opens; a test in an extension is discovered only when `@objc`.
+/// The composer's keyboard across the screens a room opens.
 extension LilyChatTests {
     /// Coming back from the group's screen does not bring the keyboard back by itself (UIKit would, and left the
     /// composer under it); a tap on the field does, with the composer above the keyboard.

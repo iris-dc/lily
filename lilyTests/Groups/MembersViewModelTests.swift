@@ -157,6 +157,29 @@ struct MembersViewModelTests {
         #expect(harness.logs(.info).mentioning("u-9", "unbanned").count == 1)
     }
 
+    /// The row menus stay live during a write. An action chosen then (a confirmed removal included) is not sent,
+    /// and is not lost without a word either: the popup asks for another tap and the log says why.
+    @Test func aSecondActionWhileOneIsOutIsRefusedVisibly() async {
+        let group = SportGroup.fixture(id: "g", memberCount: 3, role: .owner)
+        harness.repository.result = .success([group])
+        let viewModel = makeViewModel(group: group)
+        await viewModel.load()
+        harness.repository.holdsFetches = true
+        let ban = Task { await viewModel.perform(.ban, on: member) }
+        await settle(until: { harness.repository.fetchedGroupIDs.count == 1 })
+        #expect(viewModel.isBusy, "the ban is still reading the group back")
+
+        await viewModel.perform(.removeAdmin, on: admin)
+
+        #expect(harness.presentedError == .tryAgain)
+        #expect(harness.repository.roleChanges.count == 1, "only the ban went out")
+        #expect(harness.logs(.warning).mentioning("Role change in group g held").count == 1)
+
+        harness.repository.releaseFetches()
+        await ban.value
+        #expect(!viewModel.isBusy)
+    }
+
     @Test func anActionOutsideTheCallersReachIsIgnored() async {
         let viewModel = makeViewModel(role: .admin)
 

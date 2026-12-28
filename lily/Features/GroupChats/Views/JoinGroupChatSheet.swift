@@ -52,12 +52,7 @@ struct JoinGroupChatSheet: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityIdentifiers.joinChatDead)
         case .failed:
-            let failure = ErrorMessageMapper.message(for: .inviteLinkUnavailable)
-            EmptyStateView.loadFailed(title: failure.title,
-                                      message: failure.body,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await viewModel.load() }
-            }
+            EmptyStateView.inviteLinkFailed { await viewModel.load() }
         }
     }
 
@@ -113,6 +108,7 @@ struct JoinGroupChatSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let url = GroupChatInviteLink.url(carrying: MockGroupChatFixtures.morningRunnersToken)
@@ -121,3 +117,4 @@ struct JoinGroupChatSheet: View {
                            errorCenter: dependencies.errorCenter)
     }
 }
+#endif

@@ -10,7 +10,7 @@ struct AppDependenciesPushTests {
         #expect(mocked.push.registrar is MockPushRegistrar && mocked.push.devices is MockDeviceRepository)
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.push.registrar is SystemPushRegistrar && remote.push.devices is RemoteDeviceRepository)
-        #expect(AppDependencies.makeMock().push.registrar is MockPushRegistrar)
+        #expect(makePreviewDependencies().push.registrar is MockPushRegistrar)
     }
 
     /// `-system-push` keeps the real permission prompt and token under mock data, so a banner can be seen on a simulator.

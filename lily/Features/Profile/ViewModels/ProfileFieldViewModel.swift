@@ -19,6 +19,13 @@ enum ProfileField {
         }
     }
 
+    /// Whether the field's editor expects this refusal, so that it is no fault: what any write may be refused
+    /// with, and for the bio a suspended account, whose bio the backend takes down and refuses while its rename
+    /// stays allowed.
+    func expects(_ refusal: AppError) -> Bool {
+        refusal.isRefusalOfAnyWrite || (self == .bio && refusal == .accountSuspended)
+    }
+
     /// The subject of the error log line; `DisplayNameViewModelTests` pins the name's.
     var logSubject: String {
         switch self {
@@ -29,13 +36,16 @@ enum ProfileField {
 }
 
 /// A profile text editor: one field, Save for a changed valid text, the backend's answer as the new value. A refusal
-/// (a blocked word), or a lost answer the store could not settle by reading the profile back, reaches the popup and
-/// keeps the draft for a repeat.
+/// (a reserved name, a link, a suspended account's bio), or a lost answer the store could not settle by reading the profile
+/// back, reaches the popup and keeps the draft for a repeat.
 @Observable
 final class ProfileFieldViewModel<Draft: ProfileFieldDraft>: DraftSubmitting {
     var draft: Draft
     private(set) var isSubmitting = false
     private(set) var isDone = false
+    /// The backend refused a save because the account is suspended, and no save has landed since: what the
+    /// screen says of the text in ordinary times does not hold for this account.
+    private(set) var isRefusedAsSuspended = false
 
     private let field: ProfileField
     private let store: ProfileStore
@@ -76,11 +86,14 @@ final class ProfileFieldViewModel<Draft: ProfileFieldDraft>: DraftSubmitting {
         defer { isSubmitting = false }
         do {
             _ = try await field.write(draft.trimmedText, through: store)
+            isRefusedAsSuspended = false
             isDone = true
         } catch {
             guard !AppError.isCancellation(error) else { return }
-            let level: LogLevel = (error as? AppError)?.isRateLimit == true ? .warning : .error
+            let refusal = error as? AppError
+            let level: LogLevel = refusal.map { field.expects($0) } == true ? .warning : .error
             logger.log(level, .auth, "\(field.logSubject) update failed: \(error)")
+            if refusal == .accountSuspended { isRefusedAsSuspended = true }
             errorCenter.report(error)
         }
     }

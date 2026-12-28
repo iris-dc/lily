@@ -123,6 +123,13 @@ nonisolated struct Tournament: Identifiable, Hashable, Codable, Sendable {
         status == .registration && (registrationClosesAt.map { now < $0 } ?? true)
     }
 
+    /// The words before the deadline's date: "Registration closes" while it lies ahead, "Registration closed" once
+    /// it has passed.
+    func deadlineCaption(now: Date) -> String {
+        let isAhead = registrationClosesAt.map { now < $0 } ?? true
+        return isAhead ? AppBranding.Tournaments.registrationCloses : AppBranding.Tournaments.registrationClosed
+    }
+
     /// Meters from `origin`, or `nil` when the user's position is unknown.
     func distance(from origin: Coordinate?) -> Measurement<UnitLength>? {
         location.distance(from: origin)
@@ -174,6 +181,14 @@ nonisolated struct Tournament: Identifiable, Hashable, Codable, Sendable {
         copy.status = .completed
         copy.winnerEntryId = winnerEntryId
         copy.completedAt = date
+        copy.updatedAt = date
+        return copy
+    }
+
+    /// Another winner for a tournament that is over, after a correction; its end stays when it was.
+    func recrowning(winnerEntryId: String, at date: Date) -> Tournament {
+        var copy = self
+        copy.winnerEntryId = winnerEntryId
         copy.updatedAt = date
         return copy
     }
@@ -242,3 +257,13 @@ nonisolated struct TournamentDestination: Hashable, Sendable {
 
 /// Pushes the Discover tournaments screen; a value with no payload, so a `NavigationLink` can name it.
 nonisolated struct DiscoverTournamentsDestination: Hashable, Sendable {}
+
+nonisolated extension Tournament {
+    /// After somebody left the room of a tournament past registration: the epoch the room and the root share
+    /// moves. Nothing a reader shows changed, so `updatedAt` stays where it was.
+    func rotatingRoomEpoch() -> Tournament {
+        var copy = self
+        copy.channelEpoch += 1
+        return copy
+    }
+}

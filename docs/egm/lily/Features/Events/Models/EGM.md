@@ -1,556 +1,387 @@
-# Events Models
+# Events: Models
 
 Source: `lily/Features/Events/Models/`
 
-## Overview
+The value types of events: the wire shapes of a game and its place, price, level and type, the host's draft and the
+two request bodies it becomes, the rules that decide what a screen offers (join or leave, chat and invites, the map
+panel's control, the create sheets), Explore's filter with its stored and spoken forms, and the geometry of the
+Explore map (stacked pins, the panel's pages, a tap's pin). Every type is `nonisolated` and pure.
 
-The value types of the Events feature, all `nonisolated` and `Sendable`, with no storage or network of their own
-(`MapSelectionEcho`, a small main-actor class that remembered one instant, was the one exception for some hours
-of 2026-12-04 and was deleted the same day). The
-wire-shaped models (`SportEvent`, `EventLocation`, `EventParticipant`, `Price`, the request bodies
-`CreateEventPayload` and `UpdateEventPayload`) keep Laurel's key names and omit optionals; `EventType` and `SkillLevel`
-are `WireNamedKind` enums that tolerate unknown values. `EventDraft` is the create/edit form model with its `Issue`
-list and `Rules`; `EventFilter`, `PersistedEventFilter` and `DateWindow` are the on-device filter, which is
-Explore's and not the games' alone since 2026-12-10 (its sports and radius narrow the tournaments and the groups
-beside the games, `EventFilter+Explore.swift`), kept between launches with its days, and said in words by
-`EventFilterLine`; the rest are small
-decision types the view models and views switch on (`EventScope`, `EventListScreenState`, `Participation`,
-`EventPanelAction`, `PlayerLimit`, `CreateIntentPolicy`, `PickerSettlePolicy`, `MapFraming`, `EventListLayout`,
-`EventsPresentation`, `ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack` over `MapEntry`,
-`MapTap`, and `MapPanelPaging`, how the map's panel stands the things of one spot side by side (2026-12-10);
-`MapCardListEdges` was deleted 2026-12-04 with the map's card list, and `MapSelectionEcho` later that day, when
-MapKit's selecting tap was made to stand down for the map's). Limits come from `AppConfig.Events`, copy from
-`AppBranding.Events`.
+Nothing here reaches the network, the disk, a store or a logger, and nothing reads the clock except through a `now`
+parameter's default. Limits and numbers come from `lily/Config`, never from a literal here.
+
+Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
 
 ## Interface
 
-- `SportEvent` (`lily/Features/Events/Models/SportEvent.swift`): `Identifiable, Hashable, Codable`. Stored: `id`,
-  `title`, `type: EventType`, `startsAt: Date`, `endsAt: Date?` (the optional finish time, 2026-11-11; absent when
-  the host set none), `location: EventLocation`, `capacity: Int?`,
-  `allowsExtraParticipants: Bool`, `participantCount: Int`, `channelEpoch: Int` (the room's channel mirror, 1 when
-  the key is absent; 2026-11-15), `hostName`, `deleted: Bool?` (the host's account was
-  deleted — the deletion contract's tombstone, mapped by `Tombstone`; absent unless true), `hostUserId: String?`,
-  `isJoined: Bool?`,
-  `description?`, `lookingFor?`, `skillLevel: SkillLevel?`, `price: Price?`, `group: EventGroupRef?`. Explicit
-  `CodingKeys` and a hand-written `init(from:)`; synthesized `encode(to:)`. Derived: `locationName`, `playerLimit`,
-  `spotsLeft`, `isFull`, `isNearlyFull`, `hasPlayersNeeded`, `fillRatio`, `participates`, `isFree`, `isListed`,
-  `spotsDescription`, `countDescription`, `priceText`, `availabilityText`, `capacityText`; `isHosted(by:)`,
-  `distance(from:) -> Measurement<UnitLength>?`, `updating(with: EventDraft)`, `updatingParticipation(count:isJoined:channelEpoch: Int? = nil)` (2026-11-15).
-- `EventScope` (`SportEvent.swift`): `upcoming`, `joined`, `past` (the caller's started games, latest first,
-  Profile's Activity screen, 2026-11-25), `group(id: String)`; `wireName: String?` (`"upcoming"`, `"joined"`, `"past"`,
-  `nil`), `snapshotList: String` (`AppConfig.Lists.upcomingEventsSnapshot` = `events-upcoming`,
-  `joinedEventsSnapshot` = `events-joined`, `pastEventsSnapshot` = `events-past`, `groupEventsSnapshot(id)` =
-  `events-group-<id>`).
-- `EventLocation` (`EventLocation.swift`): `name`, `coordinate: Coordinate`; `distance(from:)`.
-  `EventParticipant` (`EventParticipant.swift`): `userId` (the `id`), `displayName`, `joinedAt`, `isHost`,
-  and since 2026-12-22 `var avatar: RemotePhoto?` (their photo, `lily/Core/Media/Models`; the key is absent for
-  someone without one, and the synthesised decoding reads an absent key as `nil`).
-- `EventType` (`EventType.swift`): `WireNamedKind` with 34 known cases (`football` ... `other`; 14 added
-  2026-11-11 — squash, golf, surfing, skateboarding, dance, boxing, rowing, sailing, chess, darts, bowling,
-  pickleball, handball, hockey, all single-word wire names, mirrored by Laurel's enum) plus
-  `unknown(String)`; `known`, `wireName` (snake_case, e.g. `table_tennis`), `displayName`, `symbolName`, with
-  `init(wireName:)` and `isUnknown` from `WireNamedKind`'s defaults. `SkillLevel` (`SkillLevel.swift`): `beginner`,
-  `intermediate`, `advanced`,
-  `unknown(String)`; `known`, `ifKnown`, `displayName`.
-- `Price` (`Price.swift`): `amount: Decimal`, `currencyCode`; `isFree`, `text`, `text(in:)`, `symbol(for:locale:)`,
-  `name(for:locale:)`, `inputFormat`, `inputText(_:locale:)`, `parseAmount(_:locale:) -> Decimal?` and, since
-  2026-12-07, `static isAcceptable(amount: Decimal) -> Bool` (`Price.swift:Price.isAcceptable(amount:)`; a private
-  rule of `EventDraft` before), what the backend accepts for a typed amount.
-- `EventDraft` (`EventDraft.swift`): `let clientId`, `title`, `type` (default `.football`), `startsAt`,
-  `endsAt: Date?` (the optional finish, default `nil`; 2026-11-11),
-  `locationName`, `locationDetail` (the optional second address line, appended to the stored name on the wire;
-  2026-11-12), `coordinate: Coordinate?`, `spotPickedOnMap` (whether the user chose the spot; a chosen one is never
-  overridden by the typed name, a proposed one is), `suggestedName` (the name whose geocoding produced `coordinate`, so
-  it is not geocoded twice), `capacity` (default `AppConfig.Events.Creation.defaultCapacity` = 10),
-  `playerLimit` (default `.maximum`), `description`, `lookingFor`, `skillLevel?`, `priceText`, `let locale`,
-  `currencyCode` (a `var` since 2026-11-11: seeded with the user's settings currency — the game's own on an edit —
-  and rewritten by the Details step's inline picker; the event keeps its own currency on the wire either way),
-  `group: EventGroupRef?`. Inits `init(startsAt:currencyCode:locale:clientId:)` and
-  `init(editing: SportEvent, currencyCode:locale:)`. Nested `Rules` (`minimumLeadTime`, `minimumCapacity`;
-  `.creation`, `.editing(participantCount:)`, `capacityRange(for:)`) and `Issue` (`CaseIterable` since 2026-11-10,
-  iterated by the creation wizard's partition test; `titleMissing`, `titleTooLong`,
-  `startsAtTooSoon`, `endsBeforeStart` (a set finish at or before the start; 2026-11-11),
-  `placeMissing` (neither a name nor a spot; either is enough, the geocoder fills the other on
-  submit), `placeNotChosen` (a typed or proposed place never chosen: no tapped suggestion still naming the field and
-  no spot set on the map — free text alone creates nothing; round 5, 2026-11-12), `locationNameTooLong` (judged on
-  the composed name, plus the detail-reserve rule when only the spot is given), `capacityOutOfRange`,
-  `capacityBelowParticipants`, `descriptionTooLong`, `lookingForTooLong`, `priceUnreadable`, `priceOutOfRange`).
-  Derived: `capacityIfLimited`, `allowsExtraParticipants`, `trimmedTitle`, `place: PlaceDraft` (over
-  `composedLocationName` since 2026-11-12, so the missing rules read the raw name while the length rule and the wire
-  read the composed one), `trimmedLocationName` (the typed address alone), `trimmedDescription?`,
-  `trimmedLookingFor?`, `isFree`, `hasUnreadablePrice`,
-  `price: Decimal? { get set }`, `eventPrice: Price?`; `earliestStart(now:rules:)`, `issues(now:rules:)` (the one
-  validity rule; `issues(...).isEmpty` is what the forms read), `makeEvent(hostUserId:hostName:coordinate:)`.
-  Place bookkeeping (2026-11-06, moved out of the form; carried by the shared `PlacePickingDraft` since slice 3 of
-  the creation-wizard plan, 2026-11-11): `placeSuggestionQuery: String?` (the trimmed name when it has
-  at least `AppConfig.Events.placeSuggestionMinimumQuery` code points and is not `suggestedName`, else `nil`: when the
-  form asks for suggestions); `mutating func apply(_ suggestion: PlaceSuggestion)` (sets `locationName` and
-  `suggestedName` to the title, `coordinate` to its spot and `spotPickedOnMap = false`, so the spot stays a proposal);
-  `mutating func pickSpot(_ spot: Coordinate?)` (sets `coordinate`; a non-nil spot also sets `spotPickedOnMap = true`
-  and `suggestedName = nil`; `nil` also clears `spotPickedOnMap` — nothing cannot be a chosen spot — and keeps
-  `suggestedName`); `func hasSameContent(as other: EventDraft) -> Bool`
-  (equality ignoring `spotPickedOnMap` and `suggestedName`, bookkeeping that never reaches the wire;
-  `EditEventViewModel.hasChanges` uses it).
-- `MapTap` (`MapTap.swift`, 2026-12-04; `lily/Features/Events/Models/MapTap.swift:MapTap`):
-  `pin(at location: CGPoint, pins: [Pin]) -> EventMapStack.ID?`, which pin a tap on the Explore map is for: the
-  id of that pin's stack, or `nil` for bare map; and the nested `Pin(id: EventMapStack.ID, anchor: CGPoint,
-  titleLength: Int)` (`Equatable`), a pin as the map draws it: the stack it stands for, the point it stands on
-  (its bottom centre) and how many characters its title has. A pin takes a tap on its body, on the title MapKit
-  writes under it and in a margin around the body, as it does for MapKit; the title is not in the view tree, so
-  its room is reckoned from its length and reserved whether or not a title shows. The sizes are
-  `DesignTokens.Layout` tokens that follow the measurements of MapKit's own selection zone
-  (`docs/notes/events.md`, 2026-12-04). Pure geometry, no MapKit import. (Until tournaments crowded the map later
-  on 2026-12-04 the type answered `isClearOfPins(_:anchors:) -> Bool`, one 170 by 44 title room for every pin,
-  and a tap that was not clear was left to MapKit.) (`MapSelectionEcho`, with `tapAnswered(at:)` and
-  `isEcho(at:)`, stood beside it for some hours of 2026-12-04: it told MapKit's late answer to a tap the map had
-  already answered, which the map then dropped. It was deleted the same day with its file and its tests: MapKit's
-  selecting tap now waits for the map's recognizer to fail, so there is no late answer to tell apart;
-  [Views](../Views/EGM.md), `MapTapGesture`.)
-- `MapEntry` (`lily/Features/Events/Models/MapEntry.swift:MapEntry`, 2026-12-04): `nonisolated enum`,
-  `Identifiable, Equatable, Sendable`; `event(SportEvent)`, `tournament(Tournament)`: one thing a pin of the
-  Explore map stands for. `id: String`, `location: EventLocation`, `title: String` (the event's title, the
-  tournament's name) and `symbolName: String`, the pin's glyph.
-- `EventMapStack` (`EventMapStack.swift`, 2026-11-06): the games and tournaments standing on one spot of the map,
-  drawn as one pin
-  (`id` the first member's coordinate rounded to `AppConfig.Events.mapStackDecimals` (4), with `:<first entry id>`
-  appended when an earlier stack already took that key, so ids stay unique; `coordinate` the first member's spot;
-  `entries: [MapEntry]` in the order given, the feed's; `events: [SportEvent]` until tournaments joined the map on
-  2026-12-04); `title` is the one member's title alone or the shared `location.name` once there are several;
-  `stacks(of: [MapEntry])` puts each entry in the first stack whose first spot lies within
-  `AppConfig.Events.mapStackRadiusMeters` (11 m, `Coordinate.distance(to:)`), else opens a new stack, keeping the
-  given order between and within stacks; a distance, not a rounded grid, so two spots either side of a rounding
-  boundary share one pin (changed 2026-11-06: it grouped by the rounded coordinate). Two overlapping pins left the one
-  behind unselectable. `func index(ofShown id: MapEntry.ID?) -> Int`
-  (`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.index(ofShown:)`, 2026-12-10; the panel's own
-  inline rule before): the member the map's panel shows, a page to each member.
-- `MapPanelPaging` (`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging`, 2026-12-10):
-  `nonisolated struct`, `Equatable, Sendable`, importing CoreGraphics only; `let count: Int` (the things on the
-  spot) and `let width: CGFloat` (the room the pages stand in, margins included). How the map's panel stands
-  the things of one spot side by side and reads a sideways drag: each is a page, and with several a page is a
-  little narrower than the room, so the edge of its neighbour shows and says there is more. Members:
-  `pageWidth: CGFloat`; `restingOrigin(shown: Int) -> CGFloat`, where the leading edge of the shown page rests;
-  `origin(of index: Int, shown: Int, pull: CGFloat = 0) -> CGFloat`, the leading edge of any page while `shown`
-  rests and the finger has pulled the row by `pull`; and four statics: `offset(pull:shown:count:) -> CGFloat`
-  (how far the row follows the finger), `target(from shown: Int, count: Int, pull: CGFloat, predicted: CGFloat)
-  -> Int` (the page a finished sideways drag lands on), `window(around shown: Int, count: Int) ->
-  ClosedRange<Int>` (the pages worth drawing) and `edgeWidth(leading: Bool, shown: Int, count: Int) -> CGFloat`
-  (how much of the row's side lies beside the shown page where a neighbour shows its edge, the strip a tap
-  steps from: the neighbour's edge and the gap before it). Read by
-  `MapPanelPagesLayout`, `MapPanelPagesRow` and `EventMapPanel` ([Views](../Views/EGM.md)).
-- `EventPanelAction` (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction`, 2026-12-04):
-  `nonisolated enum`, `Equatable`; `join`, `signIn`, `leave`, `full`, `hosting`, `none`;
-  `init(event: SportEvent, userID: String?, now: Date = .now)`; `var drawn: EventPanelAction` (2026-12-04,
-  later). What the main control of the map's panel offers
-  for the event it shows (see [Views](../Views/EGM.md)): the detail's `Participation` with one more case, the
-  join a guest is offered, which leads to sign-in; `drawn` is the control as it is drawn.
-  (`MapCardListEdges`, the edges and the "+N more" count of the
-  map's card list, 2026-11-06, was deleted 2026-12-04 with that list.)
-- `PlacePickingDraft` (`PlacePickingDraft.swift`, 2026-11-11): the place bookkeeping every create draft shares —
-  requirements `locationName`, `locationDetail` (2026-11-12), `coordinate`, `spotPickedOnMap`, `suggestedName`;
-  extension members `placeSuggestionQuery`, `apply(_ suggestion:)`, `pickSpot(_:)` (the rules `EventDraft` carried,
-  written once) and, since round 5 (2026-11-12), `placeChosen` (a spot set on the map, or a tapped suggestion whose
-  name still reads in the field; typed text alone never counts, and editing the name after a pick drops the choice),
-  `composedLocationName` (the address, then the detail line after a comma; the detail never stands alone) and
-  `locationDetailReserve` (the wire units the detail appends — what a reverse-geocoded address must leave room for);
-  and, since 2026-12-07, for a conformer that is `Equatable`, `isUserEdit(since pristine: Self) -> Bool`
-  (`PlacePickingDraft.swift:PlacePickingDraft.isUserEdit(since:)`; `CreationWizardModel`'s private rule before):
-  whether the draft differs from `pristine` by the user's doing.
-  `EventDraft`, `GroupDraft` and `TournamentDraft` conform, and since 2026-12-07 a coach's draft too (`CoachDraft`,
-  `lily/Features/Coaches/Models/CoachDraft.swift`), so the wizards' place pages, the edit forms and the
-  dirty rule read every kind the same way.
-- `PlaceDraft` (`PlaceDraft.swift`): `name`, `coordinate?`; `Requirement` (`nameAndSpot` for the tournament form,
-  `nameOrSpot` for the event form, whose missing half the geocoder fills on submit); `Issue` (`nameMissing`,
-  `nameTooLong`, `coordinateMissing`, `placeMissing`); `issues(maxLength:requiring: = .nameAndSpot)`, `location(at:)`. `PlayerLimit` (`PlayerLimit.swift`): `unlimited`,
-  `maximum`, `minimum`; `init(capacity:allowsExtraParticipants:)`, `hasCapacity`, `allowsExtraParticipants`.
-- `CreateEventPayload` (`CreateEventPayload.swift`): `Encodable`; `clientEventId`, `title`, `type`, `startsAt`,
-  `endsAt?` (omitted when the host set no finish, never `null`; 2026-11-11),
-  `location: Location` (`name`, `coordinate`), `capacity?`, `allowsExtraParticipants`, `description?`,
-  `lookingFor?`, `skillLevel?`, `price?`, `groupId?`; `init?(draft:)`. `UpdateEventPayload`
-  (`UpdateEventPayload.swift`): the same minus `clientEventId` and `groupId` (an absent `endsAt` clears it on the
-  backend); `init?(draft:)`.
-- `EventFilter` (`EventFilter.swift`, reworked 2026-11-26: the price cap left, attendees and time of day arrived):
-  `types: Set<EventType>`, `maxDistanceMeters: Double?` (default `AppConfig.Events.defaultFilterRadiusMeters` =
-  10,000), `minAttendees: Int?`, `timesOfDay: Set<TimeOfDay>`, `skillLevel?`, `dateWindow: DateWindow?`,
-  `openSpotsOnly`; `everything`, `isActive`, `includes(_:)`, `matches(_ event: SportEvent, from:)`,
-  `toggle(_: EventType)`, `toggle(_: TimeOfDay)`, `clear()`; and since 2026-12-10 `activeCount: Int` (how many
-  criteria stand away from the default, what the filter button counts), `allows(_ type: EventType) -> Bool`
-  (whether the selection lets the sport through) and `reaches(_ spot: Coordinate, from origin: Coordinate?) ->
-  Bool` (whether the spot lies within the radius), the two criteria a game shares with what stands beside it
-  (`lily/Features/Events/Models/EventFilter.swift:EventFilter.activeCount`, `EventFilter.allows(_:)`,
-  `EventFilter.reaches(_:from:)`). `EventFilter+Explore.swift` (2026-12-10), a `nonisolated extension`:
-  `matches(_ tournament: Tournament, from origin: Coordinate?) -> Bool` and `matches(_ group: SportGroup, from
-  origin: Coordinate?) -> Bool`, whether Explore shows the tournament or the group under this filter
-  (`lily/Features/Events/Models/EventFilter+Explore.swift:EventFilter.matches(_:from:)`). `TimeOfDay`
-  (`TimeOfDay.swift`): `morning | afternoon | evening`,
-  `of(_ date:calendar:)` bucketing the start hour at `AppConfig.Events.afternoonStartHour` (12) and
-  `eveningStartHour` (18), `displayName` through `localized(_:)`. `PersistedEventFilter`
-  (`PersistedEventFilter.swift`): the `Codable` form the filter is kept in between launches, every criterion
-  (`timesOfDay` kept as raw strings, an unknown one dropped on read; since 2026-12-10 the days too, as
-  `datesStart: Date?` and `datesEnd: Date?`, the first and the last moment of the chosen days, both absent
-  while no days are chosen); `init(_ filter:)` and `func filter(now: Date) -> EventFilter`, the filter as the
-  list applies it at `now` (the computed `filter`, which never carried days, until 2026-12-10)
-  (`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter.filter(now:)`). `DateWindow`
-  (`DateWindow.swift`): `start`,
-  `end`; `contains(_:)`, `days(from:to:calendar:)`, `proposal(from:calendar:)`.
-- `EventFilterLine` (`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine`, 2026-12-10):
-  `nonisolated struct`, `Equatable, Sendable`; `init(_ filter: EventFilter, locale: Locale = AppLocale.locale)`,
-  `let parts: [String]` and `var text: String`. The filter in words, for the line that says it is on
-  (`FilterLineBar`, [Components](../../../Core/UI/Components/EGM.md); the section, `ActiveFilterSection`, since
-  2026-12-13, which wraps the words and cuts what does not fit): one part per criterion that stands away
-  from the default, in the filter sheet's order, and nothing at the defaults. Read through
-  `EventListViewModel.filterLine` ([ViewModels](../ViewModels/EGM.md)).
-- Decision types: `EventListScreenState` (`loading`, `failed`, `empty`, `filteredOut`, `list`;
-  `resolve(isInitialLoad:loadFailed:hasEvents:isEverythingFilteredOut:awaitsAnswerForPosition:)`), `Participation`
-  (`hidden`, `join`, `leave`, `full`, `hosting`; `init(event:userID:)`; `offersAction: Bool`, 2026-11-30),
-  `EventPermissions`
-  (`canOpenChat`, `canInvite`; `none`; `init(event:userID:now:chatEnabled:context:)`; 2026-11-15; `showsActionRow`
-  removed 2026-12-01),
-  `EventDestination` (`id`, `name`, `context: GroupDetailContext = .standalone`: an event pushed by id, the event
-  room's info-button value, which passes `.fromChat`; 2026-11-15, context 2026-11-23),
-  `CreateIntentPolicy`
-  (`sheet(for:isSignedIn:)`, `decide(intent:presentedSheet:isSignedIn:) -> Decision(consumes:present:)`),
-  `PickerSettlePolicy.isAChoice(_:current:isFirstSettle:minimumMoveMeters:)`,
-  `MapFraming.initialRegion(userLocation:radiusMeters:) -> MKCoordinateRegion?`, `EventListLayout`
-  (`switchable`, `sideBySide`; `resolve(mode: LayoutMode)`), `EventsPresentation` (`list`, `map`; `title`,
-  `symbolName`, `wireValue`), `ExploreSheet` (`wizard(CreationSeed)`, `signIn`, `inviteToEvent(String)` and
-  `inviteToTournament(String)` — the invite sheet for the event, or the tournament, with that id, which the map's
-  panel asks for, both 2026-12-04; the create-form cases left
-  with slice 3, 2026-11-11;
-  `Identifiable` by an explicit `id` string now that a case carries a payload ("wizard" whatever the seed,
-  "signIn", "inviteToEvent-<id>", "inviteToTournament-<id>"); `init(_ intent: CreateIntent)` maps
-  every intent onto a wizard seeded with its kind).
-- `nonisolated struct ExploreListTop: Equatable, Sendable` (2026-12-13)
-  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop`]: where the list's part starts in Explore's column, with
-  what stood on screen when that was measured. `var minY: CGFloat = 0` (how far down the scroll content the
-  list's part starts, under the filter's section and the header); `var standing: Standing?` (`nil` before the
-  first measure), with `struct Standing: Equatable, Sendable { let state: EventListScreenState; let
-  showsFilterSection: Bool }`; `func movedForFilterSection(to next: ExploreListTop) -> Bool`
-  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.movedForFilterSection(to:)`]. Kept in `@State` by
-  `EventListView` ([Views](../Views/EGM.md)), where `stateTop: CGFloat` stood. Since 2026-12-15 also `var
-  stoodWithoutFilterSection: Bool` [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
-- `EventLocation.distance(from:)` (2026-12-13) is `coordinate.distance(from: origin)`, the spot's own rule in
-  `Core/Location`, which a coach's distance shares; its answer is unchanged
-  [`lily/Features/Events/Models/EventLocation.swift:EventLocation.distance(from:)`].
-- `nonisolated struct MapPanelSelection: Equatable, Sendable` (2026-12-18)
-  [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection`]: which member of a spot the map's panel shows, kept
-  by its id from the moment the panel opens. `private(set) var shownID: MapEntry.ID?`; `init(openingOn stack:
-  EventMapStack)`; `func index(in stack: EventMapStack) -> Int`; `mutating func show(_ index: Int, in stack:
-  EventMapStack)`. Kept in `@State` by `EventMapPanel` ([Views](../Views/EGM.md)), where a bare `shownID`
-  stood.
-- **2026-12-23, the backend's window.** `EventDraft.Issue.tooFarAhead` (after `.endsBeforeStart`);
-  `static func latestTime(now: Date) -> Date` (`InstantWindow.forms.latest(now:)`);
-  `func finishRange(upTo latest: Date) -> ClosedRange<Date>`
-  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.latestTime`, `EventDraft.finishRange`].
+### The game on the wire
 
-- **2026-12-24.** `EventDraft.proposedFinish(upTo latest: Date) -> Date`
-  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.proposedFinish`].
+- `SportEvent`: the backend's `Event`, key for key; other directories read its stored fields and build it with the
+  memberwise initialiser [`lily/Features/Events/Models/SportEvent.swift:SportEvent`].
+- `SportEvent.playerLimit`, `spotsLeft`, `isFull`, `isNearlyFull`, `hasPlayersNeeded`, `fillRatio`: the capacity
+  arithmetic every surface shares [`lily/Features/Events/Models/SportEvent.swift:SportEvent.isFull`].
+- `SportEvent.participates`, `isHosted(by:)`, `isListed`, `isFree`: the caller's relation to the game and whether
+  Explore lists it [`lily/Features/Events/Models/SportEvent.swift:SportEvent.isHosted(by:)`].
+- `SportEvent.availabilityText`, `capacityText`, `priceText`, `locationName`, `distance(from:)`: what cards and the
+  detail show [`lily/Features/Events/Models/SportEvent.swift:SportEvent.availabilityText`].
+- `SportEvent.spotsDescription`, `countDescription`: the limit and the count for log lines, never a name
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.spotsDescription`].
+- `SportEvent.updating(with:)`, `updatingParticipation(count:isJoined:channelEpoch:)`: the event after an edit, a
+  join or a leave [`lily/Features/Events/Models/SportEvent.swift:SportEvent.updatingParticipation(count:isJoined:channelEpoch:)`].
+- `EventScope`: which slice a list shows (`upcoming`, `joined`, `past`, `group(id:)`), with `wireName`, `isPaged` and
+  `snapshotList` [`lily/Features/Events/Models/SportEvent.swift:EventScope`].
+- `EventType`: the sport of an event, a group or a tournament, with `known`, `wireName`, `displayName` and
+  `symbolName` [`lily/Features/Events/Models/EventType.swift:EventType`].
+- `SkillLevel`: the level a host asks for, with `known`, `ifKnown`, `wireName` and `displayName`
+  [`lily/Features/Events/Models/SkillLevel.swift:SkillLevel`].
+- `PlayerLimit`: `unlimited`, `maximum` or `minimum`, the one place the wire's `capacity` and
+  `allowsExtraParticipants` become three states [`lily/Features/Events/Models/PlayerLimit.swift:PlayerLimit`].
+- `Price`: an amount in a currency, with `text`, `text(in:)`, `isFree`, `symbol(for:locale:)`, `name(for:locale:)`,
+  `inputFormat`, `inputText(_:locale:)`, `parseAmount(_:locale:)` and `isAcceptable(amount:)`
+  [`lily/Features/Events/Models/Price.swift:Price`].
+- `EventLocation`: a name at a coordinate, the place of events, groups, tournaments and match schedules, with
+  `distance(from:)` [`lily/Features/Events/Models/EventLocation.swift:EventLocation`].
+- `EventParticipant`: one person in a game as the participants route lists them
+  [`lily/Features/Events/Models/EventParticipant.swift:EventParticipant`].
+- `CreateEventPayload`, `CreateEventPayload.Location`: the body of `POST /api/events`
+  [`lily/Features/Events/Models/CreateEventPayload.swift:CreateEventPayload`].
+- `UpdateEventPayload`: the body of `PUT /api/events/{id}`
+  [`lily/Features/Events/Models/UpdateEventPayload.swift:UpdateEventPayload`].
+
+### Drafts and places
+
+- `EventDraft`: what a host fills in to create or edit a game; `init(startsAt:currencyCode:locale:clientId:)` for a
+  new one, `init(editing:currencyCode:locale:)` for a stored one [`lily/Features/Events/Models/EventDraft.swift:EventDraft`].
+- `EventDraft.issues(now:rules:)`, `EventDraft.Issue`, `EventDraft.Rules` (`creation`,
+  `editing(participantCount:storedFinish:)`, `storedFinish`, `capacityRange(for:)`): what keeps a draft from being
+  sent [`lily/Features/Events/Models/EventDraft.swift:EventDraft.issues(now:rules:)`].
+- `EventDraft.price`, `eventPrice`, `isFree`, `hasUnreadablePrice`: the typed price as an amount and as the wire's
+  price [`lily/Features/Events/Models/EventDraft.swift:EventDraft.eventPrice`].
+- `EventDraft.earliestStart(now:rules:)`, `latestTime(now:)`, `earliestFinish(now:)`, `finishRange(from:upTo:)`,
+  `proposedFinish(from:upTo:)`: what the date pickers offer; `scheduleIssues(now:rules:)`: what of the start and the
+  finish keeps the draft from being sent
+  [`lily/Features/Events/Models/EventDraft+Schedule.swift:EventDraft.proposedFinish(from:upTo:)`].
+- `EventDraft.makeEvent(hostUserId:hostName:coordinate:)`, `hasSameContent(as:)`, `place`, `capacityIfLimited`,
+  `trimmedTitle`, `trimmedDescription`, `trimmedLookingFor`
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.makeEvent(hostUserId:hostName:coordinate:)`].
+- `PlacePickingDraft`: the place fields and rules the event, group and tournament drafts share: `placeChosen`,
+  `placeSuggestionQuery`, `composedLocationName`, `locationDetailReserve`, `apply(_:)`, `pickSpot(_:)`,
+  `isUserEdit(since:)` [`lily/Features/Events/Models/PlacePickingDraft.swift:PlacePickingDraft`].
+- `PlaceDraft`: a typed name and a picked spot, judged by `issues(maxLength:requiring:)` under a
+  `PlaceDraft.Requirement`, stored through `location(at:)` [`lily/Features/Events/Models/PlaceDraft.swift:PlaceDraft`].
+- `PickerSettlePolicy`: whether a settle of the location picker's map is a choice (`isAChoice`) and which spot Done
+  confirms (`spotConfirmedByDone(underPin:proposal:)`) [`lily/Features/Events/Models/PickerSettlePolicy.swift:PickerSettlePolicy`].
+
+### Rules of the screens
+
+- `Participation`: what the detail's control offers the caller (`hidden`, `join`, `leave`, `full`, `hosting`), with
+  `offersAction` [`lily/Features/Events/Models/Participation.swift:Participation`].
+- `EventPermissions`: `canOpenChat` and `canInvite` on the detail
+  [`lily/Features/Events/Models/EventPermissions.swift:EventPermissions`].
+- `AppError.isParticipationConflict` (the 409s that mean the event changed under the caller: worth a fresh
+  read) and `AppError.isParticipationRefusal` (those, the host's removal of the caller and a game that is no
+  longer there: states the detail shows, logged at warning)
+  [`lily/Features/Events/Models/AppError+Participation.swift:AppError.isParticipationRefusal`].
+- `EventPanelAction`: what the map panel's main control offers, with `drawn`
+  [`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction`].
+- `CreateIntentPolicy`: `sheet(for:isSignedIn:)` and `decide(intent:presentedSheet:isSignedIn:)` with its `Decision`
+  [`lily/Features/Events/Models/CreateIntentPolicy.swift:CreateIntentPolicy`].
+- `ExploreSheet`: the sheets Explore presents (`wizard`, `signIn`, `inviteToEvent`, `inviteToTournament`)
+  [`lily/Features/Events/Models/ExploreSheet.swift:ExploreSheet`].
+- `EventDestination`: an event named by id and title for an opener that holds no `SportEvent`
+  [`lily/Features/Events/Models/EventDestination.swift:EventDestination`].
+- `EventListScreenState`: what Explore's list shows (`loading`, `failed`, `empty`, `filteredOut`, `list`), through
+  `resolve` [`lily/Features/Events/Models/EventListScreenState.swift:EventListScreenState`].
+- `EventListLayout`: `switchable` or `sideBySide`, through `resolve(mode:)`
+  [`lily/Features/Events/Models/EventListLayout.swift:EventListLayout`].
+- `EventsPresentation`: list or map, with `title`, `symbolName` and `wireValue`
+  [`lily/Features/Events/Models/EventsPresentation.swift:EventsPresentation`].
+- `ExploreListTop`: where the list's part starts in Explore's column and what stood on screen at that measure
+  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop`].
+
+### The filter
+
+- `EventFilter`: which loaded events a list shows; `matches(_:from:)` for a game, a tournament and a group,
+  `allows(_:)`, `reaches(_:from:)`, `toggle(_:)`, `clear()`, `isActive`, `activeCount`, `everything`
+  [`lily/Features/Events/Models/EventFilter.swift:EventFilter`].
+- `PersistedEventFilter`: the filter as it is kept between launches, restored through `filter(now:)`
+  [`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter`].
+- `EventFilterLine`: the filter in words, as `parts` and `text`
+  [`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine`].
+- `DateWindow`: an inclusive range of whole days, with `contains(_:)`, `days(from:to:calendar:)` and
+  `proposal(from:calendar:)` [`lily/Features/Events/Models/DateWindow.swift:DateWindow`].
+- `TimeOfDay`: `morning`, `afternoon`, `evening`, with `of(_:calendar:)` and `displayName`
+  [`lily/Features/Events/Models/TimeOfDay.swift:TimeOfDay`].
+
+### The Explore map
+
+- `MapEntry`: one thing a pin stands for, a game or a tournament, with `id`, `location`, `title`, `symbolName`
+  [`lily/Features/Events/Models/MapEntry.swift:MapEntry`].
+- `EventMapStack`: the entries standing on one spot, drawn as one pin; `stacks(of:)`, `index(ofShown:)`, `title`
+  [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack`].
+- `MapPanelSelection`: which member of a spot the panel shows, kept by id
+  [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection`].
+- `MapPanelPaging`: where the panel's pages stand and where a sideways drag lands: `pageWidth`,
+  `restingOrigin(shown:)`, `origin(of:shown:pull:)`, `offset`, `target`, `window`, `edgeWidth`
+  [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging`].
+- `MapTap`: which pin a tap on the map is for, from `MapTap.Pin` values
+  [`lily/Features/Events/Models/MapTap.swift:MapTap.pin(at:pins:)`].
+- `MapFraming`: the region the events map opens on
+  [`lily/Features/Events/Models/MapFraming.swift:MapFraming.initialRegion(userLocation:radiusMeters:)`].
 
 ## Invariants
 
-- Decoding (`SportEvent.init(from:)`): `endsAt`, `capacity`, `deleted`, `hostUserId`, `isJoined`, `description`, `lookingFor`,
-  `skillLevel`, `price`, `group` may be absent; a missing `allowsExtraParticipants` reads as `false`; the other keys
-  are required. Encoding omits `nil` optionals (synthesized), never writes `null`.
-- Unknown wire values survive: `WireNamedKind`'s default `init(wireName:)` yields `.unknown(name)` for `EventType` and `SkillLevel`
-  and re-encode the same name; `known` excludes `.unknown`; `SkillLevel.ifKnown` is `nil` for it;
-  `PersistedEventFilter.filter(now:)` drops unknown types and an unknown level.
-- Capacity arithmetic (`SportEvent`): `playerLimit = PlayerLimit(capacity:allowsExtraParticipants:)` (`nil` →
-  `.unlimited`, else `.minimum` when extras are allowed, else `.maximum`); `spotsLeft = max(capacity -
-  participantCount, 0)`; `isFull` only for `.maximum` with no spots; `isNearlyFull` for `.maximum`, not full, and
-  `fillRatio >= AppConfig.Events.nearlyFullRatio` (0.75); `hasPlayersNeeded` iff `participantCount >= capacity`.
-- `isHosted(by:)` is true only when `hostUserId != nil && hostUserId == userId`; `participates = isJoined ?? false`;
-  `isListed = !(group?.isPrivate ?? false)`; `updating(with:)` keeps `id`, `participantCount`, `hostName`, `deleted`,
-  `hostUserId`, `isJoined`, `group` and the old coordinate when the draft has none.
-- Draft validation (`EventDraft.issues`), in form order: `.titleMissing` / `.titleTooLong`
-  (`trimmedTitle.wireLength > AppConfig.Events.Creation.titleMaxLength` = 80); `.startsAtTooSoon` when
-  `startsAt < now + rules.minimumLeadTime` (creation 15 min, editing `AppConfig.Events.Editing.startMargin` = 60 s);
-  `.endsBeforeStart` when a set `endsAt` lies at or before `startsAt` (2026-11-11, the optional finish);
-  place issues via `PlaceDraft.issues(maxLength: AppConfig.Events.Creation.locationNameMaxLength (120), requiring:
-  .nameOrSpot)`, so one half of the place is enough; no capacity issue for
-  `.unlimited`, `.capacityOutOfRange` outside `capacityRange` (2...200), `.capacityBelowParticipants` only for
-  `.maximum` below `rules.minimumCapacity` (editing: `max(2, participantCount)`); `.descriptionTooLong` (> 1000),
-  `.lookingForTooLong` (> 300); `.priceUnreadable` when the text is non-blank but unparseable, `.priceOutOfRange`
-  unless `0 <= price < priceLimitExclusive` (10,000,000) with at most two decimals. The range and the decimals are
-  `Price.isAcceptable(amount:)` since 2026-12-07 (below `AppConfig.Events.Creation.priceLimitExclusive`, and the
-  amount times `priceMinorUnitsPerUnit` a whole number), the one rule an event's price and a coach's offer price
-  (`CoachOfferDraft`, [Coaches Models](../../Coaches/Models/EGM.md)) are both judged by; a minus never reaches it,
-  `parseAmount` reads it as no amount.
-- `PlacePickingDraft.isUserEdit(since:)` (2026-12-07): a flow's own prepare only proposes a spot, so a coordinate
-  the user neither picked on the map (`spotPickedOnMap`) nor took from a suggestion (`suggestedName`) is read as
-  the pristine draft's before the two are compared; every other difference is the user's edit. It is how a wizard
-  tells a draft worth asking about from one it may close silently: `CreationWizardModel.noteDraftChanged` asks it
-  of each kind's draft ([Create State](../../Create/State/EGM.md)) and `CoachWizardModel.noteDraftChanged` of the
-  coach's ([Coaches ViewModels](../../Coaches/ViewModels/EGM.md)).
-- `EventDraft.clientId` is fixed for the draft's lifetime (`let`, default `UUID().uuidString.lowercased()`, the
-  event's `id` when editing) and becomes the created `SportEvent.id` in `makeEvent`, which also sets
-  `participantCount: 1`, `isJoined: true`. `Rules.capacityRange(for:)` clamps the floor to the upper bound so the
-  range never inverts.
-- `priceText` is the single source of truth: `price` parses it (`Price.parseAmount`: whole-string match of
-  `inputFormat`, 0...2 fraction digits, no grouping, `>= 0`) and its setter rewrites it; `eventPrice` is `nil` when
-  free or unparseable. `trimmedDescription` / `trimmedLookingFor` use `nonBlankTrimmed`, so blank text is omitted.
-- `CreateEventPayload.init?(draft:)` and `UpdateEventPayload.init?(draft:)` return `nil` without a coordinate;
-  `capacity` is `draft.capacityIfLimited` (`nil` lifts the limit), `groupId = draft.group?.id`.
-- `EventFilter.matches(_ event:from:)` requires all of: type in `types` (or none chosen), which is
-  `allows(event.type)`; distance `<= maxDistanceMeters` from the
-  origin, skipped when either is `nil`, which is `reaches(event.location.coordinate, from: origin)`;
-  `participantCount >= minAttendees` when a floor is set;
-  `TimeOfDay.of(startsAt)` in `timesOfDay` (or none chosen); `skillLevel` equal when both known;
-  `dateWindow.contains(startsAt)`; `!openSpotsOnly || !isFull` (2026-11-26; the price criterion is gone). `isActive = self != EventFilter()`, so the default radius alone is inactive and
-  `everything` (radius `nil`) is active; `clear()` restores the default radius. `activeCount` (2026-12-10) counts
-  one for each of seven criteria that stands away from the default: any sport chosen (one, however many), a
-  radius other than the default's (`nil`, "anywhere", included), an attendee floor, any part of the day (one), a
-  level, days, open spots only. So it is 0 exactly for `EventFilter()`, 1 for `everything`, at most 7, and
-  `isActive == (activeCount > 0)` (`lily/Features/Events/Models/EventFilter.swift:EventFilter.activeCount`).
-- The filter beside the games (2026-12-10, `EventFilter+Explore.swift`): a tournament matches when
-  `allows(tournament.type) && reaches(tournament.location.coordinate, from: origin)`; a group when its sport is
-  allowed, a group of any sport (`type == nil`) under every choice, and its place is in reach, a group that
-  named no place (`location == nil`) never being out of reach. The sport and the radius are the criteria the
-  two share with a game; the rest (how many are in, the time of day, the level, the days, open spots) is a
-  game's own and hides neither. As for a game, the radius is skipped while there is no radius or no origin, so
-  nothing is hidden by distance before the position is known. This supersedes the rule of 2026-12-04 that the
-  events filter never narrows tournaments
-  (`lily/Features/Events/Models/EventFilter+Explore.swift:EventFilter.matches(_:from:)`).
-- `PersistedEventFilter` sorts `types` by `wireName` so equal selections encode identically. It stores the days
-  (2026-12-10; never before, since a stored range goes stale within days) and restores them only while they
-  still lie ahead: `filter(now:)` hands back a `DateWindow(start: datesStart, end: datesEnd)` when both are
-  present, `datesStart <= datesEnd` and `datesEnd >= now`, and no window otherwise; a window that lies behind
-  would hide every game, so the rest of the kept filter comes back without it. The comparison is inclusive: on
-  the last moment of the last chosen day the days still come back, a second later they do not. Both keys are
-  optional on the wire of the store (`decodeIfPresent`, like `timesOfDay`), so a filter kept by an older build
-  reads as no days chosen instead of failing to decode, and one with no days encodes neither key
-  (`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter.init(from:)`,
-  `PersistedEventFilter.filter(now:)`). `DateWindow.days` starts at the start of `first`, ends one second before
-  the day after `last` (a last before
-  first collapses to one day); `contains` is inclusive; `proposal` spans `AppConfig.Events.defaultFilterDateSpanDays`
-  (7) from today.
-- `EventFilterLine` (2026-12-10) builds its parts in the sheet's order, each only for a criterion away from the
-  default: the chosen sports in `EventType.known` order (the order the sheet offers them), the first
-  `AppConfig.Events.filterLineSportsNamed` (2) by `displayName` joined with `AppBranding.Events.listSeparator`
-  (", ") and the rest as a count through `Filter.andMore(_:_:)` (" +N"; both copy's, not literals here, since
-  later on 2026-12-10); the
-  radius only when it differs from the default's, as `Measurement.roadText(locale:)` or
-  `AppBranding.Events.Filter.anywhere` for no radius; `Filter.atLeastGoing(_:)` for an attendee floor ("10+
-  going"); the chosen parts of the day in `TimeOfDay.allCases` order joined with the same separator; the level's
-  `displayName`; the days as one interval of day and abbreviated month in `locale`; and
-  `Filter.openSpotsOnly`. `text` joins the parts with `AppBranding.Events.captionSeparator`; the default filter
-  has no parts and an empty text. It is one line: the screen truncates what does not fit. Its criteria are the
-  seven `activeCount` counts, so for a filter the sheet can make the line has as many parts as the button's
-  count says (a selection of unknown sports alone would count and name nothing; the sheet offers none and the
-  store drops them)
-  (`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine.init`, `EventFilterLine.text`,
-  `EventFilterLine.sports(of:)`).
-- `EventMapStack.index(ofShown:)` (2026-12-10) is `entries.firstIndex { $0.id == id } ?? 0`: the member kept by
-  its id while it stands on the spot, else the first (none chosen yet, or the chosen one has left). By id,
-  since a reload may reorder the spot and the page must not change hands; a `MapEntry.id` names its kind, so a
-  tournament's id never finds a game with the same row id
-  (`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.index(ofShown:)`).
-- `MapPanelPaging` (2026-12-10), over `DesignTokens.Layout.mapPanelMargin` (8), `mapPanelPageSpacing` (8) and
-  `mapPanelPagePeek` (24). `pageWidth` is the room inside the margins, `max(width - 2 * margin, 0)`, for one
-  thing, and that less the spacing and the peek, never below zero, for several. `restingOrigin`: the first page
-  rests at the leading margin, the last with its trailing edge at the trailing margin, any other in the
-  middle, `(width - pageWidth) / 2`; so the first and the last show `margin + peek` of their one neighbour and
-  a middle page `margin + (peek - spacing) / 2` of each. `origin(of:shown:pull:)` is the resting origin plus
-  `(index - shown)` strides of `pageWidth + spacing` plus `offset(pull:shown:count:)`. `offset`: the row goes
-  with the finger one for one towards a neighbour and only leans, by `pull *
-  DesignTokens.Layout.mapPanelDragResistance` (0.2), where there is none (a pull to the right on the first
-  page, to the left on the last). `target`: over `PullUpPanelDrag.settledTravel(travel: pull, predicted:)`
-  ([Layout](../../../Core/UI/Layout/EGM.md): a flick counts for where it was headed), the next page once the
-  settled travel is at or past `-mapPanelDragThreshold` (40), the previous one at or past `+threshold`, else
-  the shown one, clamped to `0...count - 1`; a drag never skips a page, however far it went. `window`: the
-  shown page and `AppConfig.Events.mapPanelPagesDrawnAround` (2) on each side, clamped to the stack, so a page
-  that comes or goes does so out of sight. `edgeWidth`: zero for one thing and on a side with no neighbour,
-  else the row's side as far as the shown page, which is what the layout leaves of that neighbour in the room
-  and the gap before it: `margin + peek + spacing` while the shown page rests at a side and
-  `margin + (peek + spacing) / 2` in the middle (the neighbour's edge without the gap until later on
-  2026-12-10; a tap in the gap, between two pages, is the row's and not the map's);
-  it does not need the room's width, the
-  pages being cut to leave it (`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.pageWidth`,
-  `MapPanelPaging.restingOrigin(shown:)`, `MapPanelPaging.origin(of:shown:pull:)`,
-  `MapPanelPaging.offset(pull:shown:count:)`, `MapPanelPaging.target(from:count:pull:predicted:)`,
-  `MapPanelPaging.window(around:count:)`, `MapPanelPaging.edgeWidth(leading:shown:count:)`).
-- `EventListScreenState.resolve`: the no-content cases are `ListState(isInitialLoad:isEmpty: !hasEvents, loadFailed:)`'s
-  (`loading`, `failed`, `empty`, each mapped to its own case); `ListState.content` → `list` while any event is visible,
-  else `loading` while `awaitsAnswerForPosition`, else `filteredOut`. `loading` is the empty wait, never "nothing
-  yet": the screen draws an invisible `LoadingSpace` for it since 2026-12-10 (a spinner before), and fades from
-  one case to the next, the case being the fade's key ([Views](../Views/EGM.md)).
-- `Participation.init` precedence: `userID == nil` → `hidden`; hosted by the user → `hosting`; `startsAt <= now` →
-  `hidden` (2026-11-26: a started game offers nothing to join or leave; the signature gained `now: Date = .now`);
-  `participates` → `leave`; `isFull` → `full`; else `join`. `offersAction` is `true` for `join`, `leave` and `full`
-  (the control is a button of its own, the full one disabled) and `false` for `hidden` and `hosting`; without one
-  the detail's bar gives the primary slot to the chat
-  (`lily/Features/Events/Models/Participation.swift:Participation.offersAction`).
-- `EventPanelAction.init` (2026-12-04) maps `Participation(event:userID:now:)` case for case (`join`, `leave`,
-  `full`, `hosting`) and splits `hidden`: `signIn` when `userID == nil && event.startsAt > now && !event.isFull` (a
-  guest looking at an upcoming game with room; a game without a limit or with extras allowed always has room),
-  `none` otherwise (a started game for anyone but its host, a guest on a full game). The host of a started game
-  still reads `hosting`, as `Participation` answers it
-  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.init`). `drawn` (2026-12-04, later) is
-  `.join` for `.signIn` and the action itself otherwise: a guest's join and a member's look the same and are one
-  control on the page, so the panel's foot, which replaces the main control whenever its identity changes, and the
-  page's morph key are both keyed on `drawn`, and a guest signing in swaps and animates nothing
-  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.drawn`).
-- `MapTap.pin(at:pins:)` (2026-12-04) ranks a tap against each pin and answers the best: 0 on the pin's body, the
-  square of `mapPinSize * mapPinSelectedScale` (46 pt) about the pin's centre, which is `mapPinSize / 2` above the
-  anchor; 1 on the title's room, centred on the anchor and running down from it, `titleLength *
-  mapPinTitleCharacterWidth (6) + mapPinTitlePadding (16)` wide but no wider than `mapPinTitleMaxWidth` (170),
-  and `mapPinTitleHeight` (34) tall, or `mapPinTitleTwoLineHeight` (44) once `titleLength >
-  mapPinTitleWrapLength` (24); 2 in the margin, the body grown by `mapPinTapMargin` (20) on every side; no rank
-  outside all three. The lowest rank wins, so a pin's body counts before a neighbour's title and a title before
-  a neighbour's margin; of equal ranks the pin whose centre is nearest, so the order of `pins` never decides. A
-  tap in nobody's zone, and any tap with no pins, is `nil`
-  (`lily/Features/Events/Models/MapTap.swift:MapTap.pin(at:pins:)`).
-- `MapEntry.id` (2026-12-04) is `"event:<id>"` or `"tournament:<id>"`: unique across both kinds, since a game
-  and a tournament are different rows and may share an id. `symbolName` is `event.type.symbolName` for a game and
-  `DesignTokens.Symbols.tournament` (the trophy) for a tournament, whatever its sport, so the two are told apart
-  on the map (`lily/Features/Events/Models/MapEntry.swift:MapEntry.id`, `MapEntry.symbolName`).
-- `EventPermissions.init` (2026-11-15): involved = a signed-in caller hosting or joined; `canOpenChat = chatEnabled
-  && involved && context == .standalone` (2026-11-23: from the room's own chat there is no chat to open — the path
-  would cycle), `canInvite = involved && startsAt > now`; `.none` is all false (the guest's and the outsider's
-  row). `showsActionRow` (`canOpenChat || canInvite`) was removed 2026-12-01: the detail's bar mounts by
-  `DetailBarPrimary` (`lily/Core/UI/Components`), `.none` when neither a join/leave control, the chat nor the
-  invite is offered (`lily/Features/Events/Models/EventPermissions.swift:EventPermissions`).
-- `CreateIntentPolicy.decide`: no intent → not consumed; an intent while a sheet is up → consumed, nothing presented;
-  otherwise consumed with `sheet(for:isSignedIn:)`, which substitutes `.signIn` for a guest. The guest substitution
-  and the consume-without-presenting invariant are this policy's sole property; `CreationWizardPolicy` never sees
-  sign-in state (2026-11-10, creation-wizard slice 2).
-- `PickerSettlePolicy.isAChoice`: without a current spot, only a settle after the first counts; with one, the move
-  must be `>= AppConfig.Location.pickerMinimumMoveMeters` (1 m). `MapFraming.initialRegion` is `nil` without a user
-  position, else a square of `2 * radius * DesignTokens.Layout.mapRegionPadding` (1.3) metres.
-- `EventListLayout.resolve` is `.sideBySide` only for `LayoutMode.wide`.
-- `EventDraft(editing:)` starts with `spotPickedOnMap = true` and `suggestedName = nil`, so a reworded name never moves
-  a game under its players (`EventDraft.swift:init(editing:currencyCode:locale:)`).
-- `ExploreListTop.movedForFilterSection(to:)` (2026-12-13) is true only when both measures have a standing,
-  the screen's state is the same in both and `showsFilterSection` differs: the list's part moved because the
-  filter's section came or went and for no other reason. The first measure (no standing yet), a measure under
-  the same section and a measure under another state are all false. The view animates the one case with the
-  section's own animation and cuts the rest: the column animates the section's coming and going, and the
-  measure of that move arrives an update later, so without the same animation what is centred under the
-  header would jump while the header slides [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.movedForFilterSection(to:)`].
-- `ExploreListTop.stoodWithoutFilterSection` (2026-12-15) is true only when the screen was last measured
-  standing with no filter's section; `false` before the first measure, while the screen is only being built,
-  and where it stood with its section. A section that shows where the value is true arrives in the open,
-  where something else stood (the header of a filtered-out screen, say), so the view makes it with
-  `arrivesLast:` and it comes in after what stood there has gone; a section that is there from the first
-  frame, or was there at the last measure, is drawn at once [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
-- `MapPanelSelection` (2026-12-18). `init(openingOn:)` takes the id of the spot's first member as the spot
-  holds it then (`nil` for an empty spot), so the page is held by its id from the panel's first frame. Until
-  then the id was unset until a step was taken, and "the first entry" was whatever stood first after a reload:
-  a filter lifted while a panel was open put other games before the one shown, and the page changed hands
-  under the person reading it, with another game's Join. `index(in:)` is `stack.index(ofShown: shownID)`: the
-  member with that id wherever it now stands, or the first when it left the spot. `show(_:in:)` takes the id
-  of the member at the index clamped to the spot's ends and does nothing for an empty spot
-  [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection.init(openingOn:)`, `MapPanelSelection.index(in:)`,
-  `MapPanelSelection.show(_:in:)`].
-- **2026-12-23.** `issues(now:rules:)` raises `.tooFarAhead` when `max(startsAt, endsAt ?? startsAt)` is later
-  than `latestTime(now:)` (now + `AppConfig.TimeWindow.future`), under the creation and the editing rules alike:
-  the backend keeps no stored time of a game out of its window
-  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.gameIssues`]. `finishRange(upTo:)` is
-  `startsAt...max(startsAt, latest)`, never a range that runs backwards
-  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.finishRange`].
+### Wire shapes
 
-- **2026-12-24.** `proposedFinish(upTo:)` is `startsAt + AppConfig.Events.Creation.proposedDuration`, never past
-  `finishRange(upTo:)`'s end: what "Add an end time" sets is a time its picker offers.
+- `SportEvent` decodes with `allowsExtraParticipants` read as `false` and `channelEpoch` as 1 when absent; every
+  optional key may be absent; the other keys are required [`lily/Features/Events/Models/SportEvent.swift:SportEvent.init(from:)`].
+- `SportEvent` encodes through the synthesized encoder, which omits `nil` optionals and never writes `null`
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.CodingKeys`].
+- `EventType` and `SkillLevel` are `WireNamedKind`s: a name this build does not know decodes as `.unknown(name)` and
+  goes back out unchanged [`lily/Features/Events/Models/EventType.swift:EventType.unknown`;
+  `lily/Core/Networking/Models/WireNamedKind.swift:WireNamedKind`].
+- A multi-word type travels in snake_case (`table_tennis`, `martial_arts`, `board_games`)
+  [`lily/Features/Events/Models/EventType.swift:EventType.wireName`].
+- `EventType.known` and `SkillLevel.known` never hold an unknown value; an unknown type draws as Other and an
+  unknown level reads as any level [`lily/Features/Events/Models/EventType.swift:EventType.known`;
+  `lily/Features/Events/Models/SkillLevel.swift:SkillLevel.ifKnown`].
+- `EventLocation` keeps the coordinate nested, as the backend's `LocationDto` does
+  [`lily/Features/Events/Models/EventLocation.swift:EventLocation`].
+- Both payloads fail to build (`nil`) for a draft without a coordinate
+  [`lily/Features/Events/Models/CreateEventPayload.swift:CreateEventPayload.init(draft:)`;
+  `lily/Features/Events/Models/UpdateEventPayload.swift:UpdateEventPayload.init(draft:)`].
+- Both payloads omit blank details, an unset finish, a capacity for a game without a limit and a free game's price;
+  an update that omits one clears it on the backend
+  [`lily/Features/Events/Models/UpdateEventPayload.swift:UpdateEventPayload`].
+- The create body carries `clientEventId` (the draft's `clientId`) and `groupId`; the update body carries neither
+  [`lily/Features/Events/Models/CreateEventPayload.swift:CreateEventPayload.clientEventId`].
+- The wire's place name is `composedLocationName`: the address, then the detail line after a comma
+  [`lily/Features/Events/Models/PlacePickingDraft.swift:composedLocationName`].
+- `EventScope.wireName` is `nil` for a group's games, which are a resource of their own; only `joined` and `past`
+  are paged [`lily/Features/Events/Models/SportEvent.swift:EventScope.isPaged`].
+- `EventsPresentation.wireValue` is exactly `list` or `map`, the two values the backend accepts
+  [`lily/Features/Events/Models/EventsPresentation.swift:EventsPresentation.wireValue`].
+
+### Capacity and participation
+
+- `PlayerLimit` is `unlimited` without a capacity, else `minimum` when extras are allowed, else `maximum`
+  [`lily/Features/Events/Models/PlayerLimit.swift:PlayerLimit.init(capacity:allowsExtraParticipants:)`].
+- Only a `maximum` game is ever full, when no spot is left; `isNearlyFull` needs `maximum`, not full and a fill of
+  at least `nearlyFullRatio` (0.75) [`lily/Features/Events/Models/SportEvent.swift:SportEvent.isNearlyFull`;
+  `lily/Config/AppConfig.swift:nearlyFullRatio`].
+- `spotsLeft` and `fillRatio` are zero without a capacity; `fillRatio` never passes one
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.fillRatio`].
+- `isHosted(by:)` is true only for a stored host id equal to the asked one, never for two `nil`s
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.isHosted(by:)`].
+- `isListed` is false only for a private group's game
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.isListed`].
+- `updating(with:)` keeps the id, the count, the host, `deleted`, `isJoined`, the group and the epoch, and the stored
+  coordinate when the draft has none [`lily/Features/Events/Models/SportEvent.swift:SportEvent.updating(with:)`].
+- `Participation` asks in this order: no user is `hidden`; the host is `hosting`; a started game is `hidden`; a
+  participant gets `leave`; a full game `full`; anyone else `join`
+  [`lily/Features/Events/Models/Participation.swift:Participation.init(event:userID:now:)`].
+- `EventPanelAction` follows `Participation`, and turns `hidden` into `signIn` for a guest looking at a game that
+  has not started and is not full; `signIn` draws as `join`
+  [`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.init(event:userID:now:)`].
+- `canOpenChat` needs the chat flag, a host or participant, and a detail that stands alone (not one reached from the
+  room's own chat) [`lily/Features/Events/Models/EventPermissions.swift:EventPermissions.init(event:userID:now:chatEnabled:context:isGuest:)`].
+- `canInvite` needs a host or participant who is no guest of a private group's game, and a start still ahead
+  [`lily/Features/Events/Models/EventPermissions.swift:EventPermissions.canInvite`].
+- `availabilityText` and `capacityText` are the one source of the open-seats wording, by `playerLimit`
+  [`lily/Features/Events/Models/SportEvent.swift:SportEvent.capacityText`].
+
+### The draft
+
+- `clientId` is fixed for the draft's life, lower-case, and becomes the created event's id; an edit's is the event's
+  id [`lily/Features/Events/Models/EventDraft.swift:EventDraft.clientId`].
+- `issues(now:rules:)` lists issues in form order: title, start, finish, window, place, capacity, details, price
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.issues(now:rules:)`].
+- Text lengths are judged trimmed and in UTF-16 units (`wireLength`), against `AppConfig.Events.Creation`: title 80,
+  place name 120, description 1000, looking-for 300 [`lily/Features/Events/Models/EventDraft.swift:EventDraft.gameIssues(now:rules:)`;
+  `lily/Config/AppConfig.swift:titleMaxLength`].
+- A create's start must lie `minimumLeadTime` (15 min) ahead; an edit's `Editing.startMargin` (60 s)
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.Rules.creation`; `lily/Config/AppConfig.swift:startMargin`].
+- A set finish at or before the start is `.endsBeforeStart`; a start or finish past `InstantWindow.forms` is
+  `.tooFarAhead` [`lily/Features/Events/Models/EventDraft+Schedule.swift:EventDraft.scheduleIssues(now:rules:)`;
+  `lily/Core/Validation/InstantWindow.swift:InstantWindow.forms`].
+- A set finish earlier than `InstantWindow.forms.earliest(now:)` is `.endsTooFarBack` unless it is
+  `rules.storedFinish` sent back unchanged (`InstantWindow.isKept`): the backend keeps a stored finish and takes a
+  new one only inside its window. Only the edit of a game that began holds a start that far back; a create's
+  rules carry no stored finish
+  [`lily/Features/Events/Models/EventDraft+Schedule.swift:EventDraft.scheduleIssues(now:rules:)`].
+- The finish picker offers from the start, or from `earliest` where the start lies before it, up to the latest
+  time, and its first time alone once that lies past the latest; `earliestFinish(now:)` is
+  `InstantWindow.forms.pickerEarliest(now:)`. A proposed finish is the start plus `proposedDuration` (1 h), never
+  outside what the picker offers
+  [`lily/Features/Events/Models/EventDraft+Schedule.swift:EventDraft.finishRange(from:upTo:)`;
+  `lily/Config/AppConfig+Events.swift:proposedDuration`].
+- The title and the place name are read through `String.asName`
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.trimmedTitle`; `lily/Core/Validation/String+Name.swift:asName`].
+- The place needs a name or a spot (`.nameOrSpot`); one of them typed or proposed but never chosen is
+  `.placeNotChosen` [`lily/Features/Events/Models/EventDraft.swift:EventDraft.placeChoiceIssue`].
+- With only a spot given, the detail line must leave `locationNameSpotReserve` (24) units of the name's cap for the
+  address the resolver adds [`lily/Features/Events/Models/EventDraft.swift:EventDraft.detailLeavesRoomForTheAddress`;
+  `lily/Config/AppConfig+Events.swift:locationNameSpotReserve`].
+- A game without a limit has no capacity issue; a capacity outside `capacityRange` (2...200) is
+  `.capacityOutOfRange`; only a `maximum` below the rules' floor is `.capacityBelowParticipants`
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.capacityIssue(rules:)`].
+- An edit's capacity floor is the people already in, unclamped; `capacityRange(for:)` clamps the stepper's floor to
+  the backend's maximum so the range never inverts [`lily/Features/Events/Models/EventDraft.swift:EventDraft.Rules.capacityRange(for:)`].
+- `priceText` is the one source of the price: `price` parses it in the draft's `locale`, and setting `price` rewrites
+  the text so it reads back unchanged [`lily/Features/Events/Models/EventDraft.swift:EventDraft.price`].
+- Text that is no number is `.priceUnreadable`; a readable amount `Price.isAcceptable` refuses is
+  `.priceOutOfRange`; `eventPrice` is `nil` for a free or unreadable price
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.detailIssues()`].
+- `init(editing:)` marks the stored spot as picked on the map, keeps a priced game's currency, and proposes a
+  capacity of at least the people in for a game without a limit
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.init(editing:currencyCode:locale:)`].
+- `hasSameContent(as:)` ignores `spotPickedOnMap` and `suggestedName`, which never reach the wire
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.hasSameContent(as:)`].
+- `makeEvent` answers an event the caller hosts and has joined, with a count of one
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.makeEvent(hostUserId:hostName:coordinate:)`].
+
+### Places
+
+- A place counts as chosen only by a spot set on the map or a tapped suggestion whose name still reads in the field;
+  typed text alone never counts [`lily/Features/Events/Models/PlacePickingDraft.swift:placeChosen`].
+- `placeSuggestionQuery` is `nil` under `placeSuggestionMinimumQuery` (2) code points and for the name a tapped
+  suggestion set [`lily/Features/Events/Models/PlacePickingDraft.swift:placeSuggestionQuery`;
+  `lily/Config/AppConfig+Events.swift:placeSuggestionMinimumQuery`].
+- `apply(_:)` leaves the spot a proposal (`spotPickedOnMap` false); `pickSpot(_:)` marks it chosen and forgets the
+  suggested name; clearing the spot clears the mark [`lily/Features/Events/Models/PlacePickingDraft.swift:pickSpot(_:)`].
+- `isUserEdit(since:)` reads a coordinate the user neither picked nor took from a suggestion as the pristine one
+  [`lily/Features/Events/Models/PlacePickingDraft.swift:isUserEdit(since:)`].
+- The detail line never stands alone: without an address the composed name is empty
+  [`lily/Features/Events/Models/PlacePickingDraft.swift:composedLocationName`].
+- `PlaceDraft.issues` lists what is missing under the requirement first, then a trimmed name over `maxLength`
+  UTF-16 units [`lily/Features/Events/Models/PlaceDraft.swift:PlaceDraft.issues(maxLength:requiring:)`].
+- A picker settle the person did not cause is never a choice; one they caused counts when it moved at least
+  `pickerMinimumMoveMeters` (1 m) or no spot stands yet
+  [`lily/Features/Events/Models/PickerSettlePolicy.swift:PickerSettlePolicy.isAChoice(_:current:movedByUser:minimumMoveMeters:)`;
+  `lily/Config/AppConfig.swift:pickerMinimumMoveMeters`].
+- Done confirms nothing for a draft without a proposal; otherwise the spot under the pin, else the proposal
+  [`lily/Features/Events/Models/PickerSettlePolicy.swift:PickerSettlePolicy.spotConfirmedByDone(underPin:proposal:)`].
+
+### Prices
+
+- `parseAmount` reads the whole trimmed text as one number in the locale's form (at most two decimals, no
+  grouping); empty, unreadable or negative text is no amount [`lily/Features/Events/Models/Price.swift:Price.parseAmount(_:locale:)`].
+- The one `.` or `,` that is not the locale's decimal mark is read as it when at most two characters follow; three
+  or more stay unreadable [`lily/Features/Events/Models/Price.swift:Price.withForeignDecimalMark(_:locale:)`].
+- `inputText` and `parseAmount` share `inputFormat`, so a seeded text reads back unchanged in the same locale
+  [`lily/Features/Events/Models/Price.swift:Price.inputFormat`].
+- `isAcceptable` takes an amount below `priceLimitExclusive` (10,000,000) with at most two decimals
+  [`lily/Features/Events/Models/Price.swift:Price.isAcceptable(amount:)`; `lily/Config/AppConfig.swift:priceLimitExclusive`].
+- `text(in:)` is "Free" for a zero amount, a whole amount without minor units, anything else in the currency's
+  usual form [`lily/Features/Events/Models/Price.swift:Price.text(in:)`].
+
+### The filter
+
+- The default filter limits distance to `defaultFilterRadiusMeters` (10 km); `everything` has no criterion at all
+  [`lily/Features/Events/Models/EventFilter.swift:EventFilter.everything`; `lily/Config/AppConfig.swift:defaultFilterRadiusMeters`].
+- `isActive` is `self != EventFilter()`; `activeCount` counts each of seven criteria away from the default once
+  [`lily/Features/Events/Models/EventFilter.swift:EventFilter.activeCount`].
+- A game matches when every criterion lets it through; the distance criterion is skipped while there is no radius
+  or no origin [`lily/Features/Events/Models/EventFilter.swift:EventFilter.reaches(_:from:)`].
+- The level criterion lets through a game with no level or an unknown one
+  [`lily/Features/Events/Models/EventFilter.swift:EventFilter.matchesLevel(_:)`].
+- Tournaments and groups are narrowed by sport and radius alone; a group of any sport matches every sport, and a
+  group without a place is never out of reach [`lily/Features/Events/Models/EventFilter+Explore.swift:matches(_:from:)`].
+- `TimeOfDay.of` buckets the start's hour in the given calendar: before `afternoonStartHour` (12), before
+  `eveningStartHour` (18), later [`lily/Features/Events/Models/TimeOfDay.swift:TimeOfDay.of(_:calendar:)`;
+  `lily/Config/AppConfig+Events.swift:afternoonStartHour`].
+- `DateWindow.days` runs from the start of the first day to one second before the day after the last; a last
+  before the first collapses to one day; `contains` is inclusive [`lily/Features/Events/Models/DateWindow.swift:DateWindow.days(from:to:calendar:)`].
+- `DateWindow.proposal` spans `defaultFilterDateSpanDays` (7) from today
+  [`lily/Features/Events/Models/DateWindow.swift:DateWindow.proposal(from:calendar:)`].
+- `PersistedEventFilter` stores types sorted by wire name, so equal selections store the same bytes
+  [`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter.init(_:)`].
+- A stored filter that lacks `timesOfDay`, `datesStart` or `datesEnd` decodes as none chosen
+  [`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter.init(from:)`].
+- `filter(now:)` drops an unknown type, level or part of the day, and days whose last moment lies before `now`
+  [`lily/Features/Events/Models/PersistedEventFilter.swift:PersistedEventFilter.filter(now:)`].
+- `EventFilterLine` has one part per criterion away from the default, in the sheet's order, and none for the
+  default filter [`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine.init(_:locale:)`].
+- The line names the first `filterLineSportsNamed` (2) sports in `EventType.known` order and counts the rest
+  [`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine.sports(of:)`;
+  `lily/Config/AppConfig+Events.swift:filterLineSportsNamed`].
+
+### The screen
+
+- `EventListScreenState` is `list` whenever events are held and the filter lets some through, `loading` for a first
+  load over nothing, `failed` only while nothing is held and the last load failed
+  [`lily/Features/Events/Models/EventListScreenState.swift:EventListScreenState.resolve`].
+- Loaded events the filter hides entirely show `filteredOut`, or `loading` while the answer for the user's position
+  is awaited [`lily/Features/Events/Models/EventListScreenState.swift:EventListScreenState.filteredOut`].
+- `EventListLayout` is `sideBySide` only for `LayoutMode.wide`
+  [`lily/Features/Events/Models/EventListLayout.swift:EventListLayout.resolve(mode:)`].
+- `CreateIntentPolicy.decide` consumes an intent over a sheet already up without presenting, and presents sign-in
+  to a guest [`lily/Features/Events/Models/CreateIntentPolicy.swift:CreateIntentPolicy.decide(intent:presentedSheet:isSignedIn:)`].
+- `ExploreSheet.id` is the same for every wizard seed, so one wizard presentation stands at a time
+  [`lily/Features/Events/Models/ExploreSheet.swift:ExploreSheet.id`].
+- `ExploreListTop.stoodWithoutFilterSection` is true only when the last measure stood without the filter's section,
+  and false before the first measure [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
+- `ExploreListTop.movedForFilterSection(to:)` is true only for the same screen state with the filter's section come
+  or gone, and false before the first measure
+  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.movedForFilterSection(to:)`].
+
+### The map
+
+- `MapEntry.id` names its kind (`event:<id>`, `tournament:<id>`), so a game and a tournament never share one
+  [`lily/Features/Events/Models/MapEntry.swift:MapEntry.id`].
+- Entries within `mapStackRadiusMeters` (11 m) of a stack's anchor share its pin, by distance, not by a rounded grid
+  [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.stacks(of:)`;
+  `lily/Config/AppConfig+Events.swift:mapStackRadiusMeters`].
+- Which entries share a pin, where it stands and its id are settled in the order of the entries' ids; the feed's
+  order is kept between stacks and within one [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.stacks(of:)`].
+- A stack's anchor is its member first by id, so an entry with a smaller id that joins the spot moves the pin
+  [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.stacks(of:)`].
+- A stack's id is its anchor's spot rounded to `mapStackDecimals` (4), with the anchor's id after it when an earlier
+  stack rounds the same way [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.identity(of:among:)`].
+- `index(ofShown:)` finds the member by id and falls back to the first
+  [`lily/Features/Events/Models/EventMapStack.swift:EventMapStack.index(ofShown:)`].
+- `MapPanelSelection` opens on the spot's first member and keeps the member by id through reloads; `show` clamps to
+  the spot's ends [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection.show(_:in:)`].
+- With several pages, a page is the room inside the margins less the spacing and the peek; the first rests at the
+  leading margin, the last at the trailing one, any other in the middle
+  [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.restingOrigin(shown:)`].
+- The row follows the finger towards a neighbour and leans by `mapPanelDragResistance` where there is none
+  [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.offset(pull:shown:count:)`].
+- A finished drag lands on the neighbour once the settled travel passes `mapPanelDragThreshold`, and never skips a
+  page [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.target(from:count:pull:predicted:)`].
+- `window` draws the shown page and `mapPanelPagesDrawnAround` (2) on each side
+  [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.window(around:count:)`].
+- `edgeWidth` is zero for one page and on a side without a neighbour
+  [`lily/Features/Events/Models/MapPanelPaging.swift:MapPanelPaging.edgeWidth(leading:shown:count:)`].
+- A tap counts for a pin's body before a title, a title before the margin around a pin; among equals the nearest
+  pin wins; anywhere else is bare map [`lily/Features/Events/Models/MapTap.swift:MapTap.rank(of:on:)`].
+- The map opens on the user at the filter's radius (the default radius when the filter has none), and answers `nil`
+  while the position is unknown [`lily/Features/Events/Models/MapFraming.swift:MapFraming.initialRegion(userLocation:radiusMeters:)`].
 
 ## Side Effects
 
-- Clock and randomness: `DateWindow.proposal(from: .now)` and `Calendar.current` defaults; `EventDraft.init` draws
-  `UUID()` for the default `clientId` (`DateWindow.swift`, `EventDraft.swift`).
-- Locale: `Price` formatting and parsing and `EventDraft`'s default `locale` read `AppLocale.locale`;
-  `EventType.displayName` and `SkillLevel.displayName` go through `localized(_:)` (`Price.swift`, `EventType.swift`,
-  `SkillLevel.swift`); `EventFilterLine`'s default `locale` is `AppLocale.locale` and its words are
-  `AppBranding` copy and the kinds' `displayName`s, read when the line is built (`EventFilterLine.swift`,
-  2026-12-10).
-- Clock, the filter's days (2026-12-10): `PersistedEventFilter.filter(now:)` reads no clock of its own; the
-  caller hands it `now` (`UserDefaultsEventFilterStore`, [Implementations](../Implementations/EGM.md)).
-  `MapPanelPaging`, `EventFilter+Explore` and `EventMapStack.index(ofShown:)` read their inputs, `DesignTokens`
-  and `AppConfig` alone.
-- `MapFraming` builds an `MKCoordinateRegion` (MapKit import, no map interaction); `EventScope.snapshotList` names
-  snapshot files but performs no I/O (`MapFraming.swift`, `SportEvent.swift`).
+- None: no network, disk, notification, log, navigation or store.
+- Copy is read through `localized(...)` and `AppBranding` at the call, so a language change shows on the next read
+  [`lily/Features/Events/Models/EventType.swift:EventType.displayName`].
+- `Price.text` and `EventDraft`'s default locale read `AppLocale.locale` at the call
+  [`lily/Features/Events/Models/Price.swift:Price.text`].
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/SportEventTests.swift`,
-  `EventDraftTests.swift`, `EventDraftPriceTests.swift`, `EventFilterTests.swift`, `EventTypeTests.swift`,
-  `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
-  `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
-  `EventMapStackTests.swift`, `MapTapTests.swift` and `EventPanelActionTests.swift`
-  (the last two 2026-12-04),
-  `EventDraftPlaceTests.swift`,
-  `EventPermissionsTests.swift` (2026-11-15; since 2026-12-01 its `aStartedGamesOutsiderIsOfferedNothing` and
-  `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
-  `Participation.offersAction` is pinned by
-  `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
-- The two rules shared since 2026-12-07 have no suite of their own. `Price.isAcceptable(amount:)` is pinned through
-  its two callers: `EventDraftPriceTests` (`pricesWithinTheLimitsPass`, `pricesBeyondTheLimitsAreRefused`) and
-  `lilyTests/Coaches/CoachOfferDraftTests.swift`. `PlacePickingDraft.isUserEdit(since:)` is pinned through the
-  wizards' dirty rules (`lilyTests/Create/CreationWizardModelTests.swift`, `CreationWizardModelKindsTests.swift`,
-  `lilyTests/Coaches/CoachWizardModelTests.swift`) and directly on a coach's draft by
-  `CoachDraftEditingTests.aProposedSpotAloneIsNoEditOfTheUsers` (`lilyTests/Coaches/CoachDraftEditingTests.swift`).
-- `EventPanelActionTests` (`lilyTests/Events/EventPanelActionTests.swift`, 2026-12-04): `signedIn` (join, leave,
-  full and hosting as the detail offers them), `guest` (`signIn` for a game with room, a game without a limit
-  included), `drawn` (later that day: `signIn` is drawn as `join`, every other offer as itself),
-  `guestOnAFullGame` (`none`), `started` (`none` for a caller who is not the host and for a guest) and
-  `throughTheViewModel` (`EventDetailViewModel.panelAction` and `show`, see [ViewModels](../ViewModels/EGM.md)).
-  `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting` takes `.inviteToEvent` and
-  `.inviteToTournament` among the open sheets since the same day. (The suite of `MapCardListEdges` was deleted
-  2026-12-04 with its type.)
-- The map's taps and pins (2026-12-04): `MapTapTests` (`lilyTests/Events/MapTapTests.swift`): `onAPinOrAroundIt`
-  (19 pt past the body is the pin's), `onATitle` (a 15-character title's room is 106 pt wide and 34 tall; past
-  its end and under it are `nil`), `aLongTitle` (41 characters reach the 170 pt cap and two lines; 10 characters
-  make a room 76 pt wide), `bareMap` (21 pt past the body, between two pins, and no pins at all are `nil`),
-  `crowdedPins` (of two bodies that cover each other's centre the nearest centre wins, in either order) and
-  `bodyThenTitleThenMargin` (a pin standing on another's title keeps a tap on its body; a title's end inside a
-  neighbour's margin stays the title's; alone, the margin takes the tap). (The suite of `MapSelectionEcho` was
-  deleted later on 2026-12-04 with its type.) `EventMapStackTests` (`lilyTests/Events/EventMapStackTests.swift`): beside
-  the spot rules of
-  2026-11-06, `aTournamentStacksWithAGame` (one pin under the place, two entry ids though the rows share an id)
-  and `aTournamentAlone` (its name and the trophy; a game keeps its sport's glyph) and, since 2026-12-10,
-  `theShownMemberIsKeptByItsIdAndFallsBackToTheFirst` (`index(ofShown:)`: nothing chosen, an id on the spot,
-  one that left it, and a tournament's id that is not a game's).
-- The filter beyond the games (2026-12-10), each a suite under `lilyTests/Events/`.
-  `EventFilterExploreTests.swift`: `theDefaultsLeaveEveryTournamentAndGroupNearby`,
-  `aChosenSportHidesTournamentsOfAnother`, `aChosenSportHidesGroupsOfAnotherAndKeepsGroupsOfAnySport`,
-  `theRadiusHidesWhatLiesBeyondItOnceThePositionIsKnown`, `aGroupThatNamedNoPlaceIsNeverOutOfReach`,
-  `aGamesOwnCriteriaHideNothingBesideTheGames` (a floor, a part of the day, a level, open spots and days long
-  past hide neither a tournament nor a group), `theCountIsOnePerCriterionAwayFromTheDefault` (two sports count
-  one, all seven criteria seven, `everything` one) and `activeMeansAtLeastOneCounted` (`isActive == (activeCount
-  > 0)` over four filters). `EventFilterLineTests.swift`, in a fixed locale: `theDefaultsSayNothing`,
-  `sportsAreNamedInTheSheetsOrderAndCountedPastTheFirstFew` ("Football, Tennis", "Football, Tennis +2"),
-  `theRadiusIsSaidOnlyAwayFromTheDefault` ("25 km", "Anywhere", nothing at the default),
-  `everyCriterionIsOnePartInTheSheetsOrder` (seven parts, "Football · 50 km · 10+ going" at the head, "Open
-  spots only" last, the days naming their first and last) and `eachCriterionAloneIsCountedOnceAndNamedOnce`
-  (each of the seven criteria set alone on the defaults: `activeCount` is 1 and the line has one part, so the
-  button's count and the line never part over one criterion). The stored days are pinned through the store in
-  `EventFilterStoreTests.swift`: `aSavedFilterComesBackWithItsDays`, `daysThatHavePassedAreNotRestored` (the
-  rest of the filter comes back), `daysComeBackOnTheirLastDay` (at the window's end, and not a second later),
-  `thePersistedShapeSortsTypesAndOmitsAbsentCriteria` (no days chosen, no keys for them) and
-  `aFilterFromBeforeTheTimesOfDayKeyStillReads` (a stored value that lacks the keys added since still reads;
-  its fixture carries no days either).
-- `MapPanelPagingTests` (`lilyTests/Events/MapPanelPagingTests.swift`, 2026-12-10), at a room of 400 pt:
-  `aSingleThingTakesTheRoomInsideTheMargins` (one page, a window of itself, no edge strips),
-  `withSeveralAPageLeavesTheNeighboursEdgeInView` (the neighbour shows by the peek and the margin it stands
-  in), `theLastRestsAtTheTrailingMarginAndAMiddleOneInTheMiddle`,
-  `theEdgeStripsReachFromTheRowsSideToTheShownPage` (at 320, 400 and 436 pt, for each of three pages: the
-  leading strip ends where the shown page begins and the trailing one begins where it ends, zero on a side
-  with no neighbour, and the leading strip is what the layout leaves of that neighbour plus the gap),
-  `theRowGoesWithTheFingerTowardsANeighbourAndLeansWhereThereIsNone`,
-  `aDragPastTheThresholdLandsOnTheNeighbourAndNeverFurther` (at the threshold either way, a point short of
-  it, a flick, a pull of 900 pt that still lands one page on, and nothing before the first or after the last)
-  and `onlyThePagesAroundTheShownOneAreDrawn` (at the start, the middle and the end of twenty). The row that
-  draws by it is walked by `LilySmokeTests.testAStackedPinPagesThroughItsEvents`
-  (`lilyUITests/LilySmokeTests+MapPages.swift`, `./scripts/ci.sh ui`; [Views](../Views/EGM.md)).
-- `lilyTests/Events/ExploreListTopTests.swift` (suite `ExploreListTopTests`, 2026-12-13):
-  `theSectionLeavingUnderAStateThatStaysMovesWithIt(state:)`, `aMeasureUnderTheSameSectionCuts`,
-  `aMeasureUnderAnotherStateCuts`, `theFirstMeasureCuts`. `EventFilterLineTests` gained
-  `theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt` (the display form of `text`, `AppBranding.Events.Filter.wrapping`).
-- `ExploreListTopTests` gained `aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne` (2026-12-15).
-- `EventMapStackTests` gained `thePageAPanelOpenedOnDoesNotChangeHandsWhenOthersComeBeforeIt` (2026-12-18): a
-  panel opened on a spot narrowed to one game shows that game as the third of three once the spot is whole,
-  a step is held to the spot's ends, and a member that left gives way to the first.
-  The merge gate of 2026-12-18.
-- A participant's photo (2026-12-22): `lilyTests/Media/PhotoWireTests.aPersonCarriesTheirPhotoWhereverTheyAreAnswered`
-  decodes an `EventParticipant` with an `avatar`. The absent key is pinned on a `GroupMember` and a `Profile`
-  (`aPersonWithoutAPhotoHasNone`), not on a participant.
-- **2026-12-23.** `lilyTests/Events/EventDraftWindowTests` (eight cases); `EventDraftTests.eachIssueTriggersAlone`
-  carries the new issue's breakage.
+Unit tests (`lilyTests/Events/` unless a folder is named):
 
-- **2026-12-24.** `EventDraftWindowTests.anAddedFinishNeverLiesPastWhatItsPickerOffers`.
+- The wire: `SportEventTests.swift`, `EventTypeTests.swift`, `EventTypeChipSubsetTests.swift`, `SkillLevelTests.swift`,
+  `EventLocationTests.swift`, `CreateEventPayloadTests.swift`, `UpdateEventPayloadTests.swift`,
+  `RemoteEventRepositoryTests.swift`, `OwnGamesPageTests.swift`.
+- The draft and places: `EventDraftTests.swift`, `EventDraftEditingTests.swift`, `EventDraftPlaceTests.swift`,
+  `EventDraftPriceTests.swift`, `EventDraftWindowTests.swift`, `EventDraftAgedStartTests.swift`, `PlaceDraftTests.swift`,
+  `PickerSettlePolicyTests.swift`, `Groups/GroupDraftTests.swift`, `Tournaments/TournamentDraftTests.swift`.
+- The rules: `EventPermissionsTests.swift`, `EventPanelActionTests.swift`, `EventDetailViewModelTests.swift`,
+  `CreateIntentPolicyTests.swift`, `EventListScreenStateTests.swift`, `ExploreListTopTests.swift`,
+  `UI/RegularWidthLayoutTests.swift`, `Statistics/InteractionTests.swift`.
+- The filter: `EventFilterTests.swift`, `EventFilterExploreTests.swift`, `EventFilterLineTests.swift`,
+  `EventFilterStoreTests.swift`, `EventListFilteringTests.swift`, `EventListNarrowingTests.swift`.
+- The map: `EventMapStackTests.swift`, `MapPanelPagingTests.swift`, `MapTapTests.swift`, `MapFramingTests.swift`.
+
+UI tests (`lilyUITests/`): `LilyStateTests.swift` (the player limit), the Explore and event suites listed in the
+contract of `lily/Features/Events/Views`.

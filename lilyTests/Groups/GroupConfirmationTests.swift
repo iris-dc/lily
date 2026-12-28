@@ -10,6 +10,19 @@ struct GroupConfirmationTests {
         #expect(GroupConfirmation.delete.buttonTitle == "Delete group")
     }
 
+    /// Leaving a private group takes its events with it, and the question says so; a public group's stay, and
+    /// neither a room nor another question says anything more.
+    @Test func leavingAPrivateGroupSaysWhatGoesWithIt() {
+        let privateGroup = SportGroup.fixture(visibility: .private, role: .member)
+        let message = GroupConfirmation.leave.message(in: privateGroup)
+
+        #expect(message == "You'll leave its events and tournaments, and the ones you host or run in it will be cancelled.")
+        #expect(GroupConfirmation.leave.message(in: .fixture(role: .member)) == nil)
+        #expect(GroupConfirmation.delete.message(in: privateGroup) == nil)
+        #expect(GroupConfirmation.remove(.fixture(userId: "u-2")).message(in: privateGroup) == nil)
+        #expect(GroupConfirmation.leave.message(in: .fixture(visibility: .private, role: .member, kind: .groupChat)) == nil)
+    }
+
     @Test func removeAndBanNameTheMemberNotTheGroup() {
         let member = GroupMember.fixture(userId: "u-2")
 

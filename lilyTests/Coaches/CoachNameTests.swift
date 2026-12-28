@@ -110,7 +110,7 @@ struct CoachNameTests {
         #expect(names.renames.count == 1, "the profile holds the name: nothing to rename")
     }
 
-    /// A rename the profile refuses (a blocked word, no connection) is reported and nothing reaches the coach.
+    /// A rename the profile refuses (a reserved name, no connection) is reported and nothing reaches the coach.
     @Test func aRenameThatFailsIsReportedAndTheCoachIsNotSent() async {
         names.chosenName = nil
         names.renameError = AppError.contentRejected

@@ -73,9 +73,14 @@ level; the six subdirectories below hold them.
   the caller's history, which since 2026-12-13 reads the finished coach sessions beside the games and the
   tournaments (one wait, one retry) and folds its three sections with `ListFold`. Since 2026-12-22
   `ProfilePhotoModel`, the caller's photo on its page: the pick, the framed upload with its share, and the
-  removal.
+  removal. Two more that this list left out until 2026-12-26: `NotificationsViewModel` (2026-11-26), Settings'
+  Notifications screen: the system permission's state and one switch per push kind, the mutes kept on this
+  device and sent with the device's registration, so a flip registers again; and `DeleteAccountViewModel`
+  (2026-11-07), the delete flow's summary, confirm, locked wait and acknowledgment.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `ProfileView` (the profile's name or the guest prompt, Sign in, a guest's
-  feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, contact,
+  feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, the Notifications row,
+  which pushes `NotificationsScreen` (2026-11-26; added to this list 2026-12-26: the permission's state with
+  the way to the system's settings, and one switch per kind of notification the build offers), contact,
   the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out,
   which lowers the profile sheet and fades the landing in over the shell while the session says its last word
   (2026-12-04), and Delete account),

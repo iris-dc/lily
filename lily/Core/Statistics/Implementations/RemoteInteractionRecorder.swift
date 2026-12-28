@@ -2,6 +2,7 @@ import Foundation
 
 /// Buffers interactions and posts them to Laurel: at `batchSize`, or `flushDelay` after the first one, or on `flush()`,
 /// and before a sign-out, under `signOutTimeout`; what is still buffered when the session has ended is dropped.
+/// A flush posts the whole buffer as one body, which `maxBuffered` keeps within what the backend takes.
 /// Guests are never recorded. Every entry remembers who it was recorded for, so a sign-out between recording and
 /// sending drops it instead of charging it to the next user.
 final class RemoteInteractionRecorder: InteractionRecorder, SessionObserver {

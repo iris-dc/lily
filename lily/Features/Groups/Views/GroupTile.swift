@@ -25,8 +25,10 @@ struct GroupTile: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GroupTile(group: MockGroupFixtures.make(now: .now)[0])
     }
 }
+#endif

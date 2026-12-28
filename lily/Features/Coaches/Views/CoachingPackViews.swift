@@ -146,29 +146,25 @@ private struct CoachingPackConfirmations: ViewModifier {
 
     private typealias Copy = AppBranding.Coaches.CoachPacks
 
+    private var declineQuestion: ConfirmQuestion {
+        ConfirmQuestion(title: Copy.declineTitle,
+                        message: Copy.declineMessage,
+                        confirmTitle: AppBranding.Coaches.Dashboard.decline,
+                        keepTitle: AppBranding.Coaches.Dashboard.keepRequest)
+    }
+
+    private var closeQuestion: ConfirmQuestion {
+        ConfirmQuestion(title: Copy.closeTitle, message: Copy.closeMessage, confirmTitle: Copy.close, keepTitle: Copy.keepPack)
+    }
+
     func body(content: Content) -> some View {
         content
-            .alert(item: $viewModel.declining,
-                   title: { _ in Copy.declineTitle },
-                   actions: { pack in
-                       Button(AppBranding.Coaches.Dashboard.decline, role: .destructive) {
-                           Task { await viewModel.decline(pack) }
-                       }
-                       Button(AppBranding.Coaches.Dashboard.keepRequest, role: .cancel) {}
-                   },
-                   message: { _ in Text(Copy.declineMessage) })
-            .alert(item: $viewModel.closing,
-                   title: { _ in Copy.closeTitle },
-                   actions: { pack in
-                       Button(Copy.close, role: .destructive) {
-                           Task { await viewModel.close(pack) }
-                       }
-                       Button(Copy.keepPack, role: .cancel) {}
-                   },
-                   message: { _ in Text(Copy.closeMessage) })
+            .asks($viewModel.declining, in: { _ in declineQuestion }, confirm: { await viewModel.decline($0) })
+            .asks($viewModel.closing, in: { _ in closeQuestion }, confirm: { await viewModel.close($0) })
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
@@ -193,3 +189,4 @@ private struct CoachingPackConfirmations: ViewModifier {
         }
     }
 }
+#endif

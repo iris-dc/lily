@@ -66,7 +66,7 @@ struct GroupChatInfoView: View {
         }
         // A Mine reload or a live update under the open screen: the header and the actions follow the fresh chat.
         .task(id: StoreKey(changes: dependencies.groupChanges.version, loads: dependencies.myGroups.loadVersion)) {
-            viewModel.refreshFromStore()
+            await viewModel.followStore()
         }
         .onChange(of: chat) { _, chat in members.update(group: chat) }
         // Left or deleted here, or found gone: there is nothing left to show.
@@ -164,6 +164,7 @@ struct GroupChatInfoView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -172,3 +173,4 @@ struct GroupChatInfoView: View {
                           dependencies: dependencies)
     }
 }
+#endif

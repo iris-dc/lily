@@ -49,8 +49,10 @@ struct PaywallWelcomeView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         PaywallWelcomeView(memberNumber: "0042", onSeeProfile: {}, onDone: {})
     }
 }
+#endif

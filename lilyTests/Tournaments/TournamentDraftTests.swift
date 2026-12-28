@@ -90,17 +90,41 @@ struct TournamentDraftTests {
         #expect(underTheCap.maxEntries == 8, "under the cap nothing moves")
     }
 
-    /// An edit has no lead time and never fewer entries than are already in.
-    @Test func editingRulesFloorTheEntriesAndDropTheLeadTime() {
-        let tournament = Tournament.fixture(entryCount: 6, startsAt: Self.now.addingTimeInterval(60))
+    /// An edit keeps the game edit's margin in place of the create's lead, and never fewer entries than are in.
+    @Test func editingRulesFloorTheEntriesAndKeepOnlyTheMargin() {
+        let margin = AppConfig.Events.Editing.startMargin
+        let tournament = Tournament.fixture(entryCount: 6, startsAt: Self.now.addingTimeInterval(margin))
         var draft = TournamentDraft(editing: tournament)
         let rules = TournamentDraft.Rules.editing(entryCount: 6)
         #expect(draft.issues(now: Self.now, rules: rules).isEmpty)
-        #expect(TournamentDraft.earliestStart(now: Self.now, rules: rules) == Self.now,
-                "a tournament edit keeps no margin: its backend has no future check")
+        #expect(TournamentDraft.earliestStart(now: Self.now, rules: rules) == Self.now.addingTimeInterval(margin),
+                "the backend refuses a start that is not ahead of its own clock: the margin covers the round trip")
         #expect(draft.issues(now: Self.now) == [.startsAtTooSoon], "the creation rules want fifteen minutes")
+        draft.startsAt = Self.now.addingTimeInterval(margin - 1)
+        #expect(draft.issues(now: Self.now, rules: rules) == [.startsAtTooSoon], "a moved start inside the margin")
+        draft.startsAt = tournament.startsAt
         draft.maxEntries = 5
         #expect(draft.issues(now: Self.now, rules: rules) == [.maxEntriesBelowEntries])
+    }
+
+    /// The organiser of an open tournament whose planned start has passed still edits it: the start goes back as
+    /// stored, which the backend keeps. Moved, it is a new instant and lies ahead.
+    @Test func anOpenEditKeepsTheStoredStartBehindNow() {
+        let stored = Self.now.addingTimeInterval(-10 * .minute)
+        let tournament = Tournament.fixture(entryCount: 6, startsAt: stored)
+        let rules = TournamentDraft.Rules.editing(entryCount: 6, storedStart: stored)
+        var draft = TournamentDraft(editing: tournament)
+        draft.description = "Court 3, behind the hall"
+
+        #expect(draft.issues(now: Self.now, rules: rules).isEmpty)
+        #expect(rules.keepsStart(stored) && rules.keepsStart(stored.addingTimeInterval(0.4)))
+        #expect(draft.issues(now: Self.now, rules: .editing(entryCount: 6)) == [.startsAtTooSoon],
+                "nothing stored, nothing kept")
+
+        draft.startsAt = stored.addingTimeInterval(.minute)
+        #expect(draft.issues(now: Self.now, rules: rules) == [.startsAtTooSoon], "a new instant is judged")
+        draft.startsAt = Self.now.addingTimeInterval(AppConfig.Events.Editing.startMargin)
+        #expect(draft.issues(now: Self.now, rules: rules).isEmpty)
     }
 
     /// Once the tournament started its schedule is sent as stored, so a start that has passed is no issue for a rename.
@@ -140,12 +164,25 @@ struct TournamentDraftTests {
         #expect(tournament.group?.id == "g" && tournament.isTeam && tournament.createdAt == Self.now && !tournament.isListed)
     }
 
+    /// A day before the start; for a start within a day, halfway to it: a deadline of "now" would make a
+    /// tournament whose registration is over before anybody saw it.
     @Test func theDeadlineProposalStaysAheadOfNow() {
         let soon = Self.now.addingTimeInterval(3600)
-        #expect(TournamentDraft.proposedDeadline(before: soon, now: Self.now) == Self.now)
-        let far = Self.now.addingTimeInterval(10 * 86_400)
+        #expect(TournamentDraft.proposedDeadline(before: soon, now: Self.now) == Self.now.addingTimeInterval(1800))
         let lead = AppConfig.Tournaments.defaultDeadlineLead
+        let inADay = Self.now.addingTimeInterval(lead)
+        #expect(TournamentDraft.proposedDeadline(before: inADay, now: Self.now) == Self.now.addingTimeInterval(lead / 2),
+                "a day's lead that lands on now is no lead")
+        let far = Self.now.addingTimeInterval(10 * 86_400)
         #expect(TournamentDraft.proposedDeadline(before: far, now: Self.now) == far.addingTimeInterval(-lead))
+        let gone = Self.now.addingTimeInterval(-3600)
+        #expect(TournamentDraft.proposedDeadline(before: gone, now: Self.now) == Self.now, "never behind now")
+
+        var draft = TournamentDraft.fixture(now: Self.now)
+        draft.startsAt = Self.now.addingTimeInterval(AppConfig.Events.Creation.minimumLeadTime)
+        draft.registrationClosesAt = TournamentDraft.proposedDeadline(before: draft.startsAt, now: Self.now)
+        #expect(draft.issues(now: Self.now).isEmpty)
+        #expect(draft.registrationClosesAt.map { $0 > Self.now && $0 < draft.startsAt } == true)
     }
 
     /// Round 5: a typed name alone is no place — the organiser picks a suggestion or sets the spot; the detail line

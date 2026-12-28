@@ -16,11 +16,12 @@ struct MockReviewRulesTests {
         let draft = ReviewDraft(stars: 1, tags: [.punctual], text: "  Not for me.  ")
         let review = try await mock.review(bookingID: finishedID, draft)
 
-        #expect(review.coachId == marta && review.authorId == TestFixtures.user.id && review.stars == 1)
+        #expect(review.coachId == marta && review.isMine && review.stars == 1)
         #expect(review.tags == [.punctual] && review.text == "Not for me." && review.offerName == "Private lesson")
         #expect(review.createdAt == MockCoachWorld.start)
         let page = try await mock.reviews(coachID: marta, cursor: nil)
         #expect(page.items.first == review && page.items[1].authorName == "Piotr", "newest first")
+        #expect(page.items.filter { $0.isMine } == [review], "nobody else's review is the caller's")
         let rating = try await mock.coach(id: marta).rating
         #expect(rating == CoachRating(count: 39, average: 4.8, distribution: [1, 0, 0, 3, 35]), "188 stars over 39 reviews")
         let booking = try await mock.booking(id: finishedID)
@@ -36,7 +37,21 @@ struct MockReviewRulesTests {
         #expect(again == first)
         #expect(try await mock.coach(id: marta).rating.count == 39)
         let newest = try await mock.reviews(coachID: marta, cursor: nil).items
-        #expect(newest.filter { $0.authorId == TestFixtures.user.id }.count == 1)
+        #expect(newest.filter { $0.isMine }.count == 1)
+    }
+
+    /// Like the backend, which names no review a guest's: signed out, the caller's review reads as anyone's.
+    @Test func aGuestReadsNoReviewAsTheirOwn() async throws {
+        let review = try await mock.review(bookingID: finishedID, ReviewDraft(stars: 5, text: "Great"))
+        world.identity.currentUserID = nil
+
+        let page = try await mock.reviews(coachID: marta, cursor: nil)
+        let read = try #require(page.items.first)
+        #expect(read.id == review.id && read.text == "Great" && read.mine == nil)
+        #expect(!page.items.contains { $0.isMine })
+
+        world.identity.currentUserID = TestFixtures.user.id
+        #expect(try await mock.reviews(coachID: marta, cursor: nil).items.first == review, "theirs again once signed in")
     }
 
     /// Not approved, not over, or past the window: no review. A draft the validation refuses is a bare 400.

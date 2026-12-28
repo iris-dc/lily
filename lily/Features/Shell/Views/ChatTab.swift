@@ -21,10 +21,13 @@ struct ChatTab: View {
                 ChatsView(dependencies: dependencies)
             }
             .animatesTabBar(depth: navigation.chatPath.count)
+            .pushesByValue(onto: $navigation.chatPath)
         }
     }
 }
 
+#if DEBUG
 #Preview {
     ChatTab(dependencies: .makeMock())
 }
+#endif

@@ -50,6 +50,21 @@ struct ContentFreshnessTests {
     }
 
     /// A failure after a success keeps the old content on screen and marks it for a retry.
+    /// The phone's time was corrected back while the app was in memory: a stamp "in the future" neither keeps
+    /// content fresh nor holds a retry for as long as the jump.
+    @Test func aClockThatMovedBackMakesContentStaleAndEndsTheCooldown() {
+        var loaded = freshness
+        loaded.recordSuccess(at: Self.start, version: 1, userID: "u")
+        let earlier = Self.start.addingTimeInterval(-3_600)
+        #expect(loaded.stalenessReason(now: earlier, version: 1, userID: "u") == "clock moved back")
+        #expect(loaded.decision(now: earlier, version: 1, userID: "u") == .stale(reason: "clock moved back"))
+
+        var failed = freshness
+        failed.recordFailure(at: Self.start, version: 1, userID: "u")
+        #expect(!failed.isWaitingToRetry(now: earlier, version: 1, userID: "u"))
+        #expect(failed.decision(now: earlier, version: 1, userID: "u") == .stale(reason: "retry after failure"))
+    }
+
     @Test func aFailureAfterASuccessIsStaleAndASuccessClearsIt() {
         var freshness = freshness
         freshness.recordSuccess(at: Self.start, version: 1, userID: "u")

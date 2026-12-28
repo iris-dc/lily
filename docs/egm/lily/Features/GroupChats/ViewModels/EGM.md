@@ -174,13 +174,13 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   no membership, `hasEnded` is set and `rooms.endRoomLocally(chat.id, reason: "left or deleted on this device")`
   runs, once per instance. A refused write, or an answer the detail dropped for a previous caller, leaves the caller
   a member and ends nothing; a lost answer the detail's refetch found landed ends the room like an answered one
-  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:endIfOut]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:endIfOut]` (gone 2026-12-26: `closeIfOut` sets `hasEnded` alone and the detail ends the room, see the entry of that date),
   `[lily/Core/Realtime/Interfaces/RoomEnding.swift:RoomEnding]`.
 - `refreshFromStore()` forwards to the detail, then sets `hasEnded` when `rooms.hasEndedLocally(chat.id)`: a chat
   the caller ended from a screen pushed over this one closes this one too; `accept(_:)` forwards to
   `detail.accept(_:)`, which shows the chat and writes Mine, unless the chat has ended (`hasEnded` or
   `detail.isGone`): a removal's answer that arrives after the delete landed must not put the chat back
-  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:refreshFromStore]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:refreshFromStore]` (gone 2026-12-26: `followStore()`, see the entry of that date),
   `[lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:GroupDetailViewModel.accept]`.
 - The three `WriteGate`s are built with category `.groups`, `tryAgainDelay` (400 ms by default) and
   `report: { errorCenter.report($0) }`; the add-people gate and the new-chat sheet's align gate name
@@ -247,6 +247,12 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   chat \(chatID)") }`: the subject names the chat by its id and never the link, which is a secret, so the
   line the share presenter logs discloses no token. The link it carries is the one the sheet shows and
   copies, on the site's host [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel.shareRequest`].
+- 2026-12-26. `GroupChatInfoViewModel.followStore()` (async) replaces `refreshFromStore()`: it awaits
+  `detail.followStore()` and then asks `rooms.hasEndedLocally`. Ending the room is the detail's
+  (`GroupDetailViewModel.endRoomIfOut`); `leave()` and `delete()` here only set `hasEnded`
+  [`lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:GroupChatInfoViewModel`].
+- **2026-12-26.** `NewGroupChatViewModel` and `AddGroupChatPeopleViewModel` align their lists on
+  `.overtaken(.personOutOfReach)` where they did on `.userNotFound`.
 
 ## Side Effects
 
@@ -262,7 +268,7 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   and rename models (the info screen hands them `accept`, which writes Mine through the detail);
   `rooms.endRoomLocally(_:reason:)` once the caller is out
   `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`,
-  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:endIfOut]`.
+  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:endIfOut]` (gone 2026-12-26: the info model ends no room, the detail does, see the entry of that date).
 - `errorCenter.report(error)` on a failed picker load and, through the gates and the create flow, on a kept write
   failure `[lily/Features/GroupChats/ViewModels/PeoplePicker.swift:load]`.
 - Logging under `.groups`, ids and counts only: debug "Loaded <n> people for <purpose>" and error "Loading the
@@ -317,3 +323,18 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `InviteLinkSecrecyTests.swift` (no log line of either model carries a token or a link).
 - **2026-12-13.** `lilyTests/GroupChats/InviteLinkShareRequestTests.swift`: `theSheetSharesTheLinkItHolds`,
   `sharingTheLinkLogsTheChatAndNeverTheLink`.
+- **2026-12-26** (compiled, not run). `NewGroupChatViewModelTests` (+`Aligning`), `GroupChatSheetsViewModelTests`
+  (adapted).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `AppError.leavesInviteLinkOutcomeUnknown` (`.network` or `.inviteLinkUnavailable`) is the one test both link
+  view models hand `LostAnswer`
+  [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:AppError.leavesInviteLinkOutcomeUnknown`].
+- `GroupChatInviteLinkViewModel.copy()` copies through `Pasteboard.copy(secret:for:)` with
+  `AppConfig.InviteLinks.copyLifetime`: the link stays on this device and leaves the clipboard after ten minutes
+  [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel.copy`].
+- Log line: `NewGroupChatViewModel`'s create logs `.groupChatLimit` and `.overtaken(.personOutOfReach)` at
+  warning (`isExpected`), a fault at error as before
+  [`lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:NewGroupChatViewModel`]. Tests (unrun):
+  `lilyTests/GroupChats/NewGroupChatViewModelTests+Logging.swift` (3).

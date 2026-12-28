@@ -7,7 +7,9 @@ import Testing
 /// asked to wait longer than the app sits out, the bubble fails with Retry under a sentence that is true: the
 /// earlier try is still going through. The wait is the injected sleep's, held here so each case decides what
 /// happens during it: a chat that was cleared, a room the caller left and a session that ended send nothing more.
+/// A stop that was lost would leave the send on the held sleep for ever: the time limit makes that a failure.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct ChatViewModelHeldSendTests {
     private let group = SportGroup.fixture(id: "g", channelEpoch: 1, role: .member)
     private static let wait = Duration.seconds(12)

@@ -59,6 +59,11 @@ implementations in `Implementations/`.
   `settleTakenEmail(_:)` and `confirmExistingAccount(email:code:)`.
 - Children: [Interfaces](./Interfaces/EGM.md), [Models](./Models/EGM.md), [Implementations](./Implementations/EGM.md).
 
+- **2026-12-26.** `SessionStore.loadOwedDeviceSweeps() -> [String: Date]` and `saveOwedDeviceSweeps(_:)`
+  [`lily/Core/Auth/Interfaces/SessionStore.swift:SessionStore`]; `CognitoAuthService` conforms to
+  `DeviceSweepDebts` and has `noteDeviceSweepOwed(by address: String)`
+  [`lily/Core/Auth/Implementations/CognitoAuthService+DeviceSweep.swift:CognitoAuthService`].
+
 ## Invariants
 
 - Initial state from the cache (`SessionController.swift:state(cached:)`): `.signedIn(session)` gives `.signedIn(user)`,
@@ -103,7 +108,25 @@ implementations in `Implementations/`.
     on is that caller's and is left alone). A caller that is cancelled (a form that went away) cancels its
     request through a cancellation handler; if the pool never answers either, the deadline still gives the
     slot back, with an info line and no popup
-  (`SessionController+Slot.swift:authenticating`, `launch`, `flightToJoin`, `release`, `dropUnansweredAttempt`).
+    (superseded 2026-12-25, the next two points).
+  - **A caller that went away gives the slot back at once** (2026-12-25, part 2; the final look's should-fix
+    3): the wait is a race of three, the request ended, the deadline passed, the caller was cancelled
+    (`answers`: an `AsyncStream` whose iteration ends with the waiting task), where it heard no cancellation
+    and a form closed mid-call kept the slot until the deadline, so the next tap was answered `busy` without a
+    word. The caller hears `busy` and an info line (`given up with its form`), never the request's later
+    outcome; the request stays out, cancelled, and the next request waits its turn behind it as before. A
+    provider's sheet, which has no deadline, is released the same way. `Deadline` is not used by the slot any
+    more and is unchanged.
+  - **An answer in the deadline's own turn is the caller's** (2026-12-25, part 2; should-fix 7, first point):
+    after the wait `authenticating` asks whether the flight has ended (`hasEnded`: it is no longer the
+    session's, and only the slot's holder starts one); if so the caller is handed the request's outcome, no
+    "taking long" popup is put over the answer's own and nothing is logged as never sent.
+  - **The form drops what it left** (2026-12-25, part 2; should-fix 4): `EmailSignInViewModel.toggleMode()`
+    cancels its running submit, so a step switched mid-call frees the slot and drops the request, and a field
+    changed after the form was released drops the request still out
+    ([SignIn](../../Features/SignIn/EGM.md)).
+  (`SessionController+Slot.swift:authenticating`, `launch`, `flightToJoin`, `release`, `dropUnansweredAttempt`,
+  `answers`, `hasEnded`).
 - What a dropped request's answer comes to (2026-12-24): nothing on the screen. `performSignIn` does not start
   once its task is cancelled; a sign-in the pool answered after that is undone (`authService.signOut(.unasked)`,
   a warning line with the user id) and answers `.failed`, the state untouched and no observer told. The store is
@@ -162,7 +185,10 @@ implementations in `Implementations/`.
   `endDeletedSession()` passes `{ await $0.sessionWillEndWithoutNetwork() }`. It replaced two notifiers, one per
   word, which kept the class under SwiftLint's 200-line type body
   (`SessionController.swift:notifySessionWillEnd(_:)`).
-- Expired session (`SessionController.swift:endExpiredSession`): with nobody signed in nothing happens (debug line);
+- Expired session (`SessionController.swift:endExpiredSession`; 2026-12-25, part 2: reached when the pool
+  refused to refresh the token, when the pool holds no session for the user, and when the backend refused the
+  token the pool had just refreshed, all through `SessionExpiryReporter.onSessionExpired`; its warning reads
+  `Session expired for user <id>: no token is to be had for it any more`): with nobody signed in nothing happens (debug line);
   otherwise, inside `holdingSignOutSlot`, `endLocalSession()`, then `AppError.sessionExpired` is reported unless it is
   already the current popup, then `authService.signOut(.unasked)` through the shared `signOutOfPool(_:)` (an expired
   session pays nothing of what its account owes: it cannot ask the pool for anything), whose failure is only
@@ -200,14 +226,14 @@ implementations in `Implementations/`.
   `lily/Core/Auth/SessionController+EmailConfirmation.swift:confirmSignUp`,
   `lily/Core/Auth/SessionController+EmailConfirmation.swift:takeRegistration`,
   `lily/Core/Auth/SessionController+Attempts.swift:performSignIn`).
-- `report` (2026-12-24, one reporter for every step; review B 10): a cancellation (`AppError.isCancellation`, so a
-  cancelled task counts whatever was thrown) is logged at info as `<step> cancelled` and shown nowhere. Otherwise
-  the popup receives `AppError.wrapping(error)`, or `fallback` when that is `.unknown`, and the line's level is
-  by what is shown: a refusal the form expects (`.invalidCredentials`, `.invalidConfirmationCode`,
-  `.tooManyAttempts`, `.network`, `.providerUnavailable`, `.emailTaken`, and every `.recovery` but `.resetFailed`)
+- `report` is the one reporter of every step. A cancellation (`AppError.isCancellation`, so a cancelled task
+  counts whatever was thrown) is logged at info as `<step> cancelled` and shown nowhere. Otherwise the popup
+  receives `AppError.wrapping(error)`, or `fallback` when that is `.unknown`, and the line's level is by what is
+  shown: a refusal the form expects (`.invalidCredentials`, `.invalidConfirmationCode`, `.tooManyAttempts`,
+  `.network`, `.providerUnavailable`, `.emailTaken`, and every `.recovery` but `.resetFailed`, so also
+  `.recovery(.accountDisabled)`, the pool's refusal of a switched-off account at a sign-in or a reset request)
   at warning as `<step> refused: <error>`, anything else at error as `<step> failed: <error>`. Always `.failed`.
-  The reset's steps pass `fallback: .recovery(.resetFailed)`; their private `reportRecovery` is gone
-  (`SessionController+Attempts.swift:report`).
+  The reset's steps pass `fallback: .recovery(.resetFailed)` (`SessionController+Attempts.swift:report`).
 - `confirmSignUp` answers `.confirmedButSignInFailed` when the code was accepted but the sign-in after it did not land
   (that sign-in reported itself, so one popup), `.failed` when the confirmation itself failed. Since 2026-12-24
   (review B 7) a confirm refused as `.recovery(.alreadyConfirmed)` counts as confirmed and goes on to the sign-in:
@@ -251,6 +277,25 @@ implementations in `Implementations/`.
   debug line while a user is signed in (2026-12-02: the landing stays up for an instant after a registration on it,
   and a guest entry then would write the guest choice over the new session)
   (`lily/Core/Auth/SessionController.swift:continueAsGuest`).
+- A fresh install starts signed out (2026-12-25, review finding XE-15; the rule and its tests are the
+  children's: [`Interfaces/EGM.md`](./Interfaces/EGM.md) for `InstallRecord`,
+  [`Implementations/EGM.md`](./Implementations/EGM.md) for `CognitoAuthService.restoreSession()` and
+  `UserDefaultsInstallRecord`). For the controller nothing changed: the service answers `nil`, the store reads
+  `.signingOut` (signed out) until the pool confirmed, and no observer is told of a restore
+  [`lily/Core/Auth/SessionController.swift:SessionController.verifyCachedSession()`];
+  `FreshInstallTests.aFreshInstallShowsTheLandingAndRestoresNobody`.
+
+- **2026-12-26.** `payOwedSignOut(of:_:)` notes a device sweep owed by the address whenever the pool took the sign-out
+  everywhere, and never when it did not
+  [`lily/Core/Auth/Implementations/CognitoAuthService+OwedSignOut.swift:CognitoAuthService.payOwedSignOut(of:_:)`].
+  `owedDeviceSweep(of:)` and `settleDeviceSweep(of:endedAt:)` answer only for the user id of the stored
+  signed-in session and find its debt by the digest of that session's email. `owedDeviceSweep(of:)` answers the
+  time the debt was noted, which is the time the sessions ended and what the sweep sends as its reach, however
+  long the debt stands; `settleDeviceSweep(of:endedAt:)` strikes the debt only when it was noted no later than
+  the time the landed sweep named, so a sign-out everywhere noted while a sweep was out stays owed. A debt older
+  than `AppConfig.Push.deviceRowLifetime` is dropped at the next read; `SessionStore.clear()` leaves the debts
+  [`lily/Core/Auth/Implementations/CognitoAuthService+DeviceSweep.swift:CognitoAuthService.owedDeviceSweep(of:)`,
+  `lily/Core/Auth/Implementations/CognitoAuthService+DeviceSweep.swift:CognitoAuthService.settleDeviceSweep(of:endedAt:)`].
 
 ## Side Effects
 
@@ -266,7 +311,9 @@ implementations in `Implementations/`.
   (2026-12-04), spawned only when one is given and awaited before the end settles; since 2026-12-24, per request,
   its own task (`AuthFlight.work`, kept in `flight` until it has ended: it outlives its caller's wait when the
   pool was asked and has not answered, for about two minutes at most on the real pool), and per caller the three
-  of `Deadline.within` (the waiter, the timer, the settler), ended with the answer or the deadline.
+  of `Deadline.within` (the waiter, the timer, the settler), ended with the answer or the deadline
+  (2026-12-25, part 2: per caller two tasks of the slot's own, one that waits for the request and one that
+  sleeps the deadline, both cancelled when the wait ends; the first lives until the request does).
 - Observer callbacks: `sessionWillEnd()` (awaited), `sessionWillEndWithoutNetwork()` (awaited, the account-deleted end
   only), `sessionDidEnd()`, `sessionDidRestore()`, `sessionDidSignIn(overShell:isNewAccount:)`.
 - Network through `authService` (`restoreSession`, `signIn`, `signUp`, `confirmSignUp`, `resendConfirmationCode`,
@@ -301,6 +348,10 @@ implementations in `Implementations/`.
   account signed up before ...`, `Email confirmed after its form was dismissed ...`, `Sign-up refused: the address
   is taken, and whose it is could not be asked ...`, `The form that asked for the reset was dismissed meanwhile`.
 
+- **2026-12-26.** `UserDefaults` under `AppConfig.Storage.Keys.owedDeviceSweeps`: JSON `[digest: Date]`, the key
+  removed when empty; an unreadable value is discarded with a warning under `.cache`
+  [`lily/Core/Auth/Implementations/UserDefaultsSessionStore.swift:UserDefaultsSessionStore.loadOwedDeviceSweeps()`].
+
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Auth`; which sign-ins are
@@ -326,7 +377,15 @@ implementations in `Implementations/`.
   waits; after the step was left (or a guest choice made) the late sign-in is signed out again and signs nobody
   in, a late reset signs nobody in, a late failure raises nothing; leaving drops nothing a caller still waits on;
   a sign-in that lands after its form went is undone and says nothing; a deadline passed for a form that went
-  raises no popup.
+  raises no popup (that test left 2026-12-25: a form that went waits for no deadline, below).
+- The caller that left and the deadline's own turn (2026-12-25, part 2):
+  `lilyTests/Auth/SessionControllerLeftCallerTests.swift`, on `PoolSessionHarness`: a cancelled caller leaves
+  the slot free, no deadline held and no popup while its request is still out; the next caller holds the slot,
+  waits its turn and signs in after the first one's sign-in was undone (`signIn, signOut, signIn`); a
+  provider's caller without a deadline gives the slot back too (`SessionHarness`); a refusal that lands in the
+  turn the deadline passes keeps its own popup with nothing logged as unanswered or never sent, and a sign-in
+  that lands in it is told to its caller. `SessionControllerPasswordResetConfirmTests
+  .aResetThatLandedAfterItsFormWasDismissedSignsNobodyIn` holds that the caller that left hears `.failed`.
 - The queue, over the real service (2026-12-24, the third look's must-fix 2 and 3):
   `lilyTests/Auth/SessionControllerRequestQueueTests.swift`, on `PoolSessionHarness` (`SessionController` over
   `CognitoAuthService`, a `FakeCognitoClient` that holds a call and answers it whatever became of its caller,
@@ -353,3 +412,6 @@ implementations in `Implementations/`.
   **The 2026-12-23 suites were not run when written**: the simulator service was down
   (`docs/notes/build-test-and-simulator.md`, 2026-12-23);
   they compile and link for the simulator, and the unit run is owed (run 2026-12-23 after the reboot: green in the hosted run of 5,778 tests).
+
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Auth/CognitoAuthServiceDeviceSweepTests.swift` (9) and
+  `UserDefaultsSessionStoreTests.theOwedDeviceSweepsOutliveTheSessionAndStandApartFromTheOwedSignOuts`.

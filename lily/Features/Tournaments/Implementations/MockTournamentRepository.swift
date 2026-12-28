@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Fixture tournaments with in-memory entries and matches, for previews, UI tests and `-mock-events` runs. The caller is
 /// `MockTournamentFixtures.callerMarker` in every stored row and whoever `identity` names on the way out, so one set of
 /// fixtures serves any mock sign-in. The rooms live in the group mock, which this one admits into and leaves.
@@ -7,9 +8,18 @@ final class MockTournamentRepository: TournamentRepository {
     /// Stored state is internal, not private, so the `+Entries` and `+Matches` files can reach it.
     var details: [String: TournamentDetail]
     var entrySequence = 0
+    /// The people the organiser took out of a tournament, by its id: none of them enters it again until the
+    /// organiser invites them back. A captain's removals are kept by entry id and close that team alone.
+    var removedFromTournament: [String: Set<String>] = [:]
+    var removedFromEntry: [String: Set<String>] = [:]
+    /// Who is out of the room of a tournament past registration, by its id, and how: their row stays as a marker
+    /// that grants nothing, the entry untouched. Written by the `+Room` file.
+    var roomMarkers: [String: [String: RoomMarker]] = [:]
+    /// When each of them went out of it, which a later removal or undo leaves as it is.
+    var roomDepartures: [String: [String: Date]] = [:]
     /// Private tournaments the caller was invited into: readable before they enter, as the backend's `invitedUserIds`
-    /// makes them (`MockInboxRepository` notes the pending invites).
-    private var invitedTournamentIDs: Set<String> = []
+    /// makes them (`MockInboxRepository` notes the pending invites). Read and emptied by the `+Membership` file.
+    var invitedTournamentIDs: Set<String> = []
     /// The draft behind each tournament made here, by client id: Laurel compares a repeated create with what it stored
     /// and refuses other details under the same id.
     private var drafts: [String: TournamentDraft] = [:]
@@ -30,9 +40,12 @@ final class MockTournamentRepository: TournamentRepository {
         self.identity = identity
         self.logger = logger
         self.now = now
+        groups.onPrivateDeparture.append { [weak self] groupID in self?.withdrawFromTournaments(ofGroup: groupID) }
     }
 
     /// Explore's list comes nearest first around a position, like the backend's ranked answer, and by start without one.
+    /// Mine holds only what is still there for the caller, the tournament of a player who left its room among
+    /// them, and a private group's tournaments are listed for its members alone, as its games are.
     func tournaments(in scope: TournamentScope, near position: Coordinate?) async throws -> [Tournament] {
         logger.debug(.tournaments, "Mock tournaments served for scope \(scope)")
         let all = details.values.map(\.tournament)
@@ -42,8 +55,9 @@ final class MockTournamentRepository: TournamentRepository {
             let listed = all.filter { $0.isListed && $0.startsAt >= moment }
             return Self.upcomingOrder(listed, near: position).map(resolved)
         case .mine:
-            return all.filter(isInRoom).sorted(by: Self.mineOrder).map(resolved)
+            return all.filter { isOrganizerOrPlayer($0) && isThere($0) }.sorted(by: Self.mineOrder).map(resolved)
         case .group(let id):
+            if let group = groups.find(id), !group.isPublic, !group.isMember { throw AppError.groupNotFound }
             return all.filter { $0.group?.id == id && $0.status != .cancelled }.sorted { $0.startsAt < $1.startsAt }.map(resolved)
         }
     }
@@ -98,7 +112,7 @@ final class MockTournamentRepository: TournamentRepository {
 
     /// Like the backend: the organiser alone; once registration is over (started, completed or cancelled alike) only
     /// the name, description and place may differ from what is stored, and nothing is asked of the stored times;
-    /// while it is open a new start or deadline lies in the backend's window, and the stored deadline is kept.
+    /// while it is open a new start or deadline lies in the backend's window, and the stored ones are kept.
     func update(id: String, _ draft: TournamentDraft) async throws -> TournamentDetail {
         let detail = try organized(id)
         let tournament = detail.tournament
@@ -107,14 +121,14 @@ final class MockTournamentRepository: TournamentRepository {
                   draft.resolvedAllowsDraws == tournament.allowsDraws, draft.maxEntries == tournament.maxEntries else {
                 throw AppError.tournamentLocked
             }
-        } else if !hasTimesInWindow(draft, keeping: tournament.registrationClosesAt) {
+        } else if !hasTimesInWindow(draft, keeping: tournament) {
             throw AppError.tournamentUpdateFailed
         }
         guard meetsFormatFloor(draft) else { throw AppError.tournamentUpdateFailed }
         guard draft.maxEntries >= tournament.entryCount else { throw AppError.capacityTooLow }
         let updated = store(detail.replacing(tournament: tournament.updating(with: draft, at: now())))
         drafts[id] = draft
-        groups.syncRoom(for: updated.tournament, memberCount: MockTournamentFixtures.playerCount(of: updated))
+        groups.syncRoom(for: updated.tournament, memberCount: roomSize(of: updated))
         logger.info(.tournaments, "Mock tournament \(id) updated (\(updated.tournament.entriesDescription))")
         return resolved(updated)
     }
@@ -126,13 +140,15 @@ final class MockTournamentRepository: TournamentRepository {
     }
 
     /// Whether the backend takes the draft's times, a create's and an open edit's alike: a start ahead of now, a
-    /// deadline before the start, and both in its window around now; a deadline sent as it is stored is no new
-    /// instant and is kept (`InstantWindow.isKept`). Anything else it answers with a bare `VALIDATION_FAILED` too.
-    private func hasTimesInWindow(_ draft: TournamentDraft, keeping storedDeadline: Date? = nil) -> Bool {
+    /// deadline before the start, and both in its window around now; a start or a deadline an edit sends as it is
+    /// stored is no new instant and is kept wherever it lies (`InstantWindow.isKept`). Anything else it answers
+    /// with a bare `VALIDATION_FAILED` too.
+    private func hasTimesInWindow(_ draft: TournamentDraft, keeping stored: Tournament? = nil) -> Bool {
         let (window, now) = (InstantWindow.backend, now())
-        guard draft.startsAt > now, draft.registrationClosesAt.map({ $0 < draft.startsAt }) ?? true else { return false }
-        return window.admits(draft.startsAt, now: now)
-            && window.admits(draft.registrationClosesAt, keeping: storedDeadline, now: now)
+        guard draft.registrationClosesAt.map({ $0 < draft.startsAt }) ?? true else { return false }
+        let keepsStart = InstantWindow.isKept(draft.startsAt, stored: stored?.startsAt)
+        guard keepsStart || (draft.startsAt > now && window.admits(draft.startsAt, now: now)) else { return false }
+        return window.admits(draft.registrationClosesAt, keeping: stored?.registrationClosesAt, now: now)
     }
 
     /// The group to host in, read before the cap as Laurel's `groupFor` reads it: unknown, or neither public nor
@@ -151,15 +167,10 @@ final class MockTournamentRepository: TournamentRepository {
         return resolved(store(detail.replacing(tournament: detail.tournament.cancelling(at: now()))))
     }
 
-    /// The detail as a reader may see it: a private tournament is there for its players, its organiser, the members of
-    /// the group it is hosted in and the people invited into it; nobody else.
+    /// The detail as a reader may see it: a public tournament is there for everybody, a private one for whom
+    /// `isThere` admits; nobody else.
     func readable(_ id: String) throws -> TournamentDetail {
-        guard let detail = details[id] else { throw AppError.tournamentNotFound }
-        let tournament = detail.tournament
-        let isInvited = invitedTournamentIDs.contains(id)
-        guard tournament.isPublic || isInRoom(tournament) || isInHostingGroup(tournament) || isInvited else {
-            throw AppError.tournamentNotFound
-        }
+        guard let detail = details[id], isThere(detail.tournament) else { throw AppError.tournamentNotFound }
         return detail
     }
 
@@ -227,15 +238,12 @@ final class MockTournamentRepository: TournamentRepository {
         return details.values.filter { Self.isOpen($0.tournament) && $0.tournament.isOrganized(by: marker) }.count
     }
 
-    /// Whether the caller is in the tournament's room: its organiser, or in one of its entries.
-    func isInRoom(_ tournament: Tournament) -> Bool {
+    /// Whether the caller organises the tournament or plays in it, by the root: who it is listed and readable
+    /// for. Past registration it no longer says who is in the room (`isInRoom`, in the `+Room` file).
+    func isOrganizerOrPlayer(_ tournament: Tournament) -> Bool {
         guard identity.currentUserID != nil, let detail = details[tournament.id] else { return false }
         return tournament.isOrganized(by: MockTournamentFixtures.callerMarker)
             || detail.entry(containing: MockTournamentFixtures.callerMarker) != nil
-    }
-
-    private func isInHostingGroup(_ tournament: Tournament) -> Bool {
-        tournament.group.flatMap { groups.find($0.id) }?.isMember ?? false
     }
 
     /// In progress first, then registration by start, then the finished ones most recently changed first, as the
@@ -251,3 +259,4 @@ private extension Tournament {
     /// When a finished tournament last moved: its completion, else its last edit, else its creation.
     var lastChange: Date { completedAt ?? updatedAt ?? createdAt }
 }
+#endif

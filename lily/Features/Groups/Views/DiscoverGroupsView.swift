@@ -37,8 +37,10 @@ struct DiscoverGroupsView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         DiscoverGroupsView(dependencies: .makeMock())
     }
 }
+#endif

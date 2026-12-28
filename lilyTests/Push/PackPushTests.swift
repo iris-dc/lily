@@ -83,18 +83,19 @@ struct PackPushTests {
         #expect(harness.logs(.info).mentioning("tapped for pack \(packID) as the coach").count == 1)
     }
 
-    /// Tapped before the session was restored, it waits like a reminder's.
-    @Test func aTapBeforeTheSessionIsRestoredWaitsForIt() async {
+    /// Opened where the session check left nobody signed in, it is dropped like a reminder's: whoever signs in
+    /// next is not shown it.
+    @Test func aTapWithNobodySignedInIsDroppedAndNeverOpenedForTheNextAccount() async {
         let notices = SpyPackNoticeOpener()
         harness.coordinator.packNotices = notices
         harness.identity.currentUserID = nil
 
         harness.coordinator.handleTap(.pack(id: packID, role: .booker))
         await harness.coordinator.openPendingTap()
-        #expect(notices.opened.isEmpty && harness.coordinator.pendingTap == .pack(id: packID, role: .booker))
+        #expect(notices.opened.isEmpty && harness.coordinator.pendingTap == nil)
 
         harness.identity.currentUserID = TestFixtures.user.id
         await harness.coordinator.openPendingTap()
-        #expect(notices.opened.map { $0.role } == [.booker] && harness.coordinator.pendingTap == nil)
+        #expect(notices.opened.isEmpty)
     }
 }

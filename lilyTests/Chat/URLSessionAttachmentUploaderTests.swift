@@ -73,10 +73,26 @@ struct URLSessionAttachmentUploaderTests {
         #expect(logger.messages(in: .chat, at: .warning).count == 1)
     }
 
-    @Test func theSessionWaitsForConnectivityWithTheUploadTimeout() {
+    /// The two clocks of an upload are apart: a link that carries nothing is given up after the stall timeout,
+    /// and the whole transfer has what the largest attachment needs at the floor rate, inside a ticket's life.
+    @Test func theSessionGivesUpAStalledUploadEarlyAndGivesTheLargestFileItsTime() {
+        typealias Limits = AppConfig.Chat.Attachments
         let configuration = URLSessionAttachmentUploader.makeSession().configuration
         #expect(configuration.waitsForConnectivity)
-        #expect(configuration.timeoutIntervalForRequest == AppConfig.Chat.Attachments.uploadTimeout)
-        #expect(configuration.timeoutIntervalForResource == AppConfig.Chat.Attachments.uploadTimeout)
+        #expect(configuration.timeoutIntervalForRequest == 30)
+        #expect(configuration.timeoutIntervalForResource == 800)
+        let largest = [Limits.videoMaxBytes, Limits.fileMaxBytes, Limits.directVideoMaxBytes, Limits.directFileMaxBytes,
+                       Limits.imageMaxBytes].max() ?? 0
+        #expect(Limits.uploadTimeout * TimeInterval(Limits.uploadFloorBytesPerSecond) >= TimeInterval(largest),
+                "the largest attachment gets through at the floor rate")
+        #expect(Limits.uploadTimeout < Limits.mockUploadTicketTTL, "and inside the fifteen minutes its link lives")
+        #expect(Limits.uploadStallTimeout < Limits.uploadTimeout)
+    }
+
+    /// The photo uploader keeps its own two values: a picture of five mebibytes needs no quarter of an hour.
+    @Test func thePhotoUploadersSessionKeepsItsOwnLimits() {
+        let configuration = URLSessionPhotoUploader.makeSession().configuration
+        #expect(configuration.timeoutIntervalForRequest == AppConfig.Media.uploadStallTimeout)
+        #expect(configuration.timeoutIntervalForResource == AppConfig.Media.uploadTimeout)
     }
 }

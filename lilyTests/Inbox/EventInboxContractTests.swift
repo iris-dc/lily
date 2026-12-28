@@ -43,6 +43,16 @@ struct EventInboxContractTests {
         #expect(item.isVisible && item.eventInvite?.type == .unknown("sepak"))
     }
 
+    /// The caller's own channel carries an event invite inside the one `inbox_item` envelope every kind uses.
+    @Test func theInboxEnvelopeCarriesAnEventInvite() throws {
+        let envelope = try ContractSamples.decode(RealtimeEnvelope.self, from: ContractSamples.eventInboxItemEnvelope)
+
+        guard case .inboxItem(let item) = envelope else { Issue.record("expected .inboxItem"); return }
+        #expect(item.id == ContractSamples.eventInviteItemID && item.kind == .eventInvite && item.isVisible)
+        #expect(item.eventInvite?.eventId == "evt_03")
+        #expect(envelope.groupID == nil && envelope.channelEpoch == nil, "the caller's own channel, not a room")
+    }
+
     /// The accept answers the item flipped and the event joined, with the epoch mirror; no group or tournament.
     @Test func theAcceptAnswerCarriesTheEventAlone() throws {
         let acceptance = try ContractSamples.decode(InviteAcceptance.self, from: ContractSamples.inviteAcceptedEvent)

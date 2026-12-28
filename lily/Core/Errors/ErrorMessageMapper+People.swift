@@ -20,10 +20,15 @@ nonisolated extension ErrorMessageMapper {
         case .conversationFailed:
             ErrorMessage(title: localized("Couldn't start the conversation"), body: localized("Please try again in a moment."))
         case .conversationLimit:
-            ErrorMessage(title: localized("You have too many conversations"),
-                         body: localized("You can have at most \(AppConfig.People.maxConversations) conversations."))
+            // The cap counts the conversations the caller started, never the ones other people opened with them.
+            ErrorMessage(title: localized("You can't start more conversations"),
+                         body: startedConversationsBody)
         default:
             groupChatMessage(for: error)
         }
+    }
+
+    private static var startedConversationsBody: String {
+        localized("You've started \(AppConfig.People.maxConversations) conversations, the most an account can start.")
     }
 }

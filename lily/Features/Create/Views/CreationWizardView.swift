@@ -64,14 +64,16 @@ struct CreationWizardView<EventModel: EventDraftEditing,
     }
 
     /// One map page for every kind: the picker over the kind's draft, shown while its view model exists. A spot
-    /// from the map picker is the user's choice (`PlacePickingDraft.pickSpot`), whatever the kind. The picker draws
+    /// from the map picker is the user's choice (`PlacePickingDraft.pickSpot`), whatever the kind, and so is the
+    /// spot Done is tapped on while the place is not chosen. The picker draws
     /// no background of its own here and the navigation container is cleared like the step pages', so the shell's
     /// one aurora shows through the map push too.
     @ViewBuilder
     private func mapPage<Model: AnyObject, Draft: PlacePickingDraft>(
         for viewModel: Model?, draft: ReferenceWritableKeyPath<Model, Draft>) -> some View {
         if let viewModel {
-            WizardMapPage(draft: Binding(get: { viewModel[keyPath: draft] }, set: { viewModel[keyPath: draft] = $0 }))
+            WizardMapPage(draft: Binding(get: { viewModel[keyPath: draft] }, set: { viewModel[keyPath: draft] = $0 }),
+                          placeChosen: viewModel[keyPath: draft].placeChosen)
         }
     }
 
@@ -119,18 +121,24 @@ struct CreationWizardView<EventModel: EventDraftEditing,
 }
 
 /// A wizard's map page, whatever the flow: the picker over the draft's spot. A spot from the map is the user's
-/// choice (`PlacePickingDraft.pickSpot`). The picker draws no background of its own here and the navigation
-/// container is cleared like the step pages', so the shell's one aurora shows through the map push too.
+/// choice (`PlacePickingDraft.pickSpot`), and until the place is chosen by the flow's own rule Done chooses the
+/// spot the pin stands on: a proposed position under the pin is the answer "here". The picker draws no background
+/// of its own here and the navigation container is cleared like the step pages', so the shell's one aurora shows
+/// through the map push too.
 struct WizardMapPage<Draft: PlacePickingDraft>: View {
     @Binding var draft: Draft
+    /// Whether the draft's place is the user's choice already, as the flow judges it.
+    let placeChosen: Bool
 
     var body: some View {
         LocationPickerView(coordinate: Binding(get: { draft.coordinate }, set: { draft.pickSpot($0) }),
-                           drawsBackground: false)
+                           drawsBackground: false,
+                           confirmsOnDone: !placeChosen)
             .containerBackground(Color.clear, for: .navigation)
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     CreationWizardView(model: dependencies.makeCreationWizardModel(seed: .empty,
@@ -139,3 +147,4 @@ struct WizardMapPage<Draft: PlacePickingDraft>: View {
                                                                    onCreatedTournament: { _ in }),
                        errorCenter: dependencies.errorCenter)
 }
+#endif

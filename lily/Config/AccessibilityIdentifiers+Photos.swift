@@ -8,6 +8,9 @@ nonisolated extension AccessibilityIdentifiers {
     static let profilePhotoPage = "profile-photo-page"
     static let profilePhotoLibrary = "profile-photo-library"
     static let profilePhotoCamera = "profile-photo-camera"
+    /// What stands where the camera would be for someone who refused it, and its way back.
+    static let cameraRefused = "camera-refused"
+    static let cameraRefusedCancel = "camera-refused-cancel"
     static let profilePhotoRemove = "profile-photo-remove"
     static let profilePhotoProgress = "profile-photo-progress"
     /// The framing page: the picture under the opening, and "Use photo".

@@ -1,7 +1,6 @@
 import XCTest
 
-/// The Chats rows' own actions, split out because `LilyChatTests.swift` is at SwiftLint's file-length limit. A test
-/// declared in an extension is discovered by XCTest only when it is `@objc`.
+/// The Chats rows' own actions, split out because `LilyChatTests.swift` is at SwiftLint's file-length limit.
 extension LilyChatTests {
     /// A clear asked from a room's row (its context menu) and confirmed there: the room is read at once, its row stays
     /// on the Chats tab (only a conversation's row leaves), and the room opens without its history.

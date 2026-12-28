@@ -59,6 +59,7 @@ struct AppRootView: View {
         .inviteLinkSheets(dependencies: dependencies)
         .environment(\.sharePresenter, dependencies.sharePresenter)
         .environment(\.photoLoader, dependencies.photos.loader)
+        .environment(\.cameraAccess, dependencies.cameraAccess)
         .environment(\.locale, language.locale)
         .environment(\.auroraFrozen, dependencies.freezesAurora)
         .layoutModeProvider()
@@ -72,7 +73,8 @@ struct AppRootView: View {
         .task { await sync.restore() }
         // What a screen read before the app was in the background is old once it is back.
         .countsStays(dependencies.stays)
-        // Going to the background is the last moment a small batch is sure to be sent.
+        // The last moment to send a small batch, as far as the system leaves the process time for it: nothing
+        // holds the process awake, and a post cut by the suspension is lost, like any failed one.
         .onChange(of: scenePhase) {
             if scenePhase == .background { Task { await dependencies.interactionRecorder.flush() } }
         }
@@ -120,6 +122,8 @@ struct AppRootView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     AppRootView(dependencies: .makeMock())
 }
+#endif

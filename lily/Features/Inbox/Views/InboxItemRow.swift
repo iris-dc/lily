@@ -68,7 +68,7 @@ private struct InviteCard: View {
                         viewModel: viewModel,
                         inviter: invite.inviterName,
                         target: invite.groupName,
-                        status: invite.statusCaption(now: viewModel.now())) {
+                        status: viewModel.statusCaption(for: item)) {
             AvatarCircle(initials: invite.groupName.initials,
                          size: DesignTokens.Layout.avatarMedium,
                          tint: .secondary)
@@ -111,6 +111,7 @@ private struct ReminderCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let viewModel = dependencies.makeInboxViewModel()
@@ -123,3 +124,4 @@ private struct ReminderCard: View {
         }
     }
 }
+#endif

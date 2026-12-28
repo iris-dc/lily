@@ -28,6 +28,7 @@ struct MemberRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -40,3 +41,4 @@ struct MemberRow: View {
         }
     }
 }
+#endif

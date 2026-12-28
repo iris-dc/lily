@@ -33,8 +33,6 @@ nonisolated struct EventFilter: Hashable, Sendable {
          openSpotsOnly].filter { $0 }.count
     }
 
-    func includes(_ type: EventType) -> Bool { types.contains(type) }
-
     /// `origin` is the reference point for the distance criterion. Without one (location denied or not yet known)
     /// distance cannot be judged, so that criterion is skipped rather than hiding every event.
     func matches(_ event: SportEvent, from origin: Coordinate?) -> Bool {

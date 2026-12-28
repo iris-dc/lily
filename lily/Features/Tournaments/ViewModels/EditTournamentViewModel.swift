@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// The organiser's own tournament as a draft; saved once, then handed to the detail behind the sheet. Judged by the
-/// editing rules: the start only needs to lie ahead, the entries never drop below those already in, and after the
-/// start only the name, the description and the place may change (`isLocked`).
+/// editing rules: a start that moved lies ahead and the stored one is kept wherever it lies, the entries never drop
+/// below those already in, and after the start only the name, the description and the place may change (`isLocked`).
 @Observable
 final class EditTournamentViewModel {
     var draft: TournamentDraft
@@ -29,12 +29,17 @@ final class EditTournamentViewModel {
         self.draft = TournamentDraft(editing: tournament)
         self.rules = .editing(entryCount: tournament.entryCount,
                               isLocked: tournament.status != .registration,
-                              storedDeadline: tournament.registrationClosesAt)
+                              storedDeadline: tournament.registrationClosesAt,
+                              storedStart: tournament.startsAt)
         self.repository = repository
         self.logger = logger
         self.now = now
         self.onChange = onChange
-        gate = WriteGate(category: .tournaments, logger: logger, tryAgainDelay: tryAgainDelay, report: { errorCenter.report($0) })
+        gate = WriteGate(category: .tournaments,
+                         logger: logger,
+                         tryAgainDelay: tryAgainDelay,
+                         report: { errorCenter.report($0) },
+                         isExpected: { $0.isTournamentRefusal || $0 == .capacityTooLow })
     }
 
     var issues: [TournamentDraft.Issue] { draft.issues(now: now(), rules: rules) }

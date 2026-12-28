@@ -70,7 +70,7 @@ struct ChatViewModelPendingTests {
         let (harness, viewModel) = await makeOpenChat()
         await attachPicture(to: viewModel)
         let files = try #require(viewModel.attachments.drafts.first).localFiles
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.attachmentsDisabled]
 
         await viewModel.send()
         #expect(viewModel.pending.map(\.hasFailed) == [true])

@@ -54,6 +54,8 @@ nonisolated enum AppBranding {
         static var free: String { localized("Free") }
         /// Leads a history row's caption: the game is over.
         static var ended: String { localized("Ended") }
+        /// Leads a history row's caption while the game may still be going: all that is known is that it began.
+        static var started: String { localized("Started") }
         /// The dot between caption parts. `EventCard` draws it as its own view; `captionSeparator` pads it for
         /// `Groups.caption`, the one joiner ("in 3 hours · 4 spots left · €5").
         static let separatorGlyph = "·"
@@ -75,7 +77,7 @@ nonisolated enum AppBranding {
             static var menu: String { localized("Create") }
             static var title: String { localized("New event") }
             static var submit: String { localized("Create event") }
-            static var gameSection: String { localized("Event") }
+            static var gameSection: String { AppBranding.Events.event }
             static var titleField: String { localized("Title") }
             static var titlePlaceholder: String { localized("Event name") }
             static var eventType: String { Filter.eventType }
@@ -91,8 +93,8 @@ nonisolated enum AppBranding {
             static var locationNamePlaceholder: String { localized("Place name") }
             /// The optional detail line under the address; the placeholder is its caption.
             static var locationDetailPlaceholder: String { localized("Apartment, floor or entrance") }
-            /// The refusal when a typed place was never chosen: a suggestion must be tapped or the spot set
-            /// (round 5); shared by the three kinds' messages.
+            /// The refusal when a typed place was never chosen: a suggestion must be tapped or the spot set; shared
+            /// by the three kinds' messages.
             static var placeNotChosen: String { localized("Pick a suggested place or set the spot on the map") }
             static var pickOnMap: String { localized("Set the spot on the map") }
             /// The map row's label while nothing is chosen yet: the explicit alternative to picking a suggestion.
@@ -108,6 +110,8 @@ nonisolated enum AppBranding {
             static var mapTitle: String { localized("Where is it?") }
             static var mapHint: String { localized("Move the map until the pin sits on the spot.") }
             static var mapDone: String { AppBranding.done }
+            /// Under the Game section of an edit once the game began, where the start is shown and not offered.
+            static var startIsFixed: String { localized("The event has started, so its start can't change.") }
             static var playersSection: String { localized("Players") }
             static var detailsSection: String { localized("Details (optional)") }
             static var descriptionPlaceholder: String { localized("What to expect") }
@@ -155,6 +159,7 @@ nonisolated enum AppBranding {
                 return switch issue {
                 case .startsAtTooSoon: Forms.startTooSoon(minutes: limits.minimumLeadTimeMinutes)
                 case .endsBeforeStart: localized("Set the finish time after the start")
+                case .endsTooFarBack: Forms.tooFarBack(hours: AppConfig.TimeWindow.pastHours)
                 case .tooFarAhead: Forms.tooFarAhead(years: AppConfig.TimeWindow.futureYears)
                 case .placeMissing: localized("Name the place or set the spot on the map")
                 case .capacityOutOfRange:

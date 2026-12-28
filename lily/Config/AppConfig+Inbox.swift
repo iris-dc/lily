@@ -8,7 +8,7 @@ nonisolated extension AppConfig {
         /// The mock invite expires this long after the launch: seven days, the backend's `invites.pending-days`.
         static let mockInviteExpiry: TimeInterval = 7 * 24 * 60 * 60
         /// The mock reminder names a game starting this far ahead, the backend's `reminders.lead`.
-        static let mockReminderLead: TimeInterval = 60 * 60
+        static let mockReminderLead = Coaches.reminderLead
     }
 }
 

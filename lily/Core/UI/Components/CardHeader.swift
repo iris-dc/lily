@@ -28,6 +28,7 @@ struct CardHeader<Chips: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GlassCard {
@@ -38,3 +39,4 @@ struct CardHeader<Chips: View>: View {
         .padding()
     }
 }
+#endif

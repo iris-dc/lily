@@ -1,7 +1,9 @@
 import Foundation
 
 /// The fixture events of a mock run: templates scattered around `AppConfig.Location.mockCenter`, their timing and
-/// `make(now:count:)`; the participant names live in `MockEventFixtures+Participants`.
+/// `make(now:count:)`; the participant names live in `MockEventFixtures+Participants`. The templates and
+/// `make(now:count:)` are also the games in the landing's miniature (`IntroFixtures`), so they are built into
+/// every configuration; everything else of the mock feed is a debug build's.
 nonisolated enum MockEventFixtures {
     private struct Template {
         let title: String
@@ -165,14 +167,15 @@ nonisolated enum MockEventFixtures {
         }
     }
 
+    private static func coordinate(for template: Template) -> Coordinate {
+        .aroundMockCenter(lat: template.offset.lat, lon: template.offset.lon)
+    }
+
+    #if DEBUG
     /// The fixture feed of a mock run: the events the repository serves and `rooms(now:)` builds rooms for, one
     /// source so the two can never disagree on which games exist.
     static func feed(now: Date) -> [SportEvent] {
         make(now: now, count: AppConfig.Events.mockFeedSize)
-    }
-
-    private static func coordinate(for template: Template) -> Coordinate {
-        .aroundMockCenter(lat: template.offset.lat, lon: template.offset.lon)
     }
 
     /// The `-mock-deleted-user` fixture: a past game whose host deleted their account, stored as the stamp pass leaves
@@ -193,8 +196,9 @@ nonisolated enum MockEventFixtures {
 
     private static let deletedHostEventDaysAgo = 3.0
 
-    /// The caller's finished games, served for `.past` alone: history rows live outside the feed, so they get no room
-    /// and no detail, as `MockEventRepository` explains. Latest first, as the backend answers.
+    /// The caller's finished games, served for `.past` alone: history rows live outside the feed, and still resolve
+    /// by id and keep a room (`MockEventRepository.find`, `rooms`), so a history row opens its detail as on the
+    /// backend. Latest first, as the backend answers.
     static func pastGames(now: Date) -> [SportEvent] {
         [SportEvent(id: "mock-event-past-0",
                     title: "Thursday futsal",
@@ -224,4 +228,5 @@ nonisolated enum MockEventFixtures {
                     hostName: "Aiko",
                     isJoined: true)]
     }
+    #endif
 }

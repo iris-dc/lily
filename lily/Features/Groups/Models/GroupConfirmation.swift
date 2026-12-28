@@ -22,6 +22,14 @@ nonisolated enum GroupConfirmation: Hashable, Identifiable, Sendable {
         }
     }
 
+    /// What else the action takes with it, said under the question; `nil` when the title says it all. Leaving a
+    /// private group takes its events and tournaments: the caller leaves the ones they joined or entered, and the
+    /// ones they host or organise there are cancelled.
+    func message(in group: SportGroup) -> String? {
+        guard self == .leave, group.isCommunity, !group.isPublic else { return nil }
+        return Copy.leavePrivateMessage
+    }
+
     var buttonTitle: String {
         switch self {
         case .leave: Copy.leave

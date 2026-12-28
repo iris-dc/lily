@@ -41,6 +41,8 @@ extension CoachScheduleViewModel {
     /// answer still to come is that request's, and no other sheet is raised for it to land on.
     func beginRequest() {
         guard let offer, let selectedStart, request == nil, !hasBooked, !isRequesting else { return }
+        // Chosen a while ago, perhaps: a start whose time came meanwhile would only be refused.
+        guard CoachSlot.canBeAskedFor(selectedStart, at: now()) else { return readAfterAStartsTimeCame() }
         request = resumableRequest ?? BookingRequest(coachID: coach.id, offer: offer, startsAt: selectedStart)
         settleRequestPack()
         // No sheet, no request: a request left standing without one would turn every later Continue away.

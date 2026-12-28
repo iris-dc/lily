@@ -8,7 +8,7 @@ nonisolated struct DisplayNameDraft: ProfileFieldDraft {
         self.text = text
     }
 
-    var trimmedText: String { text.trimmed }
+    var trimmedText: String { text.asName }
 
     /// Empty when the draft may go out; a blank name is missing before it is anything else.
     var issues: [Issue] {

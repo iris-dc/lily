@@ -62,6 +62,7 @@ struct CoachShareSheet: View {
                                                               copy: AccessibilityIdentifiers.coachShareCopy)
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -69,3 +70,4 @@ struct CoachShareSheet: View {
         CoachShareSheet(viewModel: viewModel)
     }
 }
+#endif

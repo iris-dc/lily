@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The faint accent wash behind the row a split view's detail shows: a plain fill, never glass, running a little
-/// past the row's text on both sides so the wash reads as the row's and not as a card inside it.
+/// past the row's text on both sides so the wash reads as the row's and not as a card inside it. VoiceOver reads
+/// the row as selected, which the wash says to the eye alone.
 private struct SelectedRowBackground: ViewModifier {
     let isSelected: Bool
 
@@ -13,6 +14,7 @@ private struct SelectedRowBackground: ViewModifier {
                     .padding(.horizontal, -DesignTokens.Spacing.sm)
             }
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

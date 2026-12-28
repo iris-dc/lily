@@ -17,11 +17,9 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case recovery(RecoveryFailure)
     /// The backend rejected the token (401), or Amplify could not refresh it.
     case sessionExpired
-    /// The backend throttled the caller (429 `RATE_LIMITED`); the request is fine to repeat after `retryAfter`
-    /// seconds, when the `Retry-After` header named them.
+    /// The backend throttled the caller (429 `RATE_LIMITED`): fine to repeat after `retryAfter` s, when the header named them.
     case rateLimited(retryAfter: TimeInterval?)
-    /// The backend refused the body as too large (413 `REQUEST_TOO_LARGE`): the app's own drift, since every body it
-    /// sends is bounded below the limit; repeating the same request cannot help.
+    /// A body refused as too large (413 `REQUEST_TOO_LARGE`): the app's own drift, every body being bounded; no repeat helps.
     case requestTooLarge
     case network
     case eventsUnavailable
@@ -37,9 +35,9 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case participationFailed
     /// Creating an event failed for a reason without copy of its own (a 500, a validation the form did not catch).
     case eventCreationFailed
-    /// The typed place name could not be turned into a spot (judged on the device, before the create goes out); the
-    /// draft stays for a correction or a pin on the map.
-    case placeNotFound
+    /// An edit moved an event's start once more than the backend takes in a day (a 429 on the edit, with its wait);
+    /// an edit that keeps the start is taken.
+    case startMovesSpent(retryAfter: TimeInterval)
     /// The same client id was sent again with other details (`*_ID_REUSED`, on an event, group or tournament create):
     /// our earlier create landed and its answer was lost; `CreateFlow` updates the stored item with the latest details.
     case createIdReused
@@ -69,7 +67,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case groupCreationFailed
     /// A group write (join, leave, update, role change, invite) failed for a reason without copy of its own.
     case groupActionFailed
-    /// A name, description or message tripped the word filter or the link policy.
+    /// A name the service keeps for itself or one that shows nothing, or a link in a name or a description
+    /// (`CONTENT_REJECTED`). No text is refused for its words, and a message is held to no content rule.
     case contentRejected
     /// The invite's seven days are over (`INVITE_EXPIRED`); a verdict on the invite, never retried.
     case inviteExpired
@@ -125,8 +124,6 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case userNotFound
     /// The caller's account was suspended by an operator.
     case accountSuspended
-    /// A write needs the current terms of use accepted first.
-    case termsRequired
     /// Loading a person's profile failed for a reason without a code of its own.
     case profileUnavailable
     /// Saving the caller's display name failed for a reason without a code of its own; the draft stays for a repeat.
@@ -137,7 +134,7 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case interestsUpdateFailed
     /// Starting a direct conversation failed for a reason without a code of its own; repeating is safe (one id per pair).
     case conversationFailed
-    /// The caller holds `AppConfig.People.maxConversations` conversations already (`CONVERSATION_LIMIT`).
+    /// The caller started `AppConfig.People.maxConversations` conversations already (`CONVERSATION_LIMIT`).
     case conversationLimit
     /// Creating a group chat failed for a reason without a code of its own, including an id someone else owns.
     case groupChatCreationFailed
@@ -198,8 +195,7 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     /// The tournament has invited as many distinct people as the backend allows (`INVITE_LIMIT` on an invite).
     case tournamentInviteLimit
     /// The tournament's room is not fetchable (`GROUP_NOT_FOUND` on the room read: the backend holds none, or the
-    /// caller may not read it); remapped by the detail's chat opener, so the popup speaks of the tournament's chat,
-    /// not of a group.
+    /// caller may not read it); remapped by the detail's chat opener, so the popup speaks of the tournament's chat.
     case tournamentChatUnavailable
     /// The person invited into an event is in it already (`ALREADY_JOINED` on an invite).
     case inviteeAlreadyJoined
@@ -207,11 +203,15 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case cannotInviteToEvent
     /// Invites close once the event starts (`EVENT_STARTED`); joining stays open.
     case eventStarted
-    /// The event has invited as many distinct people as the backend allows (`INVITE_LIMIT` on an event invite).
+    /// The event takes no more invites: its cap of distinct people, or its host is suspended (`INVITE_LIMIT`).
     case eventInviteLimit
-    /// The event's room is not fetchable (`GROUP_NOT_FOUND` on the room read: the backend holds none, or the caller
-    /// may not read it). Remapped by the detail's chat opener, so the popup speaks of the event's chat, not of a group.
+    /// The same for an event's room: the popup speaks of the event's chat, not of a group.
     case eventChatUnavailable
+    /// What taking somebody out of a game or a tournament answers either side, and what a started tournament's
+    /// chat answers a departure, a removal or a return, each told apart by its failure.
+    case eventRemoval(EventRemovalFailure), tournamentRemoval(TournamentRemovalFailure), tournamentRoom(TournamentRoomFailure)
+    /// A write the screen offered on what it knew, refused because that changed since, told apart by `OvertakenWrite`.
+    case overtaken(OvertakenWrite)
     /// A message to us (the contact form) failed for a reason without a code of its own; Send stays available.
     case feedbackFailed
     /// The coaches list, a coach's page, slots or reviews failed to load for a reason without a code of its own.

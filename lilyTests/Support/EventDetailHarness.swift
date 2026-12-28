@@ -2,8 +2,8 @@ import Foundation
 @testable import lily
 
 /// An `EventDetailViewModel` over fakes with a fixed clock and a zero retry pause, so no test waits on a clock;
-/// `replaced` records what it handed to the list. `pushOptIn` is built in the body when not given: a main-actor
-/// default argument would run off the actor.
+/// `replaced` records what it handed to the list, which moves the events tracker as a real list does when it takes
+/// a change. `pushOptIn` is built in the body when not given: a main-actor default argument would run off the actor.
 @MainActor
 final class EventDetailHarness {
     /// `nonisolated`: read by `@Test(arguments:)` and stored-property initialisers off the actor. Fixed well before
@@ -22,6 +22,8 @@ final class EventDetailHarness {
     let errorCenter: ErrorCenter
     /// The group-changes tracker behind Mine; the detail's room syncs write through the store.
     let groupChanges = ChangeTracker()
+    /// The events tracker the detail follows; a room that leaves Mine moves it, as the root wires it.
+    let eventChanges = ChangeTracker()
     let groups: MyGroupsStore
     let viewModel: EventDetailViewModel
     private let changed = Recorded<SportEvent>()
@@ -37,6 +39,7 @@ final class EventDetailHarness {
                                changes: groupChanges,
                                errorCenter: errorCenter,
                                logger: logger)
+        groups.onLeft = { [eventChanges] _ in eventChanges.recordChange() }
         let places = ShellPlaceKeeper(over: navigation, identity: identity, logger: logger)
         viewModel = EventDetailViewModel(event: event,
                                          repository: repository,
@@ -49,10 +52,14 @@ final class EventDetailHarness {
                                          errorCenter: errorCenter,
                                          recorder: recorder,
                                          logger: logger,
+                                         changes: eventChanges,
                                          tryAgainDelay: .zero,
                                          now: { Self.now },
                                          pushOptIn: pushOptIn ?? NoPushOptIn(),
                                          joins: joins,
-                                         onChange: changed.record)
+                                         onChange: { [changed, eventChanges] event in
+                                             changed.record(event)
+                                             eventChanges.recordChange()
+                                         })
     }
 }

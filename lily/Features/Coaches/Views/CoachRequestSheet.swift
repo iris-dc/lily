@@ -132,7 +132,7 @@ struct CoachRequestSheet: View {
     private var summary: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Label(AppBranding.Groups.caption([coach.shownName] + (offer.map { [$0.name] } ?? [])),
+                Label(AppBranding.Groups.caption([coach.displayName] + (offer.map { [$0.name] } ?? [])),
                       systemImage: DesignTokens.Symbols.profile)
                 Label(format.session(from: request.startsAt, to: end), systemImage: DesignTokens.Symbols.time)
                 Label(coach.placeLine, systemImage: DesignTokens.Symbols.location)
@@ -191,26 +191,11 @@ struct CoachRequestSheet: View {
     /// The field says what it is for in its placeholder; at the accessibility type sizes a placeholder is cut,
     /// so the words stand over the field instead.
     private var note: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            if typeSize.isAccessibilitySize {
-                Text(Copy.notePlaceholder)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-                    .accessibilityHidden(true)
-            }
-            TextField(typeSize.isAccessibilitySize ? "" : Copy.notePlaceholder, text: $viewModel.note, axis: .vertical)
-                .textInputAutocapitalization(.sentences)
-                .lineLimit(DesignTokens.Layout.requestNoteLines)
-                .lilyMultilineField()
-                .accessibilityLabel(Copy.notePlaceholder)
-                .accessibilityIdentifier(AccessibilityIdentifiers.coachRequestNote)
-            if viewModel.isNoteTooLong {
-                ValidationHint(AppBranding.Forms.tooLong(limit: AppConfig.Coaches.noteMaxLength))
-                    .font(.footnote)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-            }
-        }
+        CaptionedTextArea(title: Copy.notePlaceholder,
+                          text: $viewModel.note,
+                          lines: DesignTokens.Layout.requestNoteLines,
+                          identifier: AccessibilityIdentifiers.coachRequestNote,
+                          crossedLimit: viewModel.isNoteTooLong ? AppConfig.Coaches.noteMaxLength : nil)
     }
 
     /// The button stays as it is while the request is out; the view model drops a second tap.
@@ -219,7 +204,7 @@ struct CoachRequestSheet: View {
             AsyncButton(Copy.submit, action: submitAction)
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.coachRequestSubmit)
-            Text(Copy.approval(coach.shownName))
+            Text(Copy.approval(coach.displayName))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

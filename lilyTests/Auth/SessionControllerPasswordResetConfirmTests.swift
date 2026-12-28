@@ -139,7 +139,8 @@ extension SessionControllerPasswordResetTests {
     }
 
     /// The pool took the new password although the sheet was swiped away: the reset stands, but nobody is signed
-    /// in behind the user's back and nothing pops up. The new password signs in whenever they come back.
+    /// in behind the user's back and nothing pops up. The new password signs in whenever they come back. The
+    /// caller that went away is not kept waiting for it: it hears nothing of the request.
     @Test func aResetThatLandedAfterItsFormWasDismissedSignsNobodyIn() async {
         let harness = SessionHarness()
         harness.auth.holdsRequests = true
@@ -149,8 +150,10 @@ extension SessionControllerPasswordResetTests {
         await settle(until: { harness.auth.isHolding })
         reset.cancel()
         harness.auth.releaseRequests()
+        await harness.theRequestsEnd()
 
-        #expect(await reset.value == .resetWithoutSignIn)
+        #expect(await reset.value == .failed)
+        #expect(harness.auth.resetConfirmations.count == 1, "the pool took it")
         #expect(harness.auth.signInProviders.isEmpty)
         #expect(harness.controller.state == .signedOut && harness.controller.authenticatingProvider == nil)
         #expect(harness.errorCenter.current == nil)
@@ -168,6 +171,7 @@ extension SessionControllerPasswordResetTests {
         await settle(until: { harness.auth.isHolding })
         reset.cancel()
         harness.auth.releaseRequests()
+        await harness.theRequestsEnd()
 
         #expect(await reset.value == .failed)
         #expect(harness.errorCenter.current == nil)

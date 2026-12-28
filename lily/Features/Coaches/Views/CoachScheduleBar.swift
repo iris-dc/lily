@@ -70,6 +70,7 @@ struct CoachScheduleBar: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         Color.clear
@@ -78,3 +79,4 @@ struct CoachScheduleBar: View {
             }
     }
 }
+#endif

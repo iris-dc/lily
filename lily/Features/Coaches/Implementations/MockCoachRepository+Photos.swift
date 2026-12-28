@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The caller's coach's photos in the mock, by the backend's rules: a ticket needs no coach, an upload joins the
 /// coach's photos last (a repeat answers the coach as stored, the eleventh is `PHOTO_LIMIT_REACHED`), an order
 /// must name exactly the photos held (anything else is the race the backend names), and a removal of a photo that
@@ -48,3 +49,4 @@ extension MockCoachRepository {
         return read(coach, asOwner: true)
     }
 }
+#endif

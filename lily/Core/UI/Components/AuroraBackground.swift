@@ -49,4 +49,6 @@ extension EnvironmentValues {
     @Entry var auroraFrozen = false
 }
 
+#if DEBUG
 #Preview { AuroraBackground() }
+#endif

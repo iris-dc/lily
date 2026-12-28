@@ -111,8 +111,12 @@ struct HomeOverview: View {
     @ViewBuilder private var segmentContent: some View {
         switch segment {
         case .events:
-            slot(state: events.listState, count: events.visibleEvents.count) {
-                EventCardList(events: events.visibleEvents, distance: events.distanceText)
+            slot(state: events.listState, count: events.totalCount) {
+                // The caller's games come a page at a time: the last card showing asks for the next page. The
+                // list is told every time, so an ask it cannot make yet is made when it can.
+                EventCardList(events: events.visibleEvents, distance: events.distanceText, onReachEnd: {
+                    Task { await events.loadMore() }
+                })
             }
         case .tournaments:
             slot(state: tournaments.listState, count: tournaments.visibleTournaments.count) {
@@ -140,18 +144,22 @@ struct HomeOverview: View {
     }
 
     /// One segment's pane under the create button: the list with its count line, or the segment's own state. What
-    /// a load brings fades into the pane, as does the hint once the last row left.
-    private func slot(state: ListState, count: Int, @ViewBuilder content: () -> some View) -> some View {
+    /// a load brings fades into the pane, as does the hint once the last row left. A list that is not read to its
+    /// end has no total to name (`count` is `nil`): the line keeps its room, so the rows under it do not move when
+    /// the number goes or comes, and says nothing.
+    private func slot(state: ListState, count: Int?, @ViewBuilder content: () -> some View) -> some View {
         Group {
             switch state {
             case .content:
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    Text(segment.countLine(count))
+                    Text(segment.countLine(count ?? 0))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .readableColumn()
+                        .opacity(count == nil ? 0 : 1)
+                        .accessibilityHidden(count == nil)
                     content()
                 }
             case .loading:
@@ -189,6 +197,7 @@ struct HomeOverview: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -202,3 +211,4 @@ struct HomeOverview: View {
         }
     }
 }
+#endif

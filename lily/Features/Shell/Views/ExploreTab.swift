@@ -51,6 +51,8 @@ struct ExploreTab: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ExploreTab(dependencies: .makeMock())
 }
+#endif

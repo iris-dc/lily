@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Bracket or Standings segment (by format) and the Matches segment of a tournament's detail: a short empty state
-/// until the organiser started it, then the bracket, the table or the list. Drawn from the detail alone, so the intro's
+/// until the organiser started it (or once it was cancelled before that), then the bracket, the table or the list. Drawn from the detail alone, so the intro's
 /// miniature shows the same bracket.
 struct TournamentResultsSegment: View {
     /// The Matches segment; `false` is the Bracket or Standings segment, by the tournament's format.
@@ -17,7 +17,7 @@ struct TournamentResultsSegment: View {
         if detail.matches.isEmpty {
             EmptyStateView(symbolName: section.symbolName,
                            title: section.title(for: detail.tournament),
-                           message: AppBranding.Tournaments.notStarted)
+                           message: section.emptyMessage(for: detail.tournament))
         } else if showsMatches {
             MatchList(detail: detail, onSelect: onSelect)
         } else if detail.tournament.format.drawsBracket {

@@ -38,16 +38,11 @@ nonisolated enum HoneycombArrangement {
         }
     }
 
-    /// As many columns as circles of `targetDiameter` fit across `width` with `gap` between them, never fewer than
-    /// `minimumColumns`, and the diameter that fills the width exactly with that many (none when the width cannot
-    /// hold the gaps); a width that is not finite, or nothing to count by, gives the fewest columns at the target
-    /// diameter.
-    static func metrics(width: CGFloat, targetDiameter: CGFloat, gap: CGFloat, minimumColumns: Int) -> Metrics {
-        metrics(width: width, targetDiameter: targetDiameter, gap: gap, columns: Columns(fewest: minimumColumns))
-    }
-
-    /// The same within `columns`: a list that may hold no more than so many across takes larger circles on a
-    /// width that would hold another of the target diameter.
+    /// As many columns as circles of `targetDiameter` fit across `width` with `gap` between them, within
+    /// `columns` (never fewer than its `fewest`; a list that may hold no more than its `most` across takes larger
+    /// circles on a width that would hold another of the target diameter), and the diameter that fills the width
+    /// exactly with that many (none when the width cannot hold the gaps); a width that is not finite, or nothing
+    /// to count by, gives the fewest columns at the target diameter.
     static func metrics(width: CGFloat, targetDiameter: CGFloat, gap: CGFloat, columns limits: Columns) -> Metrics {
         let step = targetDiameter + gap
         guard width.isFinite, step > 0 else {

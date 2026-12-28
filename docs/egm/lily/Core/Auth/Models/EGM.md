@@ -6,7 +6,8 @@ Source: `lily/Core/Auth/Models/`
 
 Framework-free value types for the session: who is signed in, how they authenticate, what survives a relaunch, and the
 outcomes `SessionController` answers to the sign-in form. All are `nonisolated`, `Hashable` and `Sendable`; the persisted
-ones are `Codable`. No tokens live here: Cognito's stay in Amplify's keychain.
+ones are `Codable`. No tokens live here: Cognito's stay in Amplify's keychain (2026-12-25: `AccessToken` carries one
+from the token read to the request that sends it, and is never stored or described).
 
 ## Interface
 
@@ -47,6 +48,9 @@ ones are `Codable`. No tokens live here: Cognito's stay in Amplify's keychain.
 - `SignOutVerdict` (`lily/Core/Auth/Models/SignOutVerdict.swift:SignOutVerdict`, 2026-12-24): `Equatable, Sendable`;
   `.complete`, `.partial(globalRefusal: CognitoClientError?)`, `.failed(CognitoClientError)`, `.unreadable`;
   `failure(everywhere: Bool) -> CognitoClientError?`.
+- `AccessToken` (`lily/Core/Auth/Models/AccessToken.swift:AccessToken`, 2026-12-25): `nonisolated enum`,
+  `Hashable, Sendable, CustomStringConvertible`; `.token(String)`, `.unavailable`, `.noSession`;
+  `value: String?`; `description: String`.
 
 ## Invariants
 
@@ -88,7 +92,15 @@ ones are `Codable`. No tokens live here: Cognito's stay in Amplify's keychain.
 - `PasswordResetOutcome.resetWithoutSignIn`: the pool took the new password (the code
   is spent, a second submit would be refused) and nobody was signed in, because the sign-in after it failed and
   showed its popup or the form was gone; the form returns to sign-in with the new password kept
-  (`PasswordResetOutcome.swift`; enforced in [the parent](../EGM.md)).
+  (`PasswordResetOutcome.swift`; enforced in [the parent](../EGM.md)). (2026-12-25: a form that went away while
+  the request was out is no longer told this outcome; its caller hears `.failed` at once, see the parent.)
+- `AccessToken` (2026-12-25): what a token read answers. `.token` is the token to send; `.unavailable` says the
+  pool could not be asked or did not answer as itself (no route to it, a limit, a fault of its own or of
+  Amplify's), which says nothing of the session; `.noSession` says the pool holds no session it will give a token
+  for (nobody is signed in there, or it refused to refresh), which for a signed-in user is the session's end.
+  `value` is the token or `nil`. `description` never holds the token (`"a token"`, `"unavailable"`,
+  `"no session"`), so an answer written into a log line or a test failure gives nothing away
+  (`AccessToken.swift:AccessToken`; who answers which in [Implementations](../Implementations/EGM.md)).
 
 ## Side Effects
 

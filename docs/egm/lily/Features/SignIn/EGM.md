@@ -66,4 +66,7 @@ and logs; nothing here logs or reports. Validation is `CredentialsValidator` (`l
   password?" steps down in whole points to a floor of 11 pt and is never cut; the reset step's word on a
   missing code stays its last line (moving it up put both text actions under the number pad); a change to a
   code step is announced to VoiceOver; the way back from the reset step drops the new password that was never
-  set.
+  set. **2026-12-25 (part 2 of the 2026-12-22 review's fixes):** switching the step while a call is out cancels
+  the call (the form is free for the new step at once, no popup comes for the step that was left and its
+  answer signs nobody in), and a field changed after the form was released at its deadline drops the request
+  still out; no view changed ([ViewModels](./ViewModels/EGM.md)).

@@ -55,7 +55,7 @@ struct AppDependenciesCurrencyTests {
     }
 
     @Test func theMockWiringFollowsTheRegion() {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
 
         #expect(dependencies.currency.preference == .system)
     }

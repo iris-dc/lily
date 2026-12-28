@@ -22,6 +22,7 @@ struct TypeSearchField: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var query = ""
     ContentScreen {
@@ -29,3 +30,4 @@ struct TypeSearchField: View {
             .padding()
     }
 }
+#endif

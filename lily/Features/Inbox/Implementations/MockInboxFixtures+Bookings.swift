@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The booking notices of a mock inbox: a reminder of a session with Marta, Jonas declining and Tomasz cancelling
 /// (snapshots of sessions the mock world no longer holds, as an inbox keeps them), Aylin's approval of the
 /// caller's Saturday session, Marta's notes on the session of six days ago and the new time she proposes for the
@@ -174,3 +175,4 @@ nonisolated extension MockInboxFixtures {
         return InboxItem(id: id, kind: kind, createdAt: createdAt, booking: payload)
     }
 }
+#endif

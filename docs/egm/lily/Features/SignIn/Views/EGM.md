@@ -99,7 +99,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `PasswordField` before); the private `static let passwordIdentifiers = PasswordFieldIdentifiers(field:
   AccessibilityIdentifiers.authPassword, shownText: AccessibilityIdentifiers.authPasswordShown, reveal:
   AccessibilityIdentifiers.authPasswordReveal)`; a caption `viewModel.passwordHint`.
-- `[EmailSignInView.swift:EmailSignInView.codeField]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
+- `[EmailSignInView+Fields.swift:EmailSignInView.codeField]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
   unchanged): `CodeBoxesField(code: $viewModel.code, length:
   AppConfig.Cognito.confirmationCodeLength, label: AppBranding.confirmationCodeLabel, identifier:
   AccessibilityIdentifiers.authConfirmationCode, focus: $focusedField, focusValue: .code)` under
@@ -127,7 +127,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 - `[EmailSignInView.swift:EmailSignInView.openLegal]` (2026-12-03): `func openLegal(_ document: LegalDocument)` sets
   `presentedLegal` and clears `focusedField`, so the keyboard goes as the page comes; it does nothing while
   `viewModel.isBusy`.
-- `[EmailSignInView.swift:View.firstTapGrowsTheSheet]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
+- `[EmailSignInView+Fields.swift:View.firstTapGrowsTheSheet]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
   unchanged): `private extension View`; `func firstTapGrowsTheSheet(detent:
   PresentationDetent, action: @escaping () -> Void) -> some View`, an overlay of a clear tap-catching view present
   only while `detent != .large`, hidden from accessibility, on the email field and the code boxes; the password field
@@ -430,7 +430,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet` walks the options page pushed on the profile
   sheet, the providers keeping their place after the keyboard and the way back).
 - The resting height was looked at on the iPhone 17 Pro simulator (iOS 26.5), under
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`:
+  `~/.claude/projects/<project>/reviews/2026-12-05-corrections/`:
   `sim-sign-in-half_sign-up-fitted_options-half.png` (the sign-in form in the half sheet, the sign-up form in the
   fitted sheet with the agreement whole, the providers half again), `sim-sign-up-drag-to-rest-frames.png` and the
   first two frames of `sim-russian-xl-sign-in_sign-up_plus-after-reselect_plus-after-tab.png` (Russian at the XL

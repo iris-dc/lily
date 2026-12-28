@@ -23,6 +23,14 @@ struct AuroraRevealTests {
         #expect(AuroraReveal.opacity(at: start - 1, start: start, duration: duration) == 0)
     }
 
+    /// The phone's time is corrected back while the app is open: the aurora is not blacked out for as long as
+    /// the jump.
+    @Test func staysShownWhenTheClockIsSetBackPastTheLaunch() {
+        #expect(AuroraReveal.opacity(at: start - duration, start: start, duration: duration) == 0, "the edge is still the start")
+        #expect(AuroraReveal.opacity(at: start - duration - 0.1, start: start, duration: duration) == 1)
+        #expect(AuroraReveal.opacity(at: start - 3_600, start: start, duration: duration) == 1)
+    }
+
     @Test func neverRunsBackwards() {
         var previous = 0.0
         for step in stride(from: 0.0, through: duration, by: 0.05) {

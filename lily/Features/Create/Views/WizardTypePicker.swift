@@ -32,6 +32,7 @@ struct WizardTypePicker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         ScrollView {
@@ -40,3 +41,4 @@ struct WizardTypePicker: View {
         }
     }
 }
+#endif

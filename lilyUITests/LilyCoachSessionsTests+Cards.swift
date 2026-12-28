@@ -17,7 +17,7 @@ enum SessionCardIDs {
 
 /// The cards of My sessions as the caller meets them, against the mock world: what stands folded, that a
 /// card's actions are one family, and that a card is the way to its session wherever it is tapped away from
-/// them. A test in an extension is discovered only when `@objc`.
+/// them.
 extension LilyCoachSessionsTests {
     /// "Past" stands folded to its heading, which counts its sessions and says that it is closed; nothing was
     /// called off, so that section is no heading at all. The heading opens the section on its cards and folds it

@@ -216,7 +216,7 @@ struct MySessionsViewModelTests {
     /// reported by the starter and opens nothing; a list that leads nowhere offers none.
     @Test func aDeletedCoachAFailedStartAndAListThatLeadsNowhereOpenNothing() async {
         let session = seed("session", approved: true)
-        let gone = Booking.fixture(id: "gone", coach: .fixture(deleted: true), startsAt: Self.start)
+        let gone = Booking.fixture(id: "gone", startsAt: Self.start).withCoachGone()
         let viewModel = makeViewModel()
 
         #expect(!viewModel.offersMessage(for: gone))

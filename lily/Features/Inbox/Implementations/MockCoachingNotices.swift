@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The notices the backend sends about a change that used to be told to nobody, read off the mock coaches world
 /// as it stands: a request that reached its start unanswered (to both sides, since neither acted), a request
 /// that still waited when the person who asked took it back (to the coach, as a withdrawal), a proposed time
@@ -140,3 +141,4 @@ nonisolated extension MockInboxFixtures {
         itemID(index: filedIndexBase + sequence)
     }
 }
+#endif

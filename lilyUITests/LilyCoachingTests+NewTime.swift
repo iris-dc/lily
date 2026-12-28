@@ -1,8 +1,7 @@
 import XCTest
 
 /// The coach moves a confirmed session, as the mock coach (`-mock-coach`): the page of free starts behind "New
-/// time" on the session's page, and the card that waits for the client's answer. A test in an extension is
-/// discovered only when `@objc`.
+/// time" on the session's page, and the card that waits for the client's answer.
 extension LilyCoachingTests {
     /// "New time" on Mia's confirmed session opens the coach's own free starts for its offer. A start chosen
     /// there is spelled in the bar and proposed, which leads back to the session's page: it reads "Waiting for

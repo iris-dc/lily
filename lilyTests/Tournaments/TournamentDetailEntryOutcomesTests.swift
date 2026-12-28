@@ -149,15 +149,6 @@ struct TournamentDetailEntryOutcomesTests {
         #expect(harness.logs(.info).contains { $0.contains("Reading back after tournamentFull") })
     }
 
-    @Test func aTermsRefusalRefetchesNothing() async {
-        let viewModel = await harness.loadedDetailViewModel(.fixture(entryCount: 1), for: destination)
-        harness.repository.actionError = AppError.termsRequired
-
-        await viewModel.join()
-
-        #expect(harness.repository.fetchedIDs.count == 1 && harness.presentedError == .termsRequired)
-    }
-
     @Test func theTournamentsCapOnAJoinIsAWarningNotAnError() async {
         let viewModel = await harness.loadedDetailViewModel(.fixture(entryCount: 1), for: destination)
         harness.repository.actionError = AppError.tournamentMembershipLimit

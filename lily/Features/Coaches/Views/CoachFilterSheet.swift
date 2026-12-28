@@ -102,20 +102,17 @@ struct CoachFilterSheet: View {
             }
         } else {
             sliderRow(AppBranding.Events.Filter.distance, text: distanceText) {
-                Slider(value: distanceKilometers, in: Knobs.distanceRangeKilometers, step: Knobs.distanceStepKilometers)
+                Slider(value: distanceKilometers, in: CoachDistanceScale.range, step: Knobs.distanceStepKilometers)
                     .accessibilityIdentifier(AccessibilityIdentifiers.coachFilterDistance)
             }
         }
     }
 
     private var distanceKilometers: Binding<Double> {
-        let perKilometer = AppConfig.Events.metersPerKilometer
-        let farEnd = Knobs.distanceRangeKilometers.upperBound
-        return Binding(get: { viewModel.filter.maxDistanceMeters.map { min($0 / perKilometer, farEnd) } ?? farEnd },
-                       set: { kilometers in
-                           let meters = kilometers >= farEnd ? nil : kilometers * perKilometer
-                           viewModel.updateFilter { $0.maxDistanceMeters = meters }
-                       })
+        Binding(get: { CoachDistanceScale.position(of: viewModel.filter.maxDistanceMeters) },
+                set: { kilometers in
+                    viewModel.updateFilter { $0.maxDistanceMeters = CoachDistanceScale.meters(at: kilometers) }
+                })
     }
 
     private var distanceText: String {
@@ -150,21 +147,15 @@ struct CoachFilterSheet: View {
     /// The lowest average, on the floors the slider stops at; its near end is any rating.
     private var ratingChoice: some View {
         sliderRow(Copy.minimumRating, text: viewModel.filter.minRating.map(RatingStars.text) ?? Copy.anyRating) {
-            Slider(value: ratingStop, in: 0...Double(Knobs.ratingFloors.count), step: 1)
+            Slider(value: ratingStop, in: CoachRatingStops.range, step: 1)
                 .accessibilityIdentifier(AccessibilityIdentifiers.coachFilterRating)
         }
     }
 
     /// The slider counts stops: none, then one per floor.
     private var ratingStop: Binding<Double> {
-        Binding(get: {
-            let index = viewModel.filter.minRating.flatMap(Knobs.ratingFloors.firstIndex(of:))
-            return index.map { Double($0 + 1) } ?? 0
-        }, set: { stop in
-            let index = Int(stop.rounded()) - 1
-            let floor = Knobs.ratingFloors.indices.contains(index) ? Knobs.ratingFloors[index] : nil
-            viewModel.updateFilter { $0.minRating = floor }
-        })
+        Binding(get: { CoachRatingStops.stop(of: viewModel.filter.minRating) },
+                set: { stop in viewModel.updateFilter { $0.minRating = CoachRatingStops.floor(at: stop) } })
     }
 
     /// Multi-select: a coach with hours on any chosen day matches; "Any day" is on while nothing is chosen.
@@ -202,7 +193,9 @@ struct CoachFilterSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     CoachFilterSheet(viewModel: dependencies.lists.coaches) {}
 }
+#endif

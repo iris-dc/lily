@@ -34,6 +34,16 @@ final class InMemoryTournamentDetailCache: TournamentDetailCache, SessionObserve
         order.removeAll { $0 == id }
     }
 
+    @discardableResult
+    func removePrivate(hostedIn groupID: String) -> [String] {
+        let gone = details.values.map(\.tournament).filter { !$0.isPublic && $0.group?.id == groupID }.map(\.id)
+        gone.forEach(remove)
+        if !gone.isEmpty {
+            logger.debug(.cache, "\(gone.count) tournaments of group \(groupID) left the detail cache with the membership")
+        }
+        return gone
+    }
+
     func sessionDidEnd() {
         logger.debug(.cache, "Tournament detail cache cleared with the session (\(details.count) details)")
         details.removeAll()
@@ -48,4 +58,6 @@ final class NoOpTournamentDetailCache: TournamentDetailCache {
     func store(_ detail: TournamentDetail) {}
 
     func remove(id: String) {}
+
+    func removePrivate(hostedIn groupID: String) -> [String] { [] }
 }

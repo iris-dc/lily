@@ -58,11 +58,10 @@ struct CognitoAuthServiceTests {
         #expect(harness.store.stored == .signedIn(session))
     }
 
-    /// No name is made from the username either: the username is the pool's handle, never shown to anyone.
     @Test func aPoolWithoutAnEmailAttributeLeavesTheUserWithoutOne() async throws {
         let harness = Harness()
         harness.client.emailResult = .success(nil)
-        harness.client.user = CognitoUser(sub: "sub-2", username: "pat_lee")
+        harness.client.user = CognitoUser(sub: "sub-2")
 
         let session = try await harness.service.signIn(with: .email(credentials))
 
@@ -129,7 +128,7 @@ struct CognitoAuthServiceTests {
         (.userNotConfirmed, .emailNotConfirmed), (.usernameExists, .emailTaken),
         (.codeMismatch, .invalidConfirmationCode), (.codeExpired, .recovery(.codeExpired)),
         (.limitExceeded, .tooManyAttempts), (.network, .network), (.sessionExpired, .sessionExpired),
-        (.other("InvalidParameterException"), .authFailed(provider: .email)),
+        (.other("InvalidParameterException"), .authFailed(provider: .email)), (.userDisabled, .recovery(.accountDisabled)),
     ]
 
     @Test(arguments: errorCases)
@@ -196,73 +195,8 @@ struct CognitoAuthServiceTests {
         #expect(harness.client.signOutCount == 1)
     }
 
-    // MARK: Token
-
-    @Test func accessTokenComesFromTheClient() async {
-        let harness = Harness()
-        #expect(await harness.service.accessToken() == "access-token")
-
-        harness.client.tokenResult = .success(nil)
-        #expect(await harness.service.accessToken() == nil)
-    }
-
-    /// The realtime reconnect asks the pool for a new token; the answer, or its absence, is the client's.
-    @Test func freshAccessTokenForcesARefreshAndNeverThrows() async {
-        let harness = Harness()
-        #expect(await harness.service.freshAccessToken() == "fresh-access-token")
-        #expect(harness.client.freshTokenRequestCount == 1)
-
-        harness.client.freshTokenResult = .failure(.network)
-        #expect(await harness.service.freshAccessToken() == nil)
-        #expect(harness.logger.messages(in: .auth, at: .warning).contains { $0.contains("No fresh access token") })
-    }
-
-    /// A token failure is the backend's to judge (401 -> session expired), so the request still goes out, and a log
-    /// line remembers why it went without one.
-    @Test func accessTokenFailureIsNilAndLoggedNeverThrown() async {
-        let harness = Harness()
-        harness.client.tokenResult = .failure(.sessionExpired)
-
-        #expect(await harness.service.accessToken() == nil)
-        #expect(harness.logger.messages(in: .auth, at: .warning).contains { $0.contains("No access token") })
-    }
-
-    /// The first refusal is reported (the root ends the session); the parallel requests that hit the same dead token say
-    /// nothing more, and a token that comes back arms the report again.
-    @Test func aDeadRefreshTokenReportsTheExpiryOnceUntilATokenComesBack() async {
-        let harness = Harness()
-        var reports = 0
-        harness.service.onSessionExpired = { reports += 1 }
-        harness.client.tokenResult = .failure(.sessionExpired)
-        harness.client.freshTokenResult = .failure(.sessionExpired)
-
-        #expect(await harness.service.accessToken() == nil)
-        #expect(await harness.service.accessToken() == nil)
-        #expect(await harness.service.freshAccessToken() == nil)
-        #expect(reports == 1)
-        #expect(harness.logger.messages(in: .auth, at: .warning).contains { $0.contains("No access token") })
-
-        harness.client.tokenResult = .success("access-token")
-        #expect(await harness.service.accessToken() == "access-token")
-        harness.client.tokenResult = .failure(.sessionExpired)
-        #expect(await harness.service.accessToken() == nil)
-        #expect(reports == 2)
-    }
-
-    /// An offline run keeps the session: only the pool's refusal of the refresh token is an expiry.
-    @Test(arguments: [Result<String?, CognitoClientError>.failure(.network), .failure(.other("x")), .success(nil)])
-    func aTokenFetchThatFailsForAnotherReasonReportsNoExpiry(result: Result<String?, CognitoClientError>) async {
-        let harness = Harness()
-        var reports = 0
-        harness.service.onSessionExpired = { reports += 1 }
-        harness.client.tokenResult = result
-
-        #expect(await harness.service.accessToken() == nil)
-        #expect(reports == 0)
-    }
-
-    /// `.authFailed` says nothing about why; the pool's condition text is the one line that does, with no email in it.
-    @Test func anUnnamedPoolFailureIsLoggedWithItsDescription() async {
+    /// `.authFailed` says nothing about why; the failure's kind is the one line that does, with no email in it.
+    @Test func anUnnamedPoolFailureIsLoggedWithItsKind() async {
         let harness = Harness()
         harness.client.signInResult = .failure(.other("InvalidParameterException"))
 
@@ -280,6 +214,8 @@ extension CognitoAuthServiceTests {
     @MainActor struct Harness {
         let client = FakeCognitoClient()
         let store = InMemorySessionStore()
+        /// An install that ran before, unless a test says it is a fresh one.
+        let install = FakeInstallRecord()
         let logger = SpyLogger()
         /// The clock an owed sign-out everywhere is dated by.
         let clock = DateClock()
@@ -290,6 +226,7 @@ extension CognitoAuthServiceTests {
             let clock = clock
             service = CognitoAuthService(client: client,
                                          store: store,
+                                         install: install,
                                          languageCode: { languageCode },
                                          logger: logger,
                                          now: { clock.now })

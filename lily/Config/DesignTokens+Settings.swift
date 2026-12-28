@@ -30,18 +30,23 @@ nonisolated extension DesignTokens.Layout {
     /// A settings dropdown is as wide as its card, up to this, so it lines up with the card on a phone and stays a list
     /// on an iPad's readable column.
     static let dropdownMaxWidth: CGFloat = 400
+    /// What a settings dropdown that opens upward cannot have of the window's head: the status bar or a sheet's
+    /// top edge, the gap the system keeps under it and the popover's arrow (87.5 pt measured in the profile sheet).
+    static let dropdownHeadReserve: CGFloat = 96
+    /// What one that opens downward cannot have over the window's own foot inset: the system's gap and the arrow.
+    static let dropdownFootReserve: CGFloat = 32
 }
 
 nonisolated extension DesignTokens.Spacing {
-    /// Sign out and Delete account stack flush at the settings list's end (owner correction 2026-11-08): each label
-    /// already carries the 44 pt hit area, whose slack holds the pair visually apart while they read as one group.
+    /// Sign out and Delete account stack flush at the settings list's end: each label already carries the 44 pt
+    /// hit area, whose slack holds the pair visually apart while they read as one group.
     static let accountActions: CGFloat = 0
     /// Two text actions stacked as one group (the code step's Resend code over Back to sign in): flush, for the
     /// same reason.
     static let stackedTextActions: CGFloat = 0
     /// Regular layouts only: the iPad's fixed-height form sheet folds ~6 pt into the red Delete account label at
     /// rest, cutting it mid-glyph. This clearance above the group moves the label wholly below the fold (Sign out
-    /// keeps ~12 pt above it), so the fold cuts blank hit-area slack and a scroll reveals the pair, as before the
-    /// 2026-11-08 flush correction. Compact layouts take none and stay pixel-identical.
+    /// keeps ~12 pt above it), so the fold cuts blank hit-area slack and a scroll reveals the pair. Compact layouts
+    /// take none and stay pixel-identical.
     static let accountActionsFoldClearance: CGFloat = 16
 }

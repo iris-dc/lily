@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The `-mock-shared-venue` fixtures: two more games on the spot of "Sunrise yoga", so its pin stands for three
 /// and the pages of its panel can be walked.
 nonisolated extension MockEventFixtures {
@@ -27,3 +28,4 @@ nonisolated extension MockEventFixtures {
     private static let sharedVenueFirstStartHours = 30.0
     private static let sharedVenueSecondStartHours = 37.0
 }
+#endif

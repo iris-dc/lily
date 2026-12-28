@@ -30,6 +30,10 @@ target's default `@MainActor` isolation they are main-actor protocols.
   been put back in since). `GroupChatInfoViewModel` (`lily/Features/GroupChats/ViewModels`) holds it as
   `any RoomEnding`; `ChatViewModel` reads `hasEndedLocally` on the controller itself
   [`lily/Core/Realtime/Interfaces/RoomEnding.swift:RoomEnding`].
+- Since 2026-12-26: `RealtimeTransport.subscribe(to:) -> AsyncThrowingStream<RealtimeDelivery, any Error>`
+  [`lily/Core/Realtime/Interfaces/RealtimeTransport.swift:RealtimeTransport`]; `RealtimeEndpointProvider.mayLearnEndpoint: Bool`
+  (default `false`) [`lily/Core/Realtime/Interfaces/RealtimeEndpointProvider.swift:RealtimeEndpointProvider`]; `RoomFeed`
+  [`lily/Core/Realtime/Interfaces/RoomFeed.swift:RoomFeed`]; `RoomWatching` [`lily/Core/Realtime/Interfaces/RoomWatching.swift:RoomWatching`].
 
 ## Invariants
 
@@ -57,6 +61,9 @@ The documented contract of `RoomEnding` (`lily/Core/Realtime/Interfaces/RoomEndi
   (Mine, the cache, the unread dot, the subscription, an open chat) without waiting for the backend's echo; and it
   answers a screen that was covered meanwhile and heard nothing. The executable rules are the controller's
   (`../EGM.md`) [`RoomEnding.swift:RoomEnding`].
+- 2026-12-26. A subscription's stream yields `.subscribed` once the API confirmed it and only then the
+  channel's events; what was published before reaches nobody. `mayLearnEndpoint` is asked right after
+  `endpoint()` answered `nil`.
 
 ## Side Effects
 

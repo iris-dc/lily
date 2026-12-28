@@ -13,10 +13,10 @@ directly in this directory.
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `LocationService` (one `currentLocation() async -> Coordinate?`
   that never throws, plus `forgetMissingFix()`), `LocationUpdateSource` (the stream seam over CoreLocation) and
-  `GeocodingService` (`coordinate(for:near:)`, `placeName(for coordinate:)` and `suggestions(for:near:)`, biased to a
-  spot; "nothing answers" is `nil` or empty, a geocoder that could not be asked throws `AppError.network` from the
-  forward lookup; since 2026-12-13 also `localityName(for:)`, the town a spot lies in, which throws as the forward
-  lookup does).
+  `GeocodingService` (`placeName(for coordinate:)` and `suggestions(for:near:)`, biased to a spot; "nothing
+  answers" is `nil` or empty; since 2026-12-13 also `localityName(for:)`, the town a spot lies in, the one
+  requirement that throws: `AppError.network` when the geocoder could not be asked. The forward lookup
+  `coordinate(for:near:)` is removed since 2026-12-26: nothing called it).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Coordinate` (haversine distance, the backend's `coarse` rounding;
   since 2026-12-13 `distance(from:)`, the cards' one distance rule, and `isWithinGrain(ofDecimals:from:)`, which since
   2026-12-18, the fixes before the merge, holds a spot to half a step of its rounding, so the cell beside it is

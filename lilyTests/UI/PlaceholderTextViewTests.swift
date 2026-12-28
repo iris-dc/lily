@@ -23,7 +23,7 @@ struct PlaceholderTextViewTests {
     }
 
     /// Covered (UIKit's `willMove(toWindow: nil)` as the screen over it settles), the field declines the keyboard UIKit
-    /// would hand back on the way back; a touch on it or the owner's `takeFocus()` opens it again.
+    /// would hand back on the way back; a touch on it or the owner's word (`takeFocusIfWanted()`) opens it again.
     @Test func theKeyboardIsNotTakenBackAfterLeavingTheWindowUntilATouchOrTheOwnerAsks() {
         let view = PlaceholderTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 40))
         #expect(view.canBecomeFirstResponder)
@@ -36,7 +36,8 @@ struct PlaceholderTextViewTests {
         view.willMove(toWindow: nil)
         _ = view.hitTest(CGPoint(x: 400, y: 10), with: nil)
         #expect(!view.canBecomeFirstResponder, "a touch beside the field does not")
-        view.takeFocus()
+        view.wantsFocus = true
+        view.takeFocusIfWanted()
         #expect(view.canBecomeFirstResponder, "the owner's word does")
 
         view.willMove(toWindow: nil)

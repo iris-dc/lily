@@ -1,10 +1,20 @@
 import Foundation
 
+#if DEBUG
 /// Fixture events with in-memory joins, for previews, UI tests and `-mock-events` runs without a backend. The rooms
 /// live in the group mock (`rooms`), which every create and participation write mirrors into, as the backend's
-/// transactions do.
+/// transactions do. Who is in a game, the host taking somebody out and what a departure from a private group does
+/// to its games are in `MockEventRepository+Roster.swift`; what times a create and an edit may carry is in
+/// `MockEventRepository+Schedule.swift`.
 final class MockEventRepository: EventRepository {
-    private var events: [SportEvent]
+    /// Stored state is internal, not private, so the `+Roster` file can reach it.
+    var events: [SportEvent]
+    /// The people the host took out of a game, by event id: none of them joins again.
+    var removed: [String: Set<String>] = [:]
+    /// `-mock-hosted-game`, `-mock-begun-game`: the game the caller hosts is still to be added, on the first read
+    /// made by somebody signed in, who is then its host.
+    var owedHostedGame: MockHostedGame?
+    var owesHostedGame: Bool { owedHostedGame != nil }
     /// The group mock the rooms live in; wired right after construction (`GroupRepositories.mock`), absent in tests
     /// that need no rooms. Wiring registers a room for any event the group fixtures do not ship (the appended
     /// deleted-host game, the history fixtures): every event has a room, as on the backend.
@@ -14,24 +24,30 @@ final class MockEventRepository: EventRepository {
             for event in events + MockEventFixtures.pastGames(now: launch) where rooms.find(event.id) == nil {
                 rooms.registerEventRoom(for: event, role: event.participates ? .member : nil)
             }
+            rooms.onPrivateDeparture.append { [weak self] groupID in self?.withdrawFromGames(ofGroup: groupID) }
         }
     }
     /// Who creates events; the backend takes the host from the token, the mock from here.
-    private let identity: any IdentityProvider
+    let identity: any IdentityProvider
     /// The instant the fixtures are laid out around, fixed at launch.
-    private let launch: Date
+    let launch: Date
     /// What divides upcoming from history and what a write's times are judged by: the launch's instant, like the
     /// fixtures' starts, unless a clock is handed in.
     private let clock: () -> Date
-    private var now: Date { clock() }
-    private let logger: any Logging
+    var now: Date { clock() }
+    let logger: any Logging
     /// `-mock-events-fail`: the next list load throws, the reads by id, joins and creates never do.
     private var failsNextLoad: Bool
     /// The draft behind each game made here, by client id: Laurel compares a repeated create with what it stored and
-    /// refuses other details under the same id.
+    /// refuses other details under the same id. It compares what reached it, so the drafts are compared as the
+    /// bodies they send (`sendsTheSame`).
     private var drafts: [String: EventDraft] = [:]
+    /// When each event's start was moved, by event id: the backend counts the moves of a day.
+    var startMoves: [String: [Date]] = [:]
     /// The mock world's bucket, where the caller's own photo is read for their row among the participants.
     var photos = MockPhotoStore()
+    /// The rows of one page of the caller's own games, the backend's fifty unless a test asks for fewer.
+    let pageSize: Int
 
     init(now: Date = .now,
          clock: (() -> Date)? = nil,
@@ -39,7 +55,9 @@ final class MockEventRepository: EventRepository {
          logger: any Logging,
          failsFirstLoad: Bool = false,
          deletedHost: Bool = false,
-         sharedVenue: Bool = false) {
+         sharedVenue: Bool = false,
+         hostedGame: MockHostedGame? = nil,
+         pageSize: Int = AppConfig.Events.ownGamesPageSize) {
         var events = MockEventFixtures.feed(now: now).enumerated().map { index, event in
             event.updatingParticipation(count: event.participantCount,
                                         isJoined: MockEventFixtures.isInitiallyJoined(index: index))
@@ -52,11 +70,14 @@ final class MockEventRepository: EventRepository {
         self.identity = identity
         self.logger = logger
         self.failsNextLoad = failsFirstLoad
+        owedHostedGame = hostedGame
+        self.pageSize = pageSize
     }
 
     /// The position is ignored: the fixtures keep their start order. Like the backend, Explore never lists a private
-    /// group's game; its group's scope and Home do. `.past` adds the dedicated history fixtures, which live outside
-    /// the feed but resolve by id and keep a room, so a history row opens the detail as on the backend.
+    /// group's game; its group's scope and Home do. Explore and Home hold the games that have not started; one that
+    /// began is the history's. `.past` adds the dedicated history fixtures, which live outside the feed but resolve
+    /// by id and keep a room, so a history row opens the detail as on the backend.
     func events(in scope: EventScope, near position: Coordinate?) async throws -> [SportEvent] {
         if failsNextLoad {
             failsNextLoad = false
@@ -64,15 +85,35 @@ final class MockEventRepository: EventRepository {
             throw AppError.network
         }
         logger.debug(.events, "Mock events served for scope \(scope)")
+        addHostedGameIfOwed()
+        let moment = now
         switch scope {
-        case .upcoming: return events.filter(\.isListed)
-        case .joined: return events.filter(\.participates)
+        case .upcoming: return events.filter { $0.isListed && $0.startsAt >= moment }
+        case .joined: return events.filter { $0.participates && $0.startsAt >= moment && isThere($0) }
         case .past:
             return (events + MockEventFixtures.pastGames(now: launch))
-                .filter { $0.participates && $0.startsAt < now }
+                .filter { $0.participates && $0.startsAt < moment && isThere($0) }
                 .sorted { $0.startsAt > $1.startsAt }
-        case .group(let id): return events.filter { $0.group?.id == id }
+        case .group(let id):
+            // Like the backend: a private group's games are listed for its members alone.
+            if let group = rooms?.find(id), !group.isPublic, !group.isMember { throw AppError.groupNotFound }
+            return events.filter { $0.group?.id == id }
         }
+    }
+
+    /// Like the backend: the caller's own games `pageSize` at a time, the cursor naming the game the next page
+    /// starts with (opaque to the caller); one that names no game of the list is refused, as the backend refuses
+    /// a cursor that is not the caller's. A scope that is not paged is its whole list.
+    func page(of scope: EventScope, after cursor: String?) async throws -> Page<SportEvent> {
+        let all = try await events(in: scope, near: nil)
+        guard scope.isPaged else { return Page(items: all) }
+        var start = 0
+        if let cursor {
+            guard let index = all.firstIndex(where: { $0.id == cursor }) else { throw AppError.eventsUnavailable }
+            start = index
+        }
+        let end = min(start + pageSize, all.count)
+        return Page(items: Array(all[start..<end]), nextCursor: end < all.count ? all[end].id : nil)
     }
 
     func event(id: String) async throws -> SportEvent {
@@ -80,44 +121,10 @@ final class MockEventRepository: EventRepository {
         return try find(id)
     }
 
-    /// The host (the fixture's name, or the caller for a game created here), then `participantCount - 1` deterministic
-    /// roster names, then the caller as "You" when they joined; ids resolve against the group mock's rosters.
-    func participants(eventId: String) async throws -> [EventParticipant] {
-        let event = try find(eventId)
-        let hostID = event.hostUserId ?? MockGroupFixtures.memberID(for: event.hostName)
-        let hostJoinedAt = event.startsAt.addingTimeInterval(-MockEventFixtures.hostJoinLead)
-        let host = EventParticipant(userId: hostID,
-                                    displayName: event.hostName,
-                                    joinedAt: hostJoinedAt,
-                                    isHost: true,
-                                    avatar: avatar(of: hostID))
-        let caller = identity.currentUserID.flatMap { $0 == hostID || !event.participates ? nil : $0 }
-        let othersCount = max(event.participantCount - 1 - (caller == nil ? 0 : 1), 0)
-        let others = MockEventFixtures.participantNames(for: event, count: othersCount).enumerated().map { index, name in
-            EventParticipant(userId: MockGroupFixtures.memberID(for: name),
-                             displayName: name,
-                             joinedAt: hostJoinedAt.addingTimeInterval(Double(index + 1) * MockEventFixtures.joinSpacing),
-                             isHost: false,
-                             avatar: avatar(of: MockGroupFixtures.memberID(for: name)))
-        }
-        let you = caller.map {
-            [EventParticipant(userId: $0,
-                              displayName: AppBranding.Events.Create.mockHostName,
-                              joinedAt: hostJoinedAt.addingTimeInterval(Double(others.count + 1) * MockEventFixtures.joinSpacing),
-                              isHost: false,
-                              avatar: avatar(of: $0))]
-        }
-        logger.debug(.events, "Mock participants served for event \(eventId)")
-        return [host] + others + (you ?? [])
-    }
-
-    /// The caller's own photo off the mock world's bucket, anyone else's drawn portrait.
-    private func avatar(of userID: String) -> RemotePhoto? {
-        photos.avatar(of: userID, caller: identity.currentUserID)
-    }
-
+    /// Like the backend: somebody the host took out is refused before anything else about the game is judged.
     func join(eventId: String) async throws -> SportEvent {
         let event = try find(eventId)
+        guard !isRemoved(identity.currentUserID, from: eventId) else { throw AppError.eventRemoval(.removedByHost) }
         guard !event.participates else { throw AppError.alreadyJoined }
         guard !event.isFull else { throw AppError.eventFull }
         let joined = store(event.updatingParticipation(count: event.participantCount + 1, isJoined: true))
@@ -144,7 +151,7 @@ final class MockEventRepository: EventRepository {
     func create(_ draft: EventDraft) async throws -> SportEvent {
         guard hasTimesInWindow(draft) else { throw AppError.eventCreationFailed }
         if let existing = events.first(where: { $0.id == draft.clientId }) {
-            guard drafts[draft.clientId] == draft else { throw AppError.createIdReused }
+            guard sendsTheSame(drafts[draft.clientId], draft) else { throw AppError.createIdReused }
             logger.info(.events, "Mock create replayed for event \(existing.id)")
             return existing
         }
@@ -160,31 +167,29 @@ final class MockEventRepository: EventRepository {
         return event
     }
 
-    /// Like the backend: the times are judged before the event is read (an edit's start lies ahead of now, as a
-    /// create's), then the host alone, never a cap below the people already in, and an event that had started
-    /// takes a place again, so it is edited only while the host has one for one more upcoming (`EVENT_LIMIT`).
+    /// Like the backend: a set finish after the start before anything is read, then the host alone, then the times
+    /// against the stored ones (`requireEditedSchedule`), the day's moves of the start (`requireStartMoveAllowed`),
+    /// and never a cap below the people already in.
     func update(id: String, _ draft: EventDraft) async throws -> SportEvent {
-        guard hasTimesInWindow(draft) else { throw AppError.eventUpdateFailed }
+        guard Self.finishesAfterStart(draft) else { throw AppError.eventUpdateFailed }
         let event = try find(id)
         guard event.isHosted(by: identity.currentUserID) else { throw AppError.notHost }
+        try requireEditedSchedule(draft, of: event)
+        try requireStartMoveAllowed(draft, of: event)
         guard draft.playerLimit != .maximum || draft.capacity >= event.participantCount else { throw AppError.capacityTooLow }
-        let takesAPlace = event.startsAt <= now && draft.startsAt > now
-        guard !takesAPlace || hostedUpcomingCount < AppConfig.Events.maxHostedUpcoming else { throw AppError.eventLimit }
         let updated = store(event.updating(with: draft))
+        noteStartMove(from: event.startsAt, by: draft, of: id)
         drafts[id] = draft
         rooms?.syncEventRoom(for: updated)
         logger.info(.events, "Mock event \(updated.id) updated (\(updated.spotsDescription))")
         return updated
     }
 
-    /// Whether the backend takes the draft's times, a create's and an edit's alike: a start ahead of now, a set
-    /// finish after it at the second, and both in its window. Anything else it answers with a bare `VALIDATION_FAILED`, each
-    /// route's own fallback here; it keeps no stored time of a game out of the rule.
-    private func hasTimesInWindow(_ draft: EventDraft) -> Bool {
-        let now = now
-        let endsAfterStart = draft.endsAt.map { $0 > draft.startsAt && !InstantWindow.isSameSecond($0, draft.startsAt) }
-        guard draft.startsAt > now, endsAfterStart ?? true else { return false }
-        return [draft.startsAt, draft.endsAt].compactMap(\.self).allSatisfy { InstantWindow.backend.admits($0, now: now) }
+    /// Whether a repeated create carries what the stored one carried: what never reaches the wire (the stepper
+    /// under "Any number", a free game's currency, the place bookkeeping) is no other detail.
+    private func sendsTheSame(_ stored: EventDraft?, _ repeated: EventDraft) -> Bool {
+        guard let stored else { return false }
+        return CreateEventPayload(draft: stored) == CreateEventPayload(draft: repeated)
     }
 
     /// The events the caller hosts that start after now: what the backend counts against its cap.
@@ -197,18 +202,23 @@ final class MockEventRepository: EventRepository {
         try find(eventId)
     }
 
-    /// The feed and the history fixtures both resolve: a history row's detail fetches by id like any other.
-    private func find(_ eventId: String) throws -> SportEvent {
-        guard let event = (events + MockEventFixtures.pastGames(now: launch)).first(where: { $0.id == eventId }) else {
+    /// The feed and the history fixtures both resolve: a history row's detail fetches by id like any other. A
+    /// private group's game is not there for somebody outside the group, as on the backend.
+    func find(_ eventId: String) throws -> SportEvent {
+        addHostedGameIfOwed()
+        guard let event = (events + MockEventFixtures.pastGames(now: launch)).first(where: { $0.id == eventId }),
+              isThere(event) else {
             throw AppError.eventNotFound
         }
         return event
     }
 
-    private func store(_ event: SportEvent) -> SportEvent {
+    @discardableResult
+    func store(_ event: SportEvent) -> SportEvent {
         if let index = events.firstIndex(where: { $0.id == event.id }) {
             events[index] = event
         }
         return event
     }
 }
+#endif

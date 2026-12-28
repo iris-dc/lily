@@ -104,4 +104,16 @@ struct RemoteProfileRepositoryTests {
         await #expect(throws: AppError.contentRejected) { try await repository.updateDisplayName("x") }
         await #expect(throws: AppError.contentRejected) { try await repository.updateBio("x") }
     }
+
+    /// A suspended account's bio is refused as `403 ACCOUNT_SUSPENDED`: the code the bio editor reads to say who
+    /// sees the text. Another `403` is not it.
+    @Test func aSuspendedAccountsBioIsRefusedUnderItsOwnCode() async {
+        client.error = APIError.http(status: 403, body: APIErrorBody(code: "ACCOUNT_SUSPENDED", message: "m"), retryAfter: nil)
+        await #expect(throws: AppError.accountSuspended) { try await repository.updateBio("Padel on Mondays.") }
+        #expect(ProfileField.bio.expects(.accountSuspended) && !ProfileField.displayName.expects(.accountSuspended))
+
+        client.error = APIError.http(status: 403, body: APIErrorBody(code: "FORBIDDEN", message: "m"), retryAfter: nil)
+        await #expect(throws: AppError.insufficientRole) { try await repository.updateBio("Padel on Mondays.") }
+        #expect(!ProfileField.bio.expects(.insufficientRole))
+    }
 }

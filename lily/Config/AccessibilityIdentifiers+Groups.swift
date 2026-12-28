@@ -7,6 +7,8 @@ nonisolated extension AccessibilityIdentifiers {
     static let groupsTypeFilter = "groups-type-filter"
     static let groupCarousel = "group-carousel"
     static let groupsSeeAll = "groups-see-all"
+    /// Discover's offer to read on where the pages read last showed nothing new.
+    static let groupsLookFurther = "groups-look-further"
     /// Group detail actions, its Events | Members picker and the toolbar menu.
     static let groupJoin = "group-join"
     static let groupOpenChat = "group-open-chat"
@@ -19,6 +21,9 @@ nonisolated extension AccessibilityIdentifiers {
     /// The menu's Report group item.
     static let groupReport = "group-report"
     static let membersList = "members-list"
+    /// The menu's Pending invites item and the page's list.
+    static let groupPendingInvites = "group-pending-invites"
+    static let pendingInvitesList = "pending-invites-list"
     /// Chat: the message list, the composer field and its send button, and the title button that opens the group.
     static let chatList = "chat-list"
     static let chatComposer = "chat-composer"
@@ -26,8 +31,7 @@ nonisolated extension AccessibilityIdentifiers {
     static let chatTitle = "chat-title"
     /// The room's "more" menu and its one item, Clear chat or Delete chat.
     static let chatClear = "chat-clear"
-    /// The Report and Block items of a bubble's long-press menu.
-    static let messageReport = "message-report"
+    /// The Block item of a bubble's long-press menu.
     static let messageBlock = "message-block"
     /// The composer's reply preview (a container; its children keep their own identifiers) and the X that drops it.
     static let chatReplyPreview = "chat-reply-preview"
@@ -67,6 +71,15 @@ nonisolated extension AccessibilityIdentifiers {
 
     static func memberRow(_ userID: String) -> String {
         "member-row-\(userID)"
+    }
+
+    /// A row of the pending invites page, by the invitee, and its Withdraw.
+    static func pendingInvite(_ userID: String) -> String {
+        "pending-invite-\(userID)"
+    }
+
+    static func pendingInviteWithdraw(_ userID: String) -> String {
+        "pending-invite-withdraw-\(userID)"
     }
 
     /// The invite-people sheet: its search field, a candidate's row and the row's Invite button.

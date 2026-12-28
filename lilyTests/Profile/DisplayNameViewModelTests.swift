@@ -106,15 +106,16 @@ struct DisplayNameViewModelTests {
     @Test func aRefusalReachesThePopupAndKeepsTheDraft() async {
         await store.loadIfNeeded()
         let viewModel = makeViewModel()
-        viewModel.draft.text = "Something rude"
+        viewModel.draft.text = "support"
         repository.updateResult = .failure(AppError.contentRejected)
 
         await viewModel.submit()
 
         #expect(errorCenter.current?.error == .contentRejected && !viewModel.isDone)
-        #expect(viewModel.draft.text == "Something rude" && viewModel.canSubmit, "Save stays available for a repeat")
+        #expect(viewModel.draft.text == "support" && viewModel.canSubmit, "Save stays available for a repeat")
         #expect(store.displayName == AppConfig.DisplayName.backendDefault)
-        #expect(logger.count(in: .auth, at: .error, mentioning: "Display name update failed") == 1)
+        #expect(logger.count(in: .auth, at: .warning, mentioning: "Display name update failed") == 1)
+        #expect(logger.count(in: .auth, at: .error) == 0, "a name the backend keeps for itself is no fault")
     }
 
     /// The hour's allowance of renames is used up (429 with the wait): the popup names the wait, the draft stays,
@@ -133,6 +134,21 @@ struct DisplayNameViewModelTests {
             == "You've done this as often as you can for now. Try again in about an hour.")
         #expect(logger.count(in: .auth, at: .warning, mentioning: "Display name update failed") == 1)
         #expect(logger.count(in: .auth, at: .error, mentioning: "Display name update failed") == 0)
+    }
+
+    /// A suspended account may rename itself, so the backend refusing a rename as suspended is not what this
+    /// editor expects: shown like any refusal, logged as a fault.
+    @Test func aRenameRefusedForASuspendedAccountIsShownAndLoggedAsAFault() async {
+        await store.loadIfNeeded()
+        let viewModel = makeViewModel()
+        viewModel.draft.text = "Alex Kim"
+        repository.updateResult = .failure(AppError.accountSuspended)
+
+        await viewModel.submit()
+
+        #expect(errorCenter.current?.error == .accountSuspended && !viewModel.isDone && viewModel.canSubmit)
+        #expect(logger.count(in: .auth, at: .error, mentioning: "Display name update failed") == 1)
+        #expect(logger.count(in: .auth, at: .warning, mentioning: "Display name update failed") == 0)
     }
 
     @Test func aCancelledSaveStaysQuiet() async {

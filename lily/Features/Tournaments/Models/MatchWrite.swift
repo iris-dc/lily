@@ -10,6 +10,7 @@ nonisolated enum MatchWrite: Hashable, Sendable {
     case confirmation
     case dispute
     case walkover(winnerEntryID: String)
+    case correction(MatchCorrection)
     case schedule(MatchSchedule)
 
     /// Whether `match`, fetched after the write's answer was lost, shows the write as done by `callerID`.
@@ -23,6 +24,8 @@ nonisolated enum MatchWrite: Hashable, Sendable {
             return match.isOpenDispute
         case let .walkover(winnerEntryID):
             return match.status == .walkover && match.winnerEntryId == winnerEntryID && match.confirmedBy == callerID
+        case let .correction(correction):
+            return correction.isStanding(on: match) && match.confirmedBy == callerID
         case let .schedule(schedule):
             return match.scheduledAt == schedule.scheduledAt && match.location == schedule.location
         }

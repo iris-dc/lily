@@ -39,7 +39,10 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
   `confirmationError`, `resendError`, `confirmResetError`, `passwordResetError`, and since 2026-12-25
   `provesNoPasswordWasSet: Bool`; they were a `private extension`
   of the service's file). `client`, `store`, `logger`, `now`, `mapped(as:_:)` and `signOutOfPool(after:)` are
-  internal for the second file.
+  internal for the second file. Since 2026-12-25 (part 2) a fourth file, `CognitoAuthService+Token.swift`, holds
+  the conformance to `AuthTokenProvider`: `accessToken() async -> AccessToken`,
+  `freshAccessToken() async -> AccessToken`, `reportTokenRefusedByBackend()`; `hasReportedExpiry` is internal
+  for it.
 - `JWTClaims` (`lily/Core/Auth/Implementations/JWTClaims.swift:JWTClaims`): `static expiration(of token: String) -> Date?`
   (second segment base64url-decoded, its `exp` claim; `nil` when the token is not a JWT with one).
 - `MockAuthBehavior` (`lily/Core/Auth/Implementations/MockAuthService.swift:MockAuthBehavior`): `.succeed`, `.fail(AppError)`,
@@ -56,6 +59,11 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
   `init(defaults: UserDefaults = .standard, logger: any Logging)`; JSON-encodes `StoredSession` under
   `AppConfig.Storage.Keys.storedSession` and, since 2026-12-24, the owed sign-outs (`[String: Date]`, a digest of
   an address to the time) under `AppConfig.Storage.Keys.owedSignOuts`.
+- `final class UserDefaultsInstallRecord: InstallRecord` (2026-12-25): `init(defaults: UserDefaults, isProtectedDataAvailable: @escaping () -> Bool, logger: any Logging)`;
+  the note is the Bool under `AppConfig.Storage.Keys.installHasRun`
+  [`lily/Core/Auth/Implementations/UserDefaultsInstallRecord.swift:UserDefaultsInstallRecord`].
+- `CognitoAuthService.init` since 2026-12-25 takes `install: any InstallRecord` after `store`, stored as
+  `let install` [`lily/Core/Auth/Implementations/CognitoAuthService.swift:CognitoAuthService`].
 
 ## Invariants
 
@@ -65,16 +73,18 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
 - `AmplifyCognitoClient.signIn` signs a stale Amplify session out first (Amplify answers `invalidState` otherwise);
   `step(of:)` puts only the case name of an unhandled `AuthSignInStep` into `.otherStep`, never its associated values
   (the code's delivery destination). `signOut()` throws only on `.failed`; `.partial` is accepted and logged.
-- `CognitoClientError.init(_:)` (`AmplifyCognitoClient.swift`; `init(amplify:)` since 2026-12-23, below): `AuthError.notAuthorized` to `.notAuthorized`;
-  `.sessionExpired` and `.signedOut` to `.sessionExpired`; a `URLError` anywhere to `.network`; `AWSCognitoAuthError`
-  `userNotFound`, `userNotConfirmed`, `usernameExists`/`aliasExists`, `invalidPassword`, `codeMismatch`, `codeExpired`,
-  `limitExceeded`, `limitExceededException`, `requestLimitExceeded` and `failedAttemptsLimitExceeded` (all four to
-  `limitExceeded`) and `network` to their namesakes; everything else `.other(description)` (an
-  `AuthError` carries its `errorDescription`, any other error its type name).
-- The table since 2026-12-23 (`AmplifyCognitoClient.swift:CognitoClientError.init(amplify:)`): the rows above, with
-  `AWSCognitoAuthError.invalidParameter` now `.invalidParameter` (it fell to `.other(description)`, so the pool's
-  own text, which quotes the value it refused, no longer reaches the log for it). The pool conditions are named by
-  a private static `named(_:)`, `nil` for the rest. `signOut()` and `signOutEverywhere()` share one private
+- The table between Amplify's errors and the app's
+  (`AmplifyCognitoClient.swift:CognitoClientError.init(amplify:)`): an `AuthError.notAuthorized` whose
+  description holds `AppConfig.Cognito.disabledAccountMark` is `.userDisabled` (the pool refuses a switched-off
+  account under the same error as a wrong password; the description is compared, never kept or logged), any
+  other `AuthError.notAuthorized` is `.notAuthorized`; `.sessionExpired` and `.signedOut` are `.sessionExpired`;
+  a `URLError` anywhere is `.network`; `AWSCognitoAuthError` `userNotFound`, `userNotConfirmed`,
+  `usernameExists`/`aliasExists`, `invalidPassword`, `invalidParameter`, `codeMismatch`, `codeExpired`,
+  `limitExceeded`, `limitExceededException`, `requestLimitExceeded` and `failedAttemptsLimitExceeded` (all four
+  `limitExceeded`) and `network` are their namesakes; a request the pool's web ACL refused is `.limitExceeded`;
+  what no row names is `.other(kind)`, so the pool's own text, which can quote the value it refused, reaches no
+  log. The pool conditions are named by a private static `named(_:)`, `nil` for the rest.
+- `signOut()` and `signOutEverywhere()` share one private
   `signOut(everywhere:)`, which passes `AuthSignOutRequest.Options(globalSignOut:)` and reads the result through
   `failure(of:everywhere:)`: `.failed` is the mapped error either way; a `.partial` is no failure for a sign-out of
   this device (logged `Cognito sign-out completed locally only`), and for a sign-out everywhere it is the mapped
@@ -110,10 +120,17 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
     `Earlier sessions not ended after the password reset: ...` and, when something threw, is followed by the
     compensating `signOutOfPool(after:)` so the pool holds no session the app knows nothing of. An access token
     issued before the reset stays good until it expires (the pool's token lifetime); only the refresh tokens end.
-- `CognitoClientError.appError` since 2026-12-23: `.codeExpired` to `.recovery(.codeExpired)` (it read
-  `.invalidConfirmationCode`); `.invalidParameter` to `.authFailed(provider: .email)`, logged by `mapped` as
-  warning `Cognito call failed: the pool refused a parameter`, its kind and never the pool's text; the line is
-  left out where the call reads the refusal as `.recovery(.alreadyConfirmed)` (a resend's answer, not a failure).
+- What the pool's refusals mean to the app (`CognitoClientError+AppError.swift:appError`): `.notAuthorized`,
+  `.userNotFound` and `.invalidPassword` are `.invalidCredentials`; `.userDisabled` is
+  `.recovery(.accountDisabled)`, at a sign-in, a sign-up, a confirm and a resend alike; `.userNotConfirmed` is
+  `.emailNotConfirmed`; `.usernameExists` is `.emailTaken`; `.codeMismatch` is `.invalidConfirmationCode`;
+  `.codeExpired` is `.recovery(.codeExpired)`; `.limitExceeded` is `.tooManyAttempts`; `.network` and
+  `.sessionExpired` are themselves; `.invalidParameter` and `.other` are `.authFailed(provider: .email)`, the
+  first logged by `mapped` as warning `Cognito call failed: the pool refused a parameter`, its kind and never
+  the pool's text, and left out where the call reads the refusal as `.recovery(.alreadyConfirmed)` (a resend's
+  answer, not a failure). Both reset calls read `.userDisabled` as `.recovery(.accountDisabled)` too
+  (`passwordResetError`, `confirmResetError`), and it never proves that no password was set
+  (`provesNoPasswordWasSet` is false for it).
 - `MockAuthService` and the reset (2026-12-23; `MockAuthService.swift`): `resetPassword` answers as sent for any
   address. `confirmResetPassword` throws `.recovery(.codeExpired)` for `AppConfig.Auth.mockExpiredCode`,
   `.invalidConfirmationCode` for any code but the one it mails (the behaviour's code under
@@ -121,8 +138,10 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
   `.recovery(.passwordNotAccepted)` for a password `CredentialsValidator` refuses;
   otherwise it keeps the new password for that address (in memory, whatever the address's case), and from then
   on `signIn` throws `AppError.invalidCredentials` for any other password of it. `mockTakenEmail`: `signUp` throws `.emailTaken`, `resendConfirmationCode` and
-  `confirmSignUp` throw `.recovery(.alreadyConfirmed)`, `signIn` answers as for any address. `.fail(error)` still
-  fails every call first.
+  `confirmSignUp` throw `.recovery(.alreadyConfirmed)`, `signIn` answers as for any address.
+  `AppConfig.Auth.mockDisabledEmail` is a switched-off account: `signIn` (before its password is looked at) and
+  `resetPassword` throw `.recovery(.accountDisabled)`, `signUp` throws `.emailTaken`
+  (`MockAuthService.swift:MockAuthService`). `.fail(error)` fails every call first.
 - **2026-12-24: the reviews' fixes** (reviews B and C of the password reset; each bullet replaces what the
   2026-12-23 bullets above say of the same thing).
   - The ending of earlier sessions is owed until it lands (review B must-fix 2;
@@ -132,7 +151,9 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
     lost: the SDK repeats a request that timed out, and the repeat of one that landed is told the code has
     expired. The debt is taken back only when the pool's refusal proves no password was set
     (`CognitoClientError.provesNoPasswordWasSet`: `.codeMismatch`, `.userNotFound`, `.invalidPassword`,
-    `.invalidParameter`, `.limitExceeded`), and then to what the account owed before the request
+    `.invalidParameter`, `.limitExceeded`; without `.limitExceeded` since 2026-12-25, part 2: a limit depends on
+    the time and on earlier attempts, so it can turn away the SDK's repeat of a request that landed, and it
+    keeps the debt like every unknown outcome), and then to what the account owed before the request
     (`restoreSignOutEverywhereOwed(by:since:)` with `signOutEverywhereOwedSince(_:)` read first): an older debt
     stays with the date it began, none is left where none stood. `.network`, `.codeExpired` and every failure
     whose outcome is unknown keep it, and so does a process killed while the request is out; a debt kept in
@@ -214,19 +235,37 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
 - `CognitoAuthService.token(_:_:)` (behind `accessToken()` and `freshAccessToken()`) never throws; a fetch failing with
   `CognitoClientError.sessionExpired` fires `onSessionExpired` once per run of such failures and a fetch that returns
   (a token or `nil`) arms it again; `.network`, `.other` and a `nil` answer never fire it.
+  (Superseded 2026-12-25, findings LG1-02 and LG1-03; `CognitoAuthService+Token.swift:token`.) The read answers
+  an `AccessToken`: `.token` for a token, which arms the report again; `.noSession` for a fetch failing with
+  `CognitoClientError.sessionExpired` and for a fetch that returns `nil` (the pool holds no session), each
+  firing `onSessionExpired` unless it already fired since the last token; `.unavailable` for every other
+  failure (`.network`, `.limitExceeded`, `.other` and the rest), which fires nothing.
+  `reportTokenRefusedByBackend()` fires `onSessionExpired` under the same once-until-a-token rule
+  (`CognitoAuthService+Token.swift:reportExpiryOnce`).
 - `CognitoAuthService.mapped` logs an `.other(description)` at warning before rethrowing it as `AppError`; `token(_:_:)`
   stays outside `mapped`, so a token failure is logged once.
-- `CognitoClientError.appError` (`CognitoAuthService.swift`): `.notAuthorized`, `.userNotFound`, `.invalidPassword` to
-  `.invalidCredentials`; `.userNotConfirmed` to `.emailNotConfirmed`; `.usernameExists` to `.emailTaken`;
-  `.codeMismatch`, `.codeExpired` to `.invalidConfirmationCode` (`.codeExpired` until 2026-12-23, below);
-  `.limitExceeded` to `.tooManyAttempts`; `.network`
-  and `.sessionExpired` unchanged; `.other` to `.authFailed(provider: .email)`.
+- `CognitoClientError.appError` is in `CognitoClientError+AppError.swift`; its rows are the entry "What the
+  pool's refusals mean to the app" above.
 - `MockAuthService` (its reset and its two addresses, 2026-12-23, are above): `signUp` throws `AppError.invalidCredentials` unless `CredentialsValidator` (`lily/Core/Validation`)
   accepts both fields; `.requireConfirmation(code:)` makes sign-up answer `.confirmationRequired` and `confirmSignUp`
   throw `AppError.invalidConfirmationCode` for any other code; `.fail(error)` throws after the simulated delay.
   `MockUsers.opaqueID` is a SHA-256 prefix of the lower-cased email, so a user id never embeds the address.
 - `UserDefaultsSessionStore.load()` removes a value that no longer decodes and returns `nil`. `JWTClaims` does not
   verify the token: the backend and AppSync do.
+- A fresh install starts signed out (2026-12-25, XE-15). `restoreSession()` judges before the pool is asked:
+  `install.isFirstRun && store.load() == nil`. When the pool then holds a session and the store is still
+  empty, `markSessionOfAnEarlierInstall()` saves `.signingOut` (info "Ending a pool session an earlier install
+  left in the keychain: a fresh install starts signed out") and the marker path of `endsLeftoverPoolSession()`
+  signs the pool out and clears the marker, or keeps it for the next launch when the pool refuses.
+  `install.noteRun()` is called once the pool has answered (after the marker where there is one), never when
+  `isSignedIn()` throws. A stored session choice (a cached user, a guest, a marker) is never a fresh install,
+  whatever the note says: that is an update, or a choice made while the pool was asked
+  [`lily/Core/Auth/Implementations/CognitoAuthService.swift:CognitoAuthService.restoreSession()`,
+  `CognitoAuthService.swift:CognitoAuthService.markSessionOfAnEarlierInstall()`].
+- `UserDefaultsInstallRecord` (2026-12-25): `isFirstRun` is false while `isProtectedDataAvailable()` is false
+  (info "The install's note is not read: ...") and otherwise whether the note is unset; `noteRun()` writes the
+  note once, only while protected data is available (info "First run of this install noted")
+  [`lily/Core/Auth/Implementations/UserDefaultsInstallRecord.swift:UserDefaultsInstallRecord.isFirstRun`].
 
 ## Side Effects
 
@@ -244,7 +283,10 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
   each restore decision (dropped cache, finished sign-out, guest choice ending a pool session, kept session); warning for
   a locally-only sign-out, an unsupported sign-in step, a missing token, an expired refresh token, a failed user load or
   compensating sign-out, `Cognito call failed: <description>` for an `.other` client error; info for a `.signingOut`
-  marker found after the token check (`its marker stands`). `onSessionExpired` is called from `token(_:_:)`. Under `.cache` (`UserDefaultsSessionStore.swift`): debug hit, miss and invalidated; warning for
+  marker found after the token check (`its marker stands`). `onSessionExpired` is called from `token(_:_:)`
+  (2026-12-25: and from `reportTokenRefusedByBackend()`, both through `reportExpiryOnce()`; the token read's
+  warnings are `No <kind>: the pool has no session` and `No <kind>: <error>`, the report's
+  `The backend refused a token the pool had just refreshed: the session is over`). Under `.cache` (`UserDefaultsSessionStore.swift`): debug hit, miss and invalidated; warning for
   an unreadable value; error for a failed encode.
 - Timers: `MockAuthService.simulateNetwork` awaits the injected `Sleep` for `delay` when it is above zero; the
   stalled code's call awaits it for `AppConfig.Auth.mockStall` (2026-12-24).
@@ -259,6 +301,9 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Auth`).
+- A switched-off account: `lilyTests/Auth/DisabledAccountTests.swift` (the pool's words tell it from a wrong
+  password, the row of every call, the copy, the popup once with a warning line, the mock's address, the reset
+  request); the UI walk `lilyUITests/LilySignInTests+SwitchedOffAccount.swift`.
 - 2026-12-23 (review findings LG1-07 and LT1-02): `lilyTests/Auth/AmplifyErrorMappingTests.swift` imports
   `Amplify` and `AWSCognitoAuthPlugin` through the app it is hosted in and holds the table to its rows with errors
   built by hand (no configured Amplify is needed): each named pool condition, the two that end a session and
@@ -290,3 +335,39 @@ simulator; `SessionIdentityProvider` answers who the app acts for; `JWTClaims` r
   `MockAuthServiceResetTests.swift` (the code spent on use, a reset nobody asked for, a refused password that
   spends nothing, the stalled code, a sign-up left at its code); `UserDefaultsSessionStoreTests` (the owed set
   kept through `clear()`). Run with the step's unit run (`docs/notes/build-test-and-simulator.md`, 2026-12-24).
+- 2026-12-25 (part 2 of the 2026-12-22 review's fixes): `lilyTests/Auth/CognitoAuthServiceTokenTests.swift`
+  (the token tests, moved out of `CognitoAuthServiceTests.swift`: a token, a forced refresh, a refused refresh
+  as `.noSession` reported once until a token comes back, `.network`, `.limitExceeded`, `.other` and
+  `.notAuthorized` as `.unavailable` with no report, a pool without a session as `.noSession` reported once,
+  a refreshed token the backend refused reported once, no description holding a token), and end to end
+  `lilyTests/App/SignedInRequestTokenTests.swift` over `lilyTests/Support/PoolBackedRoot.swift` (the root over
+  this service and a scripted pool, with the real API client on a stubbed backend).
+  `SessionControllerLostResetTests.swift`: a limit is now among the outcomes that keep the debt, and a refused
+  reset of one account leaves another account's debt with its date.
+- A fresh install (2026-12-25), under `./scripts/ci.sh unit`: `lilyTests/Auth/FreshInstallTests.swift`,
+  thirteen tests over `CognitoAuthServiceTests.Harness` and `PoolSessionHarness` with `FakeInstallRecord`
+  (`lilyTests/Support/AuthDoubles.swift`): `aFreshInstallOverAKeptSessionStartsSignedOutAndEndsThatSession`,
+  `anUpdateOverASignedInAppKeepsItsSession`, `aRestoredDeviceKeepsItsSession`,
+  `anInstallThatRanBeforeStillCompletesASignInCutShort`, `aKeptSessionThePoolCouldNotEndIsEndedByTheNextLaunch`,
+  `aFirstRunThePoolCouldNotAnswerIsStillAFirstRun`, `aDeviceThatCannotBeReadIsNeverTakenForAFreshInstall`,
+  `aFreshInstallWithNothingInTheKeychainNotesItsRun`, `aSignInMadeWhileThePoolIsAskedStands`,
+  `aFreshInstallShowsTheLandingAndRestoresNobody`, `theNoteIsWrittenOnceAndReadByTheNextLaunch`,
+  `nothingIsReadOrWrittenWhileTheDeviceIsLocked`, `theRootReadsTheNoteFromItsOwnDefaults`. Not run on a device
+  or against the real pool.
+
+- **2026-12-26, the low bucket (T3).** `CognitoClientError(amplify:)`: what no row names is `.other(kind)`, the kind
+  being Amplify's case name ("service", "validation", "configuration", "invalidState", "unknown") and, where one
+  rides along, ": <the pool's condition>" or ": <the underlying error's type>"; `errorDescription` is never kept
+  (for a service error it is the pool's message, which quotes the refused value). The log line "Cognito call
+  failed: <kind>" follows [`lily/Core/Auth/Implementations/AmplifyCognitoClient.swift:CognitoClientError.init(amplify:)`,
+  `lily/Core/Auth/Implementations/CognitoAuthService.swift:CognitoAuthService.mapped(as:_:)`]. `MockAuthService`
+  (debug builds only, with `MockAuthBehavior`; `MockUsers` stays): `signOut` saves `.signingOut` first and clears
+  only while it still stands, `restoreSession` clears a marker left by a sign-out that failed
+  [`lily/Core/Auth/Implementations/MockAuthService.swift:MockAuthService.signOut(_:)`]. Tests (unrun):
+  `AmplifyErrorMappingTests` (three changed, one new), `CognitoAuthServiceTests.anUnnamedPoolFailureIsLoggedWithItsKind`,
+  `MockAuthServiceTests.aGuestChoiceMadeWhileTheMockSignsOutIsKept`, `.aFailedSignOutLeavesAMarkerTheNextRestoreClears`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `MockAuthService`, `MockAuthBehavior` and `MockUsers` (one file) are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one
+  [`lily/Core/Auth/Implementations/MockAuthService.swift:MockUsers`].

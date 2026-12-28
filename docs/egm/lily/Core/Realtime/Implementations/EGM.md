@@ -36,7 +36,7 @@ backend reported through `MeStore`. All classes are main-actor (no isolation att
 ## Invariants
 
 - `AppSyncRealtimeTransport.connect` reads `tokenProvider.accessToken()` afresh (none: `.unavailable`, no socket
-  opened), opens the socket with the documented subprotocol handshake (`AppSyncEndpoints` + `EventsOutgoingFrame.handshakeProtocols`),
+  opened; since 2026-12-25 the `value` of the `AccessToken` it answers, here and at every subscribe), opens the socket with the documented subprotocol handshake (`AppSyncEndpoints` + `EventsOutgoingFrame.handshakeProtocols`),
   sends `connection_init` and completes on `connection_ack`, bounded by `AppConfig.Realtime.connectTimeout`
   (`.connectionLost` when the ack never comes); a failure maps per `mapConnectFailure`: a handshake refused with 401
   is `.unauthorized`, any other 4xx `.unavailable` (the kill switch: catch-up, no popup), everything else
@@ -68,6 +68,12 @@ backend reported through `MeStore`. All classes are main-actor (no isolation att
 - `RemoteRealtimeEndpointProvider` precedence is fixed: the debug `-realtime-endpoint` override, then
   `MeStore.realtimeEndpoint`, then `AppConfig.Realtime.productionEndpoint`
   [`RemoteRealtimeEndpointProvider.swift:RemoteRealtimeEndpointProvider.endpoint()`].
+- 2026-12-26. `AppSyncRealtimeTransport` yields `.subscribed` on `subscribe_success` for the entry it names;
+  `MockRealtimeTransport` yields it as the subscription is made
+  [`lily/Core/Realtime/Implementations/AppSyncRealtimeTransport+Frames.swift:AppSyncRealtimeTransport`].
+  `RemoteRealtimeEndpointProvider.endpoint()` asks `MeStore.loadIfNeeded()` when no override is set and no
+  account is held; `mayLearnEndpoint` is true while there is no override, no account and no production constant
+  [`lily/Core/Realtime/Implementations/RemoteRealtimeEndpointProvider.swift:RemoteRealtimeEndpointProvider`].
 
 ## Side Effects
 
@@ -95,3 +101,19 @@ backend reported through `MeStore`. All classes are main-actor (no isolation att
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Realtime`:
   `AppSyncRealtimeTransportTests`, `AppSyncRealtimeTransportSubscribeTests` over `FakeEventsSocket`, and
   `RealtimeCatchUpFallbackTests` for the controller's catch-up fall-back)
+- 2026-12-26: `RemoteRealtimeEndpointProviderTests` (the account asked for, `mayLearnEndpoint`);
+  `EnvelopeStreamReader.confirmations` for the transport suites.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `RemoteRealtimeEndpointProvider.init(override:me:logger:)`. `endpoint()` follows the account's endpoint only
+  when `AppSyncEndpoints.isTrusted` holds; one that fails it is dropped with one warning that names nothing of
+  the address ("a host the app does not connect to; catch-up only") and the connection stays on catch-up. The
+  debug override may name any host
+  [`lily/Core/Realtime/Implementations/RemoteRealtimeEndpointProvider.swift:RemoteRealtimeEndpointProvider.trustedAccountEndpoint`].
+  Tests (unrun): `RemoteRealtimeEndpointProviderTests.anAccountNamingAHostTheAppDoesNotTrustGetsCatchUpOnly`.
+- Log line: the warning for an event that does not decode is "Dropped an undecodable event on <channel>"
+  followed by `UnreadEvent.logTail` when the event names its type
+  [`lily/Core/Realtime/Implementations/AppSyncRealtimeTransport+Frames.swift:AppSyncRealtimeTransport.handleData`];
+  the stream reads on, as before.
+- `MockRealtimeTransport` is built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one.

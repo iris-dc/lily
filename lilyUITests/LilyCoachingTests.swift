@@ -11,7 +11,6 @@ enum CoachingIDs {
     static let offerAdd = "coach-offer-add"
     static let offerName = "coach-offer-name"
     static let offerLength = "coach-offer-length"
-    static let offerLengthValue = "coach-offer-length-value"
     static let offerPrice = "coach-offer-price"
     static let offerSave = "coach-offer-save"
     static let offerRowPrefix = "coach-offer-row-"

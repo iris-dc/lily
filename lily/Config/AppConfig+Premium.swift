@@ -15,6 +15,9 @@ nonisolated extension AppConfig {
         static let momentInterval: TimeInterval = 14 * .day
         /// A member number is drawn with at least this many digits ("№ 0042").
         static let memberNumberDigits = 4
+        /// How old a "no member" answer may be before a run reads the state again: the backend may have learned
+        /// of a subscription this device's store account does not hold.
+        static let nonMemberReadInterval: TimeInterval = .hour
     }
 }
 

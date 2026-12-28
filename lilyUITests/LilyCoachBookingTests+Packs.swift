@@ -1,8 +1,7 @@
 import XCTest
 
 /// "My packs" on My sessions and a session booked from a pack, against the mock world: the caller holds an
-/// approved pack of five private lessons with Marta, two of them left, and a request that waits for Aylin. A test
-/// in an extension is discovered only when `@objc`.
+/// approved pack of five private lessons with Marta, two of them left, and a request that waits for Aylin.
 extension LilyCoachBookingTests {
     /// "My packs" stands after the next session and over the agenda's sections. The approved pack names its
     /// coach and offer and says "2 of 5 left"; its "Book a session" opens Marta's schedule on the pack's offer,

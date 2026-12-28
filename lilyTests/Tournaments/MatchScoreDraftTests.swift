@@ -36,6 +36,22 @@ struct MatchScoreDraftTests {
         #expect(!scores.isDisallowedDraw(permitsDraws: false), "an unparsed pair is no draw")
     }
 
+    /// The number pad follows the keyboard: Eastern Arabic, Persian, Devanagari and full-width digits are a score
+    /// like any other, also mixed with the ASCII ones.
+    @Test(arguments: [("٣", "١"), ("۳", "۱"), ("३", "१"), ("３", "１"), ("03", "1"), ("٠3", "١")])
+    func digitsOfAnyScriptAreAScore(scoreA: String, scoreB: String) {
+        let scores = draft(scoreA, scoreB)
+        #expect(scores.parsed?.a == 3 && scores.parsed?.b == 1)
+        #expect(scores.canSubmit(permitsDraws: false))
+    }
+
+    /// A numeral that is no decimal digit, a sign, a space or a number too long to be a score is none, and none
+    /// of them overflows.
+    @Test(arguments: ["十", "½", "+3", " 3", "3 ", "1٠٠٠", "99999999999999999999999999"])
+    func whatIsNoRunOfDigitsIsNoScore(scoreA: String) {
+        #expect(draft(scoreA, "1").parsed == nil)
+    }
+
     @Test func aTiedScoreHoldsTheSendOnAKnockoutAndPassesOnARoundRobinWithDraws() {
         let tied = draft("2", "2")
         #expect(tied.isDisallowedDraw(permitsDraws: false))

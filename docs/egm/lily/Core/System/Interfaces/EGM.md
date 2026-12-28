@@ -39,3 +39,8 @@ calendar editor, so a screen that offers "Add to calendar" names no EventKit typ
 - `CalendarEditing` has no double under `lilyTests/Support` and no suite (2026-12-11): the view model that
   offers the calendar hands out the draft alone (`SessionPageViewModel.calendarDraft`), and the view asks the
   composition root for the editor.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `Pasteboard.copy(secret:for:)`: text that lets whoever holds it in; it stays on this device and leaves the
+  clipboard after the lifetime [`lily/Core/System/Interfaces/Pasteboard.swift:Pasteboard.copy(secret:for:)`].

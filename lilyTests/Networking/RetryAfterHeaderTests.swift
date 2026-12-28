@@ -19,9 +19,11 @@ struct RetryAfterHeaderTests {
                             logger: logger)
     }
 
-    private static let hostile = ["inf", "+inf", "-inf", "infinity", "Infinity", "nan", "NaN", "1e30", "1e3", "0x10",
-                                  String(repeating: "9", count: 40), "-5", "+5", "5.5", "5,5", "5, 10", "5 s", "٥",
-                                  "Wed, 21 Oct 2026 07:28:00 GMT", "", " ", "604801"]
+    nonisolated private static let hostile = [
+        "inf", "+inf", "-inf", "infinity", "Infinity", "nan", "NaN", "1e30", "1e3", "0x10",
+        String(repeating: "9", count: 40), "-5", "+5", "5.5", "5,5", "5, 10", "5 s", "٥",
+        "Wed, 21 Oct 2026 07:28:00 GMT", "", " ", "604801",
+    ]
 
     @Test(arguments: hostile)
     func whatIsNoCountOfSecondsIsNoHeader(value: String) {
@@ -59,7 +61,7 @@ struct RetryAfterHeaderTests {
         let backend = StubBackend(status: 409, json: body, headers: [AppConfig.API.Headers.retryAfter: value])
 
         do {
-            _ = try await makeClient(backend).send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
+            _ = try await makeClient(backend).send(APIRequest<Profile>.post(AppConfig.API.Paths.profile))
             Issue.record("the request was answered")
         } catch {
             #expect((error as? APIError)?.appError(fallback: .unknown) == .tryAgain)
@@ -72,7 +74,7 @@ struct RetryAfterHeaderTests {
         let backend = StubBackend(status: 409, json: body, headers: [AppConfig.API.Headers.retryAfter: "12"])
 
         do {
-            _ = try await makeClient(backend).send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
+            _ = try await makeClient(backend).send(APIRequest<Profile>.post(AppConfig.API.Paths.profile))
             Issue.record("the request was answered")
         } catch {
             #expect((error as? APIError)?.appError(fallback: .unknown) == .tryAgainLater(retryAfter: 12))

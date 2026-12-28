@@ -28,7 +28,7 @@ struct CreationWizardPolicyTests {
     }
 
     /// An empty seed (the single-tap Release "+") opens the event flow directly: the wizard always knows its kind,
-    /// so its first page is that kind's Name step (the kind page left with the third design round, 2026-11-11).
+    /// so its first page is that kind's Name step (the wizard has no kind page).
     @Test(arguments: CreationWizardPolicyTests.allFlags)
     func anEmptySeedNormalizesToTheEventFlow(flags: Flags) {
         let opening = Self.opening(for: .empty, flags: flags)

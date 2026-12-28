@@ -62,9 +62,8 @@ struct CoachShareViewModelTests {
         #expect(logger.count(in: .coaches, at: .warning, mentioning: "coach-1", "QR code") == 1)
     }
 
-    /// An account that is gone and an id no link carries have nothing to share.
+    /// An id no link carries has nothing to share.
     @Test func aCoachWithoutALinkHasNoSheet() {
-        #expect(makeViewModel(for: .fixture(id: "coach-1", deleted: true)) == nil)
         #expect(makeViewModel(for: .fixture(id: "not an id")) == nil)
         #expect(logger.entries.isEmpty && pasteboard.copied.isEmpty)
     }

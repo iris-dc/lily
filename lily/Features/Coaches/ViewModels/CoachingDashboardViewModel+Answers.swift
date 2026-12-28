@@ -138,10 +138,10 @@ extension CoachingDashboardViewModel {
     /// where none is offered, while another is opening, or after a failure, which was reported; nor does a
     /// conversation that answers after the pane was left, or after the caller's session.
     func openChat(with booking: Booking) async {
-        let asked = places.stand()
-        guard let conversation = await messaging.conversation(for: booking, as: .coach),
-              places.stillStands(asked, orDrop: "The conversation about booking \(booking.id)") else { return }
-        onConversation(conversation)
+        let conversation = await places.conversation("The conversation about booking \(booking.id)") {
+            await messaging.conversation(for: booking, as: .coach)
+        }
+        if let conversation { onConversation(conversation) }
     }
 
     /// Whether a card about `person`, who has no booking on it (they ask for a pack), offers the conversation
@@ -154,9 +154,9 @@ extension CoachingDashboardViewModel {
     /// one messenger, so a tap while any conversation is opening is dropped, as a page on the tab's stack, and
     /// only while the pane still stands for the caller who asked.
     func openChat(with person: SessionCounterpart) async {
-        let asked = places.stand()
-        guard let conversation = await messaging.conversation(with: person),
-              places.stillStands(asked, orDrop: "The conversation with user \(person.id)") else { return }
-        onConversation(conversation)
+        let conversation = await places.conversation("The conversation with user \(person.id)") {
+            await messaging.conversation(with: person)
+        }
+        if let conversation { onConversation(conversation) }
     }
 }

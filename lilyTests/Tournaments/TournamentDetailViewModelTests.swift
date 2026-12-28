@@ -215,17 +215,6 @@ struct TournamentDetailViewModelTests {
         #expect(harness.repository.joins.isEmpty)
     }
 
-    @Test func aTermsRefusalReachesThePopup() async {
-        harness.repository.details["t"] = .fixture(tournament: .fixture(organizerUserId: TestFixtures.user.id))
-        harness.repository.actionError = AppError.termsRequired
-        let viewModel = harness.makeDetailViewModel(for: destination)
-        await viewModel.load()
-
-        await viewModel.cancel()
-
-        #expect(harness.presentedError == .termsRequired)
-    }
-
     @Test func aTryAgainIsRepeatedOnce() async {
         harness.repository.details["t"] = .fixture(tournament: .fixture(organizerUserId: TestFixtures.user.id))
         harness.repository.transientErrors = [.tryAgain]

@@ -68,9 +68,19 @@ final class CoachPhotosModel: SessionObserver {
         for data in pictures.prefix(placesLeft) {
             let id = UUID()
             picked[id] = data
-            pending.append(PendingCoachPhoto(id: id, state: .uploading(0)))
+            pending.append(PendingCoachPhoto(id: id, state: .queued))
         }
         await drain()
+    }
+
+    /// A tap on the tile that adds: the library's or the camera's page through `open`, or, in a run without
+    /// system pickers, the stand-in picture at once in the library's place.
+    func pick(from step: CoachPhotoStep, open: (CoachPhotoStep) -> Void) {
+        if step == .library, let standIn = standInPick {
+            Task { await add([standIn]) }
+        } else {
+            open(step)
+        }
     }
 
     /// The pick gave no picture (one the library could not hand over).
@@ -81,7 +91,7 @@ final class CoachPhotosModel: SessionObserver {
 
     func retry(_ id: UUID) async {
         guard let index = pending.firstIndex(where: { $0.id == id }), pending[index].state == .failed else { return }
-        pending[index].state = .uploading(0)
+        pending[index].state = .queued
         await drain()
     }
 

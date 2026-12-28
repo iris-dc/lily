@@ -7,40 +7,40 @@ struct HoneycombArrangementTests {
     private typealias Metrics = HoneycombArrangement.Metrics
 
     @Test func asManyColumnsAsTheTargetDiameterFitsAndTheDiameterFillsTheWidth() {
-        let phone = HoneycombArrangement.metrics(width: 370, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let phone = HoneycombArrangement.metrics(width: 370, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(phone == Metrics(columns: 4, diameter: 86.5))
-        let pad = HoneycombArrangement.metrics(width: 600, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let pad = HoneycombArrangement.metrics(width: 600, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(pad.columns == 6)
         #expect(abs(HoneycombArrangement.width(of: pad, gap: 8) - 600) < 0.001)
     }
 
     @Test func aWidthThatExactlyFitsAnotherColumnTakesIt() {
-        #expect(HoneycombArrangement.metrics(width: 432, targetDiameter: 80, gap: 8, minimumColumns: 3).columns == 5)
-        #expect(HoneycombArrangement.metrics(width: 431, targetDiameter: 80, gap: 8, minimumColumns: 3).columns == 4)
+        #expect(HoneycombArrangement.metrics(width: 432, targetDiameter: 80, gap: 8, columns: .init(fewest: 3)).columns == 5)
+        #expect(HoneycombArrangement.metrics(width: 431, targetDiameter: 80, gap: 8, columns: .init(fewest: 3)).columns == 4)
     }
 
     @Test func aNarrowWidthKeepsTheFewestColumnsAndShrinksTheCircles() {
-        let narrow = HoneycombArrangement.metrics(width: 200, targetDiameter: 120, gap: 8, minimumColumns: 3)
+        let narrow = HoneycombArrangement.metrics(width: 200, targetDiameter: 120, gap: 8, columns: .init(fewest: 3))
         #expect(narrow == Metrics(columns: 3, diameter: 184.0 / 3))
-        #expect(HoneycombArrangement.metrics(width: 0, targetDiameter: 80, gap: 8, minimumColumns: 3).diameter == 0)
-        #expect(HoneycombArrangement.metrics(width: 300, targetDiameter: 80, gap: 8, minimumColumns: 0).columns == 3)
-        #expect(HoneycombArrangement.metrics(width: 100, targetDiameter: 80, gap: 8, minimumColumns: 0).columns == 2)
+        #expect(HoneycombArrangement.metrics(width: 0, targetDiameter: 80, gap: 8, columns: .init(fewest: 3)).diameter == 0)
+        #expect(HoneycombArrangement.metrics(width: 300, targetDiameter: 80, gap: 8, columns: .init(fewest: 0)).columns == 3)
+        #expect(HoneycombArrangement.metrics(width: 100, targetDiameter: 80, gap: 8, columns: .init(fewest: 0)).columns == 2)
     }
 
     @Test(arguments: [CGFloat.infinity, -.infinity, .nan])
     func aWidthThatIsNotFiniteGivesTheFewestColumnsAtTheTargetDiameter(width: CGFloat) {
-        let metrics = HoneycombArrangement.metrics(width: width, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let metrics = HoneycombArrangement.metrics(width: width, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(metrics == Metrics(columns: 3, diameter: 80))
         #expect(HoneycombArrangement.width(of: metrics, gap: 8) == 256)
     }
 
     @Test func aHugeOrNegativeWidthAndNothingToCountByStayInRange() {
         let widest = CGFloat.greatestFiniteMagnitude
-        let huge = HoneycombArrangement.metrics(width: widest, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let huge = HoneycombArrangement.metrics(width: widest, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(huge.columns == 1_000)
-        let negative = HoneycombArrangement.metrics(width: -50, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let negative = HoneycombArrangement.metrics(width: -50, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(negative == Metrics(columns: 3, diameter: 0))
-        let stepless = HoneycombArrangement.metrics(width: 300, targetDiameter: 0, gap: 0, minimumColumns: 3)
+        let stepless = HoneycombArrangement.metrics(width: 300, targetDiameter: 0, gap: 0, columns: .init(fewest: 3))
         #expect(stepless == Metrics(columns: 3, diameter: 0))
     }
 
@@ -52,7 +52,7 @@ struct HoneycombArrangementTests {
     }
 
     @Test func circlesOfNoSizeTakeNoHeight() {
-        let metrics = HoneycombArrangement.metrics(width: 0, targetDiameter: 80, gap: 8, minimumColumns: 3)
+        let metrics = HoneycombArrangement.metrics(width: 0, targetDiameter: 80, gap: 8, columns: .init(fewest: 3))
         #expect(HoneycombArrangement.height(count: 33, metrics: metrics, gap: 8) == 0)
     }
 
@@ -160,7 +160,7 @@ struct HoneycombArrangementTests {
 
     @Test(arguments: [200, 320, 370, 430, 600, 744] as [CGFloat], [1, 2, 5, 9, 12, 33, 34])
     func noTwoCirclesComeCloserThanTheGapAndNoneLeavesTheWidth(width: CGFloat, count: Int) {
-        let metrics = HoneycombArrangement.metrics(width: width, targetDiameter: 80, gap: 8, minimumColumns: 2)
+        let metrics = HoneycombArrangement.metrics(width: width, targetDiameter: 80, gap: 8, columns: .init(fewest: 2))
         for shortRow in [HoneycombArrangement.ShortRow.centred, .leading] {
             let origins = HoneycombArrangement.origins(count: count, metrics: metrics, gap: 8, shortRow: shortRow)
             #expect(origins.count == count)

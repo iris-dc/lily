@@ -187,7 +187,9 @@ struct EventFilterSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     EventFilterSheet(viewModel: dependencies.makeEventListViewModel(scope: .upcoming)) {}
 }
+#endif

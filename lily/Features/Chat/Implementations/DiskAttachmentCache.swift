@@ -3,30 +3,34 @@ import Foundation
 /// Attachment bytes under `Caches/Attachments/<id>` and `<id>.thumb`, least recently used first out once the files
 /// exceed `diskCacheBytes`. "Used" is the file's modification date, bumped on every hit (the file system's access
 /// date is not kept reliably). The system may purge `Caches/` on its own, which is fine: a miss downloads again.
-/// The file work runs on a detached task (`LRUFiles`), so a 40 MB write never holds the main actor.
+/// The file work runs on a detached task (`LRUFileStore`), so a 40 MB write never holds the main actor.
 /// Cleared when the session ends, the preview copies included, so one account's pictures never stay on the device
 /// for the next; from the sweep until the state flips every store is refused, so nothing of the ended account
-/// re-creates the folder.
+/// re-creates the folder. The sweep empties the URL cache too, where a default session keeps a copy of what it
+/// downloads: no session of the app has one, and whatever lies there is not left for the next account either.
 final class DiskAttachmentCache: AttachmentCache, SessionObserver {
-    private let directory: URL
+    private let files: LRUFileStore
     private let previewDirectory: URL
-    private let limitBytes: Int
+    private let responseCache: URLCache
     private let logger: any Logging
-    private let now: () -> Date
     /// Set by `sessionWillEnd` before the sweep, cleared by `sessionDidEnd`: a store in between (a tile that appeared
     /// after the loader's drain, a send that answered after it) would re-create the folder for the ended account.
     private var isEnding = false
 
     init(directory: URL = DiskAttachmentCache.defaultDirectory,
          previewDirectory: URL = PreviewFiles.directory,
+         responseCache: URLCache = .shared,
          limitBytes: Int = AppConfig.Chat.Attachments.diskCacheBytes,
          logger: any Logging,
          now: @escaping () -> Date = { .now }) {
-        self.directory = directory
+        files = LRUFileStore(directory: directory,
+                             limitBytes: limitBytes,
+                             name: "Attachment cache",
+                             logger: logger,
+                             now: now)
         self.previewDirectory = previewDirectory
-        self.limitBytes = limitBytes
+        self.responseCache = responseCache
         self.logger = logger
-        self.now = now
     }
 
     static var defaultDirectory: URL {
@@ -35,54 +39,30 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
     }
 
     func fileURL(for id: String, variant: AttachmentVariant) -> URL? {
-        let url = location(of: id, variant: variant)
-        guard FileManager.default.fileExists(atPath: url.path()) else { return nil }
-        LRUFiles.touch(url, usedAt: now())
-        return url
+        files.hit(location(of: id, variant: variant))
     }
 
     @discardableResult
     func store(_ data: Data, for id: String, variant: AttachmentVariant) async throws -> URL {
         try refuseWhileEnding(id)
-        let url = location(of: id, variant: variant)
-        let stamp = now()
-        try await Task.detached(priority: .userInitiated) {
-            try LRUFiles.write(data, to: url, usedAt: stamp)
-        }.value
-        await evict()
-        return url
+        return try await files.write(data, to: location(of: id, variant: variant))
     }
 
     @discardableResult
     func store(copying fileURL: URL, for id: String, variant: AttachmentVariant) async throws -> URL {
         try refuseWhileEnding(id)
-        let url = location(of: id, variant: variant)
-        let stamp = now()
-        try await Task.detached(priority: .userInitiated) {
-            try LRUFiles.copy(fileURL, to: url, usedAt: stamp)
-        }.value
-        await evict()
-        return url
+        return try await files.copy(fileURL, to: location(of: id, variant: variant))
     }
 
     /// Oldest first, until the rest fits. Runs after every store, so the budget holds without a timer.
     func evict() async {
-        let directory = self.directory
-        let limitBytes = self.limitBytes
-        let eviction = await Task.detached(priority: .utility) {
-            LRUFiles.evict(in: directory, limitBytes: limitBytes)
-        }.value
-        if eviction.removed > 0 {
-            logger.info(.cache, "Attachment cache evicted \(eviction.removed) files (\(eviction.removedBytes) B)")
-        }
-        if eviction.failed > 0 {
-            logger.warning(.cache, "Attachment cache could not evict \(eviction.failed) files")
-        }
+        await files.evict()
     }
 
     /// A removal the file system refuses is a warning and no "cleared" line: a failed clear never claims a clean device.
     func clear() async {
-        let directory = self.directory
+        responseCache.removeAllCachedResponses()
+        let directory = files.directory
         let previewDirectory = self.previewDirectory
         let clearing = await Task.detached(priority: .userInitiated) {
             AttachmentCacheFiles.clear(directory, previews: previewDirectory)
@@ -117,8 +97,10 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
         throw CancellationError()
     }
 
+    /// The id is the backend's, and a file's name here: one that is not plainly an id is named by its digest, so it
+    /// cannot leave the folder.
     private func location(of id: String, variant: AttachmentVariant) -> URL {
-        directory.appending(path: id + variant.fileSuffix)
+        files.directory.appending(path: id.asFileName + variant.fileSuffix)
     }
 }
 

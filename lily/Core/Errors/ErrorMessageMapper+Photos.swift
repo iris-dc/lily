@@ -1,9 +1,10 @@
 import Foundation
 
-/// Copy for profile photos and coach photos; `premiumMessage(for:)` chains here.
+/// Copy for profile photos and coach photos; `premiumMessage(for:)` chains here, and what is not a photo's goes on
+/// to `eventRemovalMessage(for:)`, the last of the failures told apart by a type of their own.
 nonisolated extension ErrorMessageMapper {
     static func photoMessage(for error: AppError) -> ErrorMessage {
-        guard case .photo(let failure) = error else { return unknownMessage }
+        guard case .photo(let failure) = error else { return eventRemovalMessage(for: error) }
         return message(for: failure)
     }
 

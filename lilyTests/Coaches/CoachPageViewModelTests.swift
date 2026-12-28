@@ -37,6 +37,7 @@ struct CoachPageViewModelTests {
                            recorder: recorder,
                            logger: logger,
                            now: { CoachListHarness.now },
+                           geocoder: MockGeocodingService(),
                            onChange: read.record,
                            places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
                            onConversation: opened.record)
@@ -268,12 +269,13 @@ struct CoachPageViewModelTests {
     /// Anyone signed in may report a review but its author; a guest has nobody to report as.
     @Test func aReviewIsReportedByAnyoneSignedInButItsAuthor() {
         let viewModel = makeViewModel()
-        let own = CoachReview.fixture(id: "r-own", authorId: TestFixtures.user.id)
-        let other = CoachReview.fixture(id: "r-other", authorId: "u-piotr")
+        let own = CoachReview.fixture(id: "r-own", mine: true)
+        let other = CoachReview.fixture(id: "r-other")
         #expect(viewModel.canReport(other) && !viewModel.canReport(own))
+        #expect(viewModel.canReport(.fixture(id: "r-said", mine: false)))
 
         identity.currentUserID = nil
-        #expect(!viewModel.canReport(other))
+        #expect(!viewModel.canReport(other) && !viewModel.canReport(own))
         #expect(ReportTarget.review(other) == ReportTarget(kind: .review, id: "coach-1/r-other", groupID: nil))
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// What the fixture people wrote about themselves; a name without a line has no bio, like most accounts. Marta's is
 /// the line Laurel's contract sample carries.
 nonisolated enum MockUserFixtures {
@@ -20,3 +21,4 @@ nonisolated enum MockUserFixtures {
         bios.first { MockGroupFixtures.memberID(for: $0.key) == userID }?.value
     }
 }
+#endif

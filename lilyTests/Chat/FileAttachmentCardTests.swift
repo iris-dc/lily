@@ -34,6 +34,26 @@ struct FileAttachmentCardTests {
         #expect(info("odd.", octetStream).type == nil)
     }
 
+    /// The sender names the type and the file: where the two disagree the glyph says what the file opens as, which
+    /// is what its extension says. An extension the system does not know says nothing, and the type decides.
+    @Test func aNameWhoseExtensionDisagreesWithTheTypeDecidesTheGlyph() {
+        #expect(info("report.html", "application/pdf").symbol == "doc.text" && info("report.html").type != .pdf)
+        #expect(info("plan.v2-final", "application/pdf").symbol == "doc.richtext", "an unknown extension")
+        #expect(info("plan.v2-final", octetStream).type == nil && info("plan.v2-final", octetStream).symbol == "doc")
+        #expect(info("scan.PDF", "text/html").symbol == "doc.richtext", "whatever its case")
+    }
+
+    /// A direction override makes `report<U+202E>fdp.html` read as "reportlmth.pdf": the shown name carries none,
+    /// nor an isolate, an embedding, a separator or a control, and the glyph is the real extension's.
+    @Test func aShownNameCarriesNoDirectionControl() {
+        let forged = info("report\u{202E}fdp.html")
+        #expect(forged.displayName == "reportfdp.html" && forged.symbol == "doc.text")
+        #expect(info("a\u{2066}b\u{2069}c\u{202A}d\u{202C}.txt").displayName == "abcd.txt")
+        #expect(info("line\u{2028}break\u{0007}.txt").displayName == "linebreak.txt")
+        #expect(info("\u{202E}\u{202C}").displayName == "File", "nothing left to show")
+        #expect(info("zürich 🏃‍♀️ план.pdf").displayName == "zürich 🏃‍♀️ план.pdf", "letters, marks and joiners stay")
+    }
+
     @Test func aVideosLengthReadsAsMinutesAndSeconds() {
         #expect(VideoCaption.duration(12) == "0:12")
         #expect(VideoCaption.duration(125) == "2:05")

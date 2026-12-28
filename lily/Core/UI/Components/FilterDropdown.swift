@@ -9,7 +9,6 @@ struct FilterDropdownButton<Panel: View>: View {
     let identifier: String
     /// How much of the window's foot the screen's bars take (its bottom safe area: the tab bar's room).
     var footInset: CGFloat = 0
-    var onPresentedChange: ((Bool) -> Void)?
     @ViewBuilder let panel: (_ dismiss: @escaping () -> Void) -> Panel
     @State private var isPresented = false
     /// Where the button's top stands in the window: the panel drops from there.
@@ -19,6 +18,9 @@ struct FilterDropdownButton<Panel: View>: View {
     private typealias Copy = AppBranding.Events.Filter
 
     var body: some View {
+        // Read here, so the body runs again when the button moves: the popover builds its content outside the
+        // body, where the state reads as the last run of the body left it (the button still sliding into the bar).
+        let room = DropdownPanelRoom.height(windowHeight: windowHeight, footInset: footInset, sourceTop: sourceTop)
         Button {
             isPresented = true
         } label: {
@@ -30,14 +32,10 @@ struct FilterDropdownButton<Panel: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { sourceTop = $0 }
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             panel { isPresented = false }
-                .frame(maxHeight: DropdownPanelRoom.height(windowHeight: windowHeight,
-                                                           footInset: footInset,
-                                                           sourceTop: sourceTop))
+                .frame(maxHeight: room)
                 .presentedFromToolbar()
                 .presentationCompactAdaptation(.popover)
         }
-        // One panel session is one interaction, whether it ends with Done or a tap outside.
-        .onChange(of: isPresented) { onPresentedChange?(isPresented) }
     }
 }
 

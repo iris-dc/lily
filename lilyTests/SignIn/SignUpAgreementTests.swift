@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The sign-up agreement footnote's copy (owner decision 2026-11-08: agreement is by use, carried by this sentence):
+/// The sign-up agreement footnote's copy (agreement is by use, carried by this sentence):
 /// the sentence embeds the two document names wherever a language puts them, and the key resolves in all seven
 /// languages (a missing entry would silently show English).
 struct SignUpAgreementTests {

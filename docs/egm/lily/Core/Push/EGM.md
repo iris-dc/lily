@@ -34,6 +34,13 @@ whoever came next, or was left under the tab a restored session starts on. The t
 (the game's and the tournament's) also hold the shell's place check now, so what they fetch opens, and a failure is
 reported, only for the caller who tapped (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`). `PushCoordinator.swift`
 alone changed in this directory.
+Since 2026-12-25 (review findings LF-05 and XE-05, the app's half of JE-08; the record:
+`docs/notes/inbox-people-and-push.md`, the entry of that date) what a session's end does about the device is a
+file of its own, `PushCoordinator+SessionEnd.swift`, which holds the `SessionObserver` conformance. However a
+session ends, the system is told to deliver nothing more to the app and what it delivered is removed; a removal
+the backend did not hear of is kept as owed (`OwedDeviceRemoval`, [`Models/EGM.md`](Models/EGM.md)) and paid by
+that account's next session on this phone, or struck when its token is registered again. `PushRegistrar` gained
+the two system calls ([`Interfaces/EGM.md`](Interfaces/EGM.md)).
 
 ## Interface
 
@@ -80,6 +87,30 @@ alone changed in this directory.
   `lily/App/AppDependencies+Push.swift:PushDependencies`; `lily/App/AppDependencies.swift:AppDependencies`].
   `handleTap(_:)` and `openPendingTap()` keep their signatures; `pendingTap` is now a notification tapped and not
   opened yet: it waits for the session check, and then for a user.
+- Since 2026-12-25: `final class PushCoordinator: PushOptIn, PushSyncing`, with
+  `extension PushCoordinator: SessionObserver` in `lily/Core/Push/PushCoordinator+SessionEnd.swift`
+  (`sessionWillEnd()`, `sessionWillEndWithoutNetwork()`, `sessionDidEnd()`, signatures unchanged). Stored and
+  internal for that file: `registrar`, `devices`, `identity`, `defaults`, `sleep`, `logger`, `now`;
+  `private(set) var registration: Task<Void, Never>?` (the round in flight); `var pendingTap: PushTap?` (set by
+  the tap, dropped by the session's end); `var isSilenced: Bool` (the system was told to deliver nothing and has
+  not been asked for a token since); `func store(_ registration: LastDeviceRegistration?)`
+  [`lily/Core/Push/PushCoordinator.swift:PushCoordinator`].
+- Since 2026-12-25, in the session end's file: `func silenceDevice()`,
+  `func removeOwedDevices(of userID: String, keeping live: String?) async`,
+  `func noteOwed(token: String, by userID: String)`, `func strikeOwed(token: String)`,
+  `func owesRemoval(of token: String, byOtherThan userID: String?) -> Bool`
+  [`lily/Core/Push/PushCoordinator+SessionEnd.swift:PushCoordinator.silenceDevice()`].
+- `func sync() async` (2026-12-25): on every shell sync, whoever is in the app; what it does for a signed-in
+  user and with nobody signed in is under Invariants [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.sync()`].
+
+- **2026-12-26** (the sweep after a sign-out everywhere). `DeviceRepository.unregisterAll(before moment: Date) async throws`
+  (`DELETE /api/me/devices?before=<ISO-8601 instant>`, `204`: the caller's devices last registered before the
+  instant) [`lily/Core/Push/Interfaces/DeviceRepository.swift:DeviceRepository`];
+  `protocol DeviceSweepDebts: AnyObject` with `owedDeviceSweep(of userID: String) -> Date?` (when the account's
+  sessions were ended everywhere, `nil` when no sweep is owed) and
+  `settleDeviceSweep(of userID: String, endedAt moment: Date)` [`lily/Core/Push/Interfaces/DeviceSweepDebts.swift:DeviceSweepDebts`];
+  `PushCoordinator.init` takes `sweeps: (any DeviceSweepDebts)? = nil` after `devices`
+  [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.init`].
 
 ## Invariants
 
@@ -137,11 +168,11 @@ alone changed in this directory.
   (never cancels it, since a cancelled PUT may have landed), then unregisters the set of the token known before and the
   token stored meanwhile; the whole is bounded by `Deadline.within(AppConfig.Push.unregisterTimeout, sleep:, orThrow: .timedOut)`;
   any failure is a warning; the stored registration is cleared regardless
-  [`PushCoordinator.swift:PushCoordinator.sessionWillEnd()`, `PushCoordinator.swift:PushCoordinator.unregister(tokens:)`].
+  [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionWillEnd()`, `PushCoordinator.swift:PushCoordinator.unregister(tokens:)` (gone 2026-12-25: `PushCoordinator+SessionEnd.swift:PushCoordinator.payOwedRemovals(of:keeping:)` pays the removals, see the entry of that date below)].
 - `sessionWillEndWithoutNetwork()` (the account-deleted end, the deletion contract) drops the stored registration with
   no network DELETE: the deletion job removed this device's rows with the account, and no live token could carry the
-  request [`PushCoordinator.swift:PushCoordinator.sessionWillEndWithoutNetwork()`].
-- `sessionDidEnd()` clears the stored registration and the pending tap [`PushCoordinator.swift:PushCoordinator.sessionDidEnd()`].
+  request [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionWillEndWithoutNetwork()`].
+- `sessionDidEnd()` clears the stored registration and the pending tap [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionDidEnd()`].
 - `handleTap` and the session check (2026-12-18, the fixes before the merge): the tap is logged and kept in
   `pendingTap`, then one task awaits `confirmSession()` and calls `openPendingTap()`, for every tap, whether or not
   the device remembers a user. After the check the tap is opened for whoever is signed in, once: `openPendingTap`
@@ -151,7 +182,7 @@ alone changed in this directory.
   (`sessionDidEnd()` clears it), so nothing is read for the departed user. With the check already answered
   `confirmSession()` returns at once and nothing is waited for. The wait has no bound of its own: it is the session
   check's, as for every load that joins it [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`,
-  `PushCoordinator.swift:PushCoordinator.openPendingTap()`, `PushCoordinator.swift:PushCoordinator.sessionDidEnd()`].
+  `PushCoordinator.swift:PushCoordinator.openPendingTap()`, `PushCoordinator+SessionEnd.swift:PushCoordinator.sessionDidEnd()`].
 - What the two fetching openers do with a tap (2026-12-18, the fixes before the merge; their code is not this
   directory's): `EventOpener` and `TournamentOpener` take the place before their fetch and ask
   `PlaceKeeping.isStillCaller` after it, so a game or a tournament fetched for a tap opens only for the caller who
@@ -159,13 +190,77 @@ alone changed in this directory.
   [`lily/Features/Events/Services/EventOpener.swift:EventOpener.open(eventID:from:)`;
   `lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)`;
   `lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping`].
+- A session's end and the device (2026-12-25). `sessionDidEnd()` notes a registration still stored as owed
+  (one that landed after the last word), clears the stored registration and the pending tap, and calls
+  `silenceDevice()`: `registrar.stopDelivery()`, `registrar.removeDelivered()`, `isSilenced = true`, one info
+  line. It runs at every end (the user's sign-out, an expired session, a cached session the launch's check drops,
+  a deleted account) [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionDidEnd()`,
+  `PushCoordinator+SessionEnd.swift:PushCoordinator.silenceDevice()`].
+- `sessionWillEnd()` (2026-12-25, superseding the entry above it): runs only with a signed-in user and a
+  registration stored or in flight, or a removal that user owes. The stored registration is written as an
+  `OwedDeviceRemoval` before any request; inside `Deadline.within(AppConfig.Push.unregisterTimeout, ...)` the
+  round in flight is awaited (never cancelled), the registration it may have stored is noted too, and every
+  removal the leaving account owes is sent through `devices.unregister(token:)` and struck as it lands. A
+  failure or the deadline is the warning "Device unregistration failed, the removal stays owed: <error>"; the
+  stored registration is cleared regardless [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionWillEnd()`].
+- `sessionWillEndWithoutNetwork()` (2026-12-25): besides dropping the stored registration it strikes every
+  removal the deleted account owed, with no request
+  [`PushCoordinator+SessionEnd.swift:PushCoordinator.sessionWillEndWithoutNetwork()`].
+- Who pays a removal (2026-12-25): only a session of the account that owes it. `payOwedRemovals(of:keeping:)`
+  reads the notes whose `account` is the digest of `userID`, checks `identity.currentUserID == userID` before
+  each request (a request goes out as whoever is signed in when it is sent) and stops at the first that is
+  not; a landed `DELETE` strikes its note, and clears the stored registration when that held the same token.
+  The token the system hands out now (`live`) is never removed: its note is struck when the stored
+  registration holds that token, and otherwise left for the registration to settle
+  [`PushCoordinator+SessionEnd.swift:PushCoordinator.payOwedRemovals(of:keeping:)`].
+- A registration and the removals are one round (2026-12-25): `settle(for:registering:)` runs
+  `performRegistration(for:)` when the permission is granted and no token was refused this launch, then
+  `removeOwedDevices(of:keeping:)` with the token the registration got from the system (`nil` when none was
+  asked or had); a `sync()` made meanwhile joins the round, a sign-out awaits it
+  [`PushCoordinator.swift:PushCoordinator.settle(for:registering:)`].
+- A registration that lands settles its token (2026-12-25): for its caller it stores the registration and
+  strikes every note for that token, whichever account owed it (the backend moves a token to the account that
+  registers it); for an account that left meanwhile it stores nothing and notes the token as owed by that
+  account [`PushCoordinator.swift:PushCoordinator.register(_:for:)`].
+- A registration that fails after the system handed out a token (2026-12-25): when the account left meanwhile
+  the token is noted as owed by it (the request may have landed); and while that token is owed a removal by
+  an account other than the one signed in, `registrar.stopDelivery()` is called again and `isSilenced` set,
+  with the info line "Delivery stopped again: ..."; with nothing owed for the token, or owed only by the
+  signed-in account itself (its own row), nothing is stopped
+  [`PushCoordinator.swift:PushCoordinator.settleFailedRegistration(of:for:)`].
+- `sync()` with nobody signed in (2026-12-25) calls `silenceDevice()` once until a token is next asked for
+  (`isSilenced`), and nothing else [`PushCoordinator.swift:PushCoordinator.sync()`].
+- The notes (2026-12-25): a JSON array of `OwedDeviceRemoval` under `AppConfig.Push.owedRemovalsKey`; one note
+  per token and account; one older than `AppConfig.Push.deviceRowLifetime` is dropped at the next read; an
+  unreadable value is discarded with a warning under `.cache`
+  [`PushCoordinator+SessionEnd.swift:PushCoordinator.owedRemovals()`].
+- The tap kept where nobody is signed in (2026-12-25, a correction of the 2026-12-18 entry's "kept for the
+  next sign-in"): no sign-in opens it. `openPendingTap()` is called by the tap's own task and by the launch's
+  restore alone; the next session's end drops it.
+
+- **2026-12-26.** A round for a signed-in user starts with `sweepOwedDevices(of:)`: with a ledger that names the time
+  the user's sessions were ended everywhere and while that user is the caller, `devices.unregisterAll(before:)`
+  is sent with that time before the registration, however much later the round runs, so a device the account
+  signed in on since keeps its row; when it lands that debt is settled (`settleDeviceSweep(of:endedAt:)` with
+  the time sent), every `OwedDeviceRemoval` of that account noted before that time is struck without a request
+  (one noted since is of a device registered since and is paid by its own request later in the round), the
+  stored registration of that user is dropped whenever it was made (so the round registers again) and one info
+  line is written; a failure writes one warning ("the sweep stays owed"), settles nothing and the round goes
+  on; a cancellation is quiet. With no ledger, nobody signed in or another account's debt, nothing is sent
+  [`lily/Core/Push/PushCoordinator+SessionEnd.swift:PushCoordinator.sweepOwedDevices(of:)`].
+- **2026-12-26.** `RemoteDeviceRepository.unregisterAll(before:)` sends the instant as the query item `before`, to
+  the second in UTC (`APIJSONCoding.instantText(_:)`), reads no body (`NoContent`) and falls back to `.unknown`;
+  `MockDeviceRepository.unregisterAll(before:)` refuses a guest with `.sessionExpired` and removes the
+  registrations last made before the instant, by its own clock (`now`), leaving the ones made since
+  [`lily/Core/Push/Implementations/RemoteDeviceRepository.swift:RemoteDeviceRepository.unregisterAll(before:)`,
+  `lily/Core/Push/Implementations/MockDeviceRepository.swift:MockDeviceRepository.unregisterAll(before:)`].
 
 ## Side Effects
 
 - `UserDefaults` under `AppConfig.Push.lastRegistrationKey`: JSON of `LastDeviceRegistration` set, or the key removed
   [`PushCoordinator.swift:PushCoordinator.store(_:)`].
 - Network through `DeviceRepository`: `register(_:)`, `unregister(token:)`
-  [`PushCoordinator.swift:PushCoordinator.performRegistration(for:)`, `PushCoordinator.swift:PushCoordinator.unregister(tokens:)`].
+  [`PushCoordinator.swift:PushCoordinator.performRegistration(for:)`, `PushCoordinator+SessionEnd.swift:PushCoordinator.payOwedRemovals(of:keeping:)`].
 - System: `registrar.authorization()`, `requestAuthorization()`, `deviceToken()` (the permission prompt and APNs
   registration behind the seam) [`PushCoordinator.swift:PushCoordinator.offerReminders()`].
 - Navigation through `EventOpener`, `TournamentOpener` and, for a booking, the injected `BookingNoticeOpening`;
@@ -185,6 +280,19 @@ alone changed in this directory.
   `confirmSession()` (the session controller's `restore()`, one check of the pool per process however many join it)
   and then `openPendingTap()`. No new log line: "Notification tapped for <logName>" is written at the tap, before the
   wait [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`].
+- Since 2026-12-25: `UserDefaults` under `AppConfig.Push.owedRemovalsKey` (set, or the key removed when
+  nothing is owed) [`PushCoordinator+SessionEnd.swift:PushCoordinator.saveOwedRemovals(_:)`]. System, through
+  the seam: `registrar.stopDelivery()` and `registrar.removeDelivered()` at every session's end and once a
+  launch with nobody signed in; `stopDelivery()` after a failed registration of an owed token. Network:
+  `devices.unregister(token:)` also from a signed-in user's `sync()`, for what that account owes. Logging under
+  `.push`: debug "Device removal owed until it lands"; info "Device silenced: nothing is delivered or shown
+  while nobody is signed in", "Delivery stopped again: the registration failed while the device is owed a
+  removal"; warning "Device unregistration failed, the removal stays owed: <error>" (the fragment
+  "unregistration failed" is the older line's); under `.cache`: warning "Stored owed device removals
+  unreadable, discarding".
+
+- **2026-12-26.** Network: `DELETE /api/me/devices?before=<instant>` through `DeviceRepository.unregisterAll(before:)`
+  [`lily/Core/Push/PushCoordinator+SessionEnd.swift:PushCoordinator.sweepOwedDevices(of:)`].
 
 ## Verification
 
@@ -229,3 +337,40 @@ alone changed in this directory.
   `aTournamentFetchedForAReminderOpensOnlyForTheCallerWhoTapped`. The harness's `confirmSession` answers at once
   unless a test sets it (`lilyTests/Support/PushDoubles.swift`), so the suites above this entry read as they did. No
   push is ever tapped on a simulator. The gate: the merge gate of 2026-12-18.
+- A session's end (2026-12-25), under `./scripts/ci.sh unit`: `lilyTests/Push/PushSessionEndTests.swift`
+  (nineteen tests over `PushHarness`; a relaunch is a second coordinator over the same defaults):
+  `aSignOutWhoseUnregisterFailedStillStopsDeliveryOnTheDevice`, `aSignOutThatUnregisteredOwesNothingAndSilencesTheDeviceToo`,
+  `theRemovalIsOwedBeforeItsRequestGoesOut`, `aSignOutKilledMidwayKeepsTheDeviceRegistered`,
+  `theMarkNamesNoAccount`, `anAccountThatReturnsPaysWhatItOwes`, `aRemovalThatFailsAgainStaysOwed`,
+  `anotherAccountNeverPaysWithItsOwnSession`, `aRegistrationOfTheTokenSettlesWhatWasOwedForIt`,
+  `anAccountThatReturnsOnARotatedTokenRemovesTheOldOne`, `nothingIsPaidForAnAccountThatLeftWhileItsRegistrationWasOut`,
+  `aRegistrationThatFailsWhileTheDeviceIsOwedStopsDeliveryAgain`,
+  `aRegistrationThatFailsForTheAccountThatOwesTheTokenLeavesDeliveryOn`, `aRegistrationThatFailsWithNothingOwedLeavesDeliveryOn`,
+  `aRegistrationThatLandsForAnAccountThatLeftIsOwed`, `aRemovalOwedForLongerThanTheBackendKeepsADeviceIsDropped`,
+  `aDeletedAccountOwesNothingAnyMore`, `aSignOutPaysWhatTheAccountOwedFromBefore`,
+  `aLaunchWithNobodySignedInSilencesTheDeviceOnce`; and `lilyTests/Push/PushEveryEndingTests.swift`,
+  `everyWayASessionEndsSilencesTheDeviceAndSettlesOrOwesItsRemoval` (four cases through the real
+  `SessionController`: sign-out, expiry, a cached session dropped at launch, a deleted account). Each rule
+  was seen red with its line taken out (six runs; `docs/notes/build-test-and-simulator.md`, same date). Not
+  pinned, and not seen on a phone: what the system does on `unregisterForRemoteNotifications()` (no APNs on a
+  simulator).
+
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Push/PushDeviceSweepTests.swift` (10:
+  `anOwedSweepGoesOutBeforeTheRegistrationAndIsSettled`, `theSweepNamesTheTimeTheSessionsEndedHoweverLateItIsPaid`,
+  `aCurrentRegistrationIsMadeAgainAfterTheSweep`, `aSweepThatDoesNotLandStaysOwedAndTheRegistrationStillGoesOut`,
+  `whatTheAccountOwedForSingleDevicesIsStruckByTheSweep`, `aRemovalOwedSinceTheSessionsEndedIsPaidByItsOwnRequest`,
+  `anotherAccountsSweepIsNotThisSessionsToPay` and three more), `lilyTests/Push/DeviceRepositoryTests.swift`
+  (`unregisterAllDeletesTheDevicesRouteBeforeTheNamedInstantAndReadsNoBody`,
+  `aRefusedSweepFallsBackToUnknownAndAnExpiredSessionIsItself`,
+  `theMockSweepsTheDevicesRegisteredBeforeTheInstantAndRefusesGuests`, `aDeviceRowLivesNinetyDaysAsAtTheBackend`).
+  Not called: the backend's route.
+
+- **2026-12-26, the low bucket (T3).** A tap opened where the session check left nobody signed in is dropped, not kept:
+  `openPendingTap()` clears `pendingTap` first and, with no caller, logs one info line "Notification for
+  <target> not opened: nobody is signed in" and opens nothing; a later sign-in is never shown it (a notification
+  names no recipient). This supersedes "the tap is kept" in the entries of 2026-12-18 and 2026-12-25
+  [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.openPendingTap()`]. Tests (written, unrun):
+  `PushCoordinatorTests`, `BookingPushTests`, `PackPushTests`
+  (`aTapWithNobodySignedInIsDroppedAndNeverOpenedForTheNextAccount`),
+  `PushTapAtLaunchTests.aTapAfterTheCheckOpensAtOnceAndIsDroppedWhereNobodyIsSignedIn`,
+  `ShellSyncTests.restoreWithoutASessionDropsTheTap`.

@@ -71,7 +71,19 @@ struct InboxInviteCard<Mark: View, Details: View>: View {
     @ViewBuilder let mark: () -> Mark
     @ViewBuilder let details: () -> Details
 
+    /// A long press offers Report and Block for the sender; the menu is attached only where it offers
+    /// something, since an empty one would still lift the card. The card lifts in its own corners.
     var body: some View {
+        if let sender = item.inviteSender, viewModel.canModerate(sender) {
+            card
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: DesignTokens.Radius.bubble))
+                .contextMenu { InviteSenderMenu(sender: sender, viewModel: viewModel) }
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
             mark()
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -94,10 +106,30 @@ struct InboxInviteCard<Mark: View, Details: View>: View {
     }
 }
 
-/// Accept and Decline under an open invite, regular-size capsules (inside a card the large ones read as a screen's
-/// call to action and dwarf its text); they keep their look while an answer is out. Side by side while both
-/// words fit on one line there, else under each other: squeezed into one row at the largest type sizes each word
-/// broke into three lines.
+/// What a long press on an invite's card offers about its sender: a report of the person, and a block, which the
+/// screen confirms before it is made. The items are the ones a chat bubble's menu has for its sender.
+struct InviteSenderMenu: View {
+    let sender: InviteSender
+    let viewModel: InboxViewModel
+
+    var body: some View {
+        Button(AppBranding.Moderation.reportPerson, systemImage: DesignTokens.Symbols.report) {
+            viewModel.askToReport(sender)
+        }
+        .accessibilityIdentifier(AccessibilityIdentifiers.inboxReportSender)
+        if viewModel.canBlock(sender) {
+            Button(AppBranding.Moderation.block, systemImage: DesignTokens.Symbols.block, role: .destructive) {
+                viewModel.askToBlock(sender)
+            }
+            .accessibilityIdentifier(AccessibilityIdentifiers.inboxBlockSender)
+        }
+    }
+}
+
+/// Accept and Decline under an open invite: a card's own buttons, the accent capsule and the quiet one, which
+/// keep their look while an answer is out; side by side while both fit on one line there, else under each other.
+/// Never the system's glass capsules: where another card's lifted menu stands over them, those take the first
+/// tap meant for the menu's item above them.
 struct InboxInviteActions: View {
     let item: InboxItem
     let viewModel: InboxViewModel
@@ -105,20 +137,15 @@ struct InboxInviteActions: View {
     private typealias Copy = AppBranding.Inbox
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.md) { buttons }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) { buttons }
+        CardButtonsRow {
+            Button(Copy.accept) { Task { await viewModel.accept(item) } }
+                .lilyCardButton(.primary)
+                .accessibilityIdentifier(AccessibilityIdentifiers.inboxAccept(item.id))
+            Button(Copy.decline) { Task { await viewModel.decline(item) } }
+                .lilyCardButton()
+                .accessibilityIdentifier(AccessibilityIdentifiers.inboxDecline(item.id))
         }
         .padding(.top, DesignTokens.Spacing.xs)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        Button(Copy.accept) { Task { await viewModel.accept(item) } }
-            .lilyProminentButton(sizing: .fitted, controlSize: .regular)
-            .accessibilityIdentifier(AccessibilityIdentifiers.inboxAccept(item.id))
-        Button(Copy.decline) { Task { await viewModel.decline(item) } }
-            .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-            .accessibilityIdentifier(AccessibilityIdentifiers.inboxDecline(item.id))
     }
 }
 

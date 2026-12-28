@@ -29,8 +29,10 @@ struct EventCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         EventCard(event: MockEventFixtures.make(now: .now, count: 1)[0]).padding()
     }
 }
+#endif

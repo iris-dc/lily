@@ -31,7 +31,7 @@ struct SessionMessengerTests {
     /// Chat can be pulled from a build, and an account that is gone takes no message: nothing is offered and
     /// nothing is started.
     @Test func noConversationIsOfferedWithoutChatOrWithADeletedAccount() async {
-        let gone = Booking.fixture(coach: .fixture(deleted: true))
+        let gone = Booking.fixture().withCoachGone()
         let messenger = makeMessenger()
         #expect(!messenger.offersChat(for: gone, as: .booker))
         #expect(messenger.offersChat(for: gone, as: .coach), "the person who booked is still there for the coach")
@@ -156,7 +156,7 @@ struct SessionMessengerTests {
     /// Nothing is sent where no conversation is offered, by a messenger that only opens conversations, or after
     /// a conversation that did not open, which the starter reported.
     @Test func nothingIsSentWhereNoConversationIsOfferedOrOpens() async {
-        let gone = Booking.fixture(coach: .fixture(deleted: true))
+        let gone = Booking.fixture().withCoachGone()
         #expect(await makeMessenger().send("Hello", about: gone, as: .booker).isSent == false)
         #expect(await makeMessenger(chatIsOn: false).send("Hello", about: booking, as: .booker).isSent == false)
         let opensOnly = SessionMessenger(conversations: conversations, logger: logger, chatIsOn: true)

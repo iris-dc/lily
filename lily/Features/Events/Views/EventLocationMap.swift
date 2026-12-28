@@ -42,9 +42,11 @@ struct EventLocationMap: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         let event = MockEventFixtures.make(now: .now, count: 1)[0]
         EventLocationMap(location: event.location, symbolName: event.type.symbolName).padding()
     }
 }
+#endif

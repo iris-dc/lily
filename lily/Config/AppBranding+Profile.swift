@@ -19,7 +19,7 @@ nonisolated extension AppBranding {
         static var deleting: String { localized("Deleting your account…") }
         static var deletedTitle: String { localized("Your account was deleted") }
         static var deletedMessage: String { localized("Your sign-in and profile were removed.") }
-        static var acknowledgeAction: String { localized("Done") }
+        static var acknowledgeAction: String { AppBranding.done }
 
         static func groupsTransferring(_ count: Int) -> String { localized("\(count) groups will pass to another member") }
         static func groupsDeleted(_ count: Int) -> String { localized("\(count) groups will be deleted") }
@@ -29,6 +29,12 @@ nonisolated extension AppBranding {
         static func entriesWithdrawn(_ count: Int) -> String { localized("\(count) tournament entries will be withdrawn") }
         static func tournamentsCancelled(_ count: Int) -> String {
             localized("\(count) tournaments you organize will be cancelled")
+        }
+        static func bookingsCancelled(_ count: Int) -> String {
+            localized("\(count) coaching sessions and requests will be cancelled")
+        }
+        static func packsClosed(_ count: Int) -> String {
+            localized("\(count) session packs and pack requests will be closed")
         }
     }
 
@@ -55,6 +61,11 @@ nonisolated extension AppBranding {
         static var emptySubtitle: String { localized("Tell other players about yourself") }
         static var placeholder: String { localized("A few words about you") }
         static var footer: String { localized("Shown on your profile to other players.") }
+        /// Under the field once a save was refused for a suspended account: the backend hides its bio from
+        /// everyone else and takes no new one, a blank excepted.
+        static var suspendedFooter: String {
+            localized("While your account is suspended, other players don't see this text. You can remove it, but not change it.")
+        }
         static var save: String { Events.Edit.save }
 
         /// Under the field once the text is over the backend's cap.

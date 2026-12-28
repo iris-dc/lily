@@ -25,7 +25,7 @@ nonisolated extension PlacePickingDraft {
         return query
     }
 
-    /// Whether the place really was chosen (round 5): a spot set on the map (or carried in from a stored place), or
+    /// Whether the place really was chosen: a spot set on the map (or carried in from a stored place), or
     /// a tapped suggestion whose name still reads in the field. Typed text alone never counts, so editing the name
     /// after a pick drops the choice.
     var placeChosen: Bool {

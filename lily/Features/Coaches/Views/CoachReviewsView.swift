@@ -36,7 +36,10 @@ struct CoachReviewsView: View {
         .navigationTitle(AppBranding.Coaches.Page.reviews)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .task(id: dependencies.coachChanges.version) { await viewModel.refreshIfStale() }
+        .task(id: dependencies.coachChanges.version) {
+            await viewModel.refreshIfStale()
+            await viewModel.fillIfEmpty()
+        }
         .sheet(item: $reporting) { target in
             ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Coaches.Review.report),
                         errorCenter: dependencies.errorCenter)

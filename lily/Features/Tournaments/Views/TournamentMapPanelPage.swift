@@ -92,7 +92,7 @@ struct TournamentMapPanelPage: View {
             MapPanelDescription(text: shown.description)
             if let closes = shown.registrationClosesAt {
                 MapPanelFact(symbolName: DesignTokens.Symbols.time,
-                             text: Copy.registrationCloses,
+                             text: shown.deadlineCaption(now: .now),
                              detail: closes.formatted(LilyTheme.DateStyles.dateTime))
             }
         }

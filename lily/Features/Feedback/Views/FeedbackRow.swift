@@ -14,9 +14,11 @@ struct FeedbackRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         FeedbackRow {}
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

@@ -32,6 +32,22 @@ struct MockEventRepositoryCreateTests {
         #expect(try await repository.event(id: created.id) == created)
     }
 
+    /// Like the backend, which compares the request it stored: a repeat that differs only in what never reaches
+    /// the wire is the same create, not another one under a reused id.
+    @Test func aRepeatThatDiffersOnlyOffTheWireIsAReplay() async throws {
+        var draft = EventDraft.fixture()
+        draft.playerLimit = .unlimited
+        let first = try await repository.create(draft)
+
+        draft.capacity += 3
+        draft.suggestedName = "Somewhere"
+        draft.currencyCode = "PLN"
+
+        #expect(try await repository.create(draft) == first)
+        draft.title = "Another title"
+        await #expect(throws: AppError.createIdReused) { try await repository.create(draft) }
+    }
+
     /// Like the backend: the client id is the event id, so a create repeated after a lost answer finds its game.
     @Test func aRepeatedClientIdAnswersTheSameGameOnce() async throws {
         let draft = EventDraft.fixture()

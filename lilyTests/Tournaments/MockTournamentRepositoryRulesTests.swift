@@ -28,7 +28,9 @@ struct MockTournamentRepositoryRulesTests {
 
         let reported = try await repository.report(id: id, matchID: pending.id, scoreA: 3, scoreB: 2)
         #expect(reported.match(id: pending.id)?.status == .reported)
-        await #expect(throws: AppError.matchNotReady) { try await repository.confirm(id: id, matchID: pending.id) }
+        await #expect(throws: AppError.matchNotReady) {
+            try await repository.confirm(id: id, matchID: pending.id, scoreA: 3, scoreB: 2)
+        }
         await #expect(throws: AppError.matchNotReady, "the reporting side reports again; it answers nothing") {
             try await repository.dispute(id: id, matchID: pending.id)
         }
@@ -111,7 +113,7 @@ struct MockTournamentRepositoryRulesTests {
         matches[1] = matches[1].reporting(0, 3, by: sideB.captainUserId, at: .now)
         repository.details[id] = stored.replacing(matches: matches, standings: stored.standings)
 
-        let confirmed = try await repository.confirm(id: id, matchID: matches[0].id)
+        let confirmed = try await repository.confirm(id: id, matchID: matches[0].id, scoreA: 3, scoreB: 1)
         let settled = try #require(confirmed.match(id: matches[0].id))
         #expect(settled.status == .confirmed && settled.confirmedBy == "mock-apple" && settled.reportedBy != "mock-apple")
         let disputed = try await repository.dispute(id: id, matchID: matches[1].id)
@@ -123,7 +125,7 @@ struct MockTournamentRepositoryRulesTests {
         let tableTennis = MockTournamentFixtures.tableTennisID
         let detail = try await repository.tournament(id: tableTennis)
         let jonas = try #require(detail.entries.first { $0.name == "Jonas" })
-        await #expect(throws: AppError.insufficientRole, "a stranger is refused before the closed window") {
+        await #expect(throws: AppError.tournamentRemoval(.notTheirTeam), "a stranger is refused before the closed window") {
             try await repository.leave(id: tableTennis, entryID: jonas.id, userID: jonas.captainUserId)
         }
         let open = try #require(detail.matches.first { $0.isReadyForResult })

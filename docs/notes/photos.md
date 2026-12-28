@@ -2,7 +2,7 @@
 
 Dated engineering notes for profile photos and a coach's photos: how a picture is made small, uploaded, delivered and
 drawn. Rules that apply in every session are in `AGENTS.md`; this file holds the decisions, the why and the evidence.
-The wire contract shared with Laurel and rose is `~/.claude/projects/-Users-makshr-lily/groups-plan/avatars-photos-plan.md`;
+The wire contract shared with Laurel and rose is `~/.claude/projects/<project>/groups-plan/avatars-photos-plan.md`;
 the deck the owner chose from is `groups-plan/avatars-photos-ideas/avatars-photos-ideas.pdf`.
 
 ## 2026-12-22: profile photos and up to ten photos per coach
@@ -204,3 +204,59 @@ the background at a display's real brightness, zoom against the pager's swipe on
 strings. A picture with a colour profile of some 60 KB or more (CMYK, a LUT profile) is refused by Laurel as no JPEG,
 because the app keeps the picture's own colour space when it encodes and the frame header then lies beyond what
 Laurel reads; the picker says "Couldn't read this photo". Converting to sRGB on the way out would lift it.
+
+## 2026-12-25: the camera asks for leave first (review findings LF-06, LB2-04)
+
+- **What was wrong.** Every way to the camera (the chat's "+", the profile photo's page, a coach's photos in the
+  flow and on the profile) was offered when the device has a camera and opened `UIImagePickerController`
+  whatever the person had answered the system; nothing read `AVCaptureDevice.authorizationStatus`. After a
+  "Don't Allow", or under a restriction, the system draws a black viewfinder and says nothing.
+- **One gate, in front of the one picker.** `CameraScreen` (`Core/Media/Views`) is what the chat's cover and
+  `CameraPage` hold now, and the only place `CameraPicker` is made. It asks `CameraAccess` (`SystemCameraAccess`
+  over AVFoundation, handed down by the root as `\.cameraAccess`) through `CameraGate`: allowed, the camera
+  opens as before; never asked, the app puts the system's question itself (`requestAccess`) and the page is
+  black until the answer, which then decides; refused or restricted, the page is a word ("No access to the
+  camera" / "The camera is turned off for iskra in the system settings."), "Open Settings" and Cancel, as the
+  Notifications page has them. The ways to the camera stay offered after a refusal: the button is how the
+  person learns where to change it.
+- **Not seen on a device.** A simulator has no camera, so every way to it is hidden there and no walk reaches
+  the page; the refused page was drawn hosted (`fix/p6-y6b-shots/hosted-camera-refused-en.png` in the review
+  folder). On a phone: refuse the camera at the first "Take a photo", tap it again, and the page with "Open
+  Settings" must stand where the black viewfinder stood; allow it in Settings (the system restarts the app)
+  and the camera opens.
+- **Tests.** `CameraAccessTests`: the gate for the three standings, nobody asked twice, a restriction read as a
+  refusal, the root's wiring.
+
+## 2026-12-26: the library's read and the photo page's depth, each a small type with a suite (review finding LF-07)
+
+Both rules were fixed as bugs on 2026-12-22 and lived in views, where no test reached them. The read of what the
+library handed over is `PickReading.read(_:bytes:)` (`Core/Media/Services`): the pictures in the order picked,
+how many picks gave no bytes, and nothing at all when the page's task was cancelled; `PhotoLibraryPage` calls it
+and does with the answer what it did. Where the photo's page stands on the profile sheet's stack is
+`PhotoPagePath` (`Features/Profile/Models`): a picture is framed only while the stack is deeper than it was
+when the library or the camera was opened, and "use" or a failure takes off what stands over the photo's page.
+`PickReadingTests` (4) and `PhotoPagePathTests` (3) pin them. One walk meets the system's library page itself,
+without the stand-in pick (`LilyProfileTests+Library`): the page under its title on the sheet's own stack,
+nothing framed, Back to the photo's page, the page again. What is picked inside the library is still walked by
+nothing: it runs out of process. Written and compiled on this date, not run.
+
+- **A refused address, and a true sentence (2026-12-26, the review's low bucket: LF-13, LF-12, LF-16, LF-17).**
+  - Rows and snapshots go on naming a photo that was changed or removed; every appearance of every such row
+    sent a request and wrote a warning. `CachedPhotoLoader` remembers an address its host answered 403, 404 or
+    410 for and leaves it alone for ten minutes (`AppConfig.Media.refusedAddressPause`); a lost connection or a
+    5xx is tried again at the next ask. In memory only: a new process asks once more.
+  - "Never decodes the full bitmap" was not true: `workingSide` decodes the whole picture at the file's size
+    when the frame keeps less than the photo's side (a tight crop at zoom 5). The comment and the contract now
+    say so. Still open: capping the framing zoom by the picture's size, handing picks on one at a time, encoding
+    the camera's shot off the main actor.
+  - The cache's file checks read `URL.diskPath` (not percent-encoded), so a simulator under a Mac account with a
+    space in its name gets cache hits. The attachment cache's twin line is chat's (done at the merge,
+    2026-12-26).
+  - Tests (written, not run): `PhotoCacheAndLoaderTests` (2 new), `LRUFilesTests` (new, 2).
+
+- **The follow-up after the merge (2026-12-26, part 11; compiled, not run).** `DiskPhotoCache` and the chat's
+  `DiskAttachmentCache` hold one `LRUFileStore` (`Core/System`) for the file work they shared (LF-17); nothing
+  about either cache changed. A coach photo the backend refuses as no picture (`PHOTO_NOT_ALLOWED`) loses its
+  tile, as one the device cannot read always did: another try could only upload the same two files (XB-10;
+  `CoachPhotosModelTests.aPhotoTheBackendCallsNoPictureLeavesNoTileToTryAgain`). The cause, a colour profile
+  past the 64 KiB Laurel reads, is still open above.

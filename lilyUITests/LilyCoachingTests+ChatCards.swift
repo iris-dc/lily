@@ -1,7 +1,7 @@
 import XCTest
 
 /// The coach's side of a confirmed session's card in the conversation with a client, against the mock coach's
-/// world. A test in an extension is discovered only when `@objc`.
+/// world.
 extension LilyCoachingTests {
     /// The conversation with Mia, opened from her confirmed session's card on the Coaching pane, carries the
     /// coach's own approval as a card with the place and its two controls; a tap on the card opens the session's

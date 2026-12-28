@@ -52,6 +52,9 @@ them decides who is a member or when a card is due: each is told. Who mounts wha
 - Copy is `AppBranding.Premium` (`lily/Config/AppBranding+Premium.swift`), tokens `lily/Config/DesignTokens+Premium.swift`,
   identifiers `lily/Config/AccessibilityIdentifiers+Premium.swift`.
 
+- **2026-12-25** (LF-03). `DeletionPremiumNote(billing: SubscriptionBilling, onManage:)`
+  (`lily/Features/Premium/Views/DeletionPremiumNote.swift:DeletionPremiumNote`).
+
 ## Invariants
 
 - `PaywallScreen.body` is a `NavigationStack` around a `ContentScreen` whose page follows `viewModel.page`: what
@@ -141,6 +144,10 @@ them decides who is a member or when a card is due: each is told. Who mounts wha
   keeps `deletion-premium-manage`.
 - Buttons go through the shared styles (`lilyProminentButton()`, `lilyTextButton(...)`, `lilyCardButton(_:)`,
   `lilyChip()`); no view here puts a frame on a capsule label, and none reads `LayoutMode` or the device.
+
+- **2026-12-25.** The note reads `AppBranding.Premium.deletionWarning` for `.subscribed` and
+  `deletionWarningIfSubscribed` for any other standing it is drawn for; the caller draws it for every standing
+  but `.none`.
 
 ## Side Effects
 

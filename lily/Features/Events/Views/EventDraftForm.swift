@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Every field of a game, new or the host's own, grouped the way a host thinks: the game, where, how many, and optional
-/// details. Under each group the first thing still wrong with it, so a disabled Create or Save button is never a mystery.
+/// Every field of the host's own game, grouped the way a host thinks: the game, where, how many, and optional
+/// details. Under each group the first thing still wrong with it, so a disabled Save button is never a mystery. A
+/// new game is made in the creation wizard, whose pages draw the same fields.
 /// Section contents are standalone views the sections recompose (`HostingGroupRow`, `EventPlayersFields`,
 /// `EventDetailsFields`, and the Where parts in `+Place`); headers and first-issue footers stay here.
 struct EventDraftForm<Model: EventDraftEditing>: View {
@@ -41,13 +42,19 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
                 .onSubmit { focusedField = .locationName }
                 .accessibilityIdentifier(AccessibilityIdentifiers.createTitle)
             typeChips
-            DatePicker(Copy.startsAt,
-                       selection: $viewModel.draft.startsAt,
-                       in: (viewModel.earliestStart...viewModel.latestTime).holding(viewModel.draft.startsAt))
+            if let fixedStart = viewModel.fixedStart {
+                LabeledContent(Copy.startsAt, value: fixedStart.formatted(LilyTheme.DateStyles.dateTime))
+                    .accessibilityIdentifier(AccessibilityIdentifiers.createFixedStart)
+            } else {
+                DatePicker(Copy.startsAt,
+                           selection: $viewModel.draft.startsAt,
+                           in: (viewModel.earliestStart...viewModel.latestTime).holding(viewModel.draft.startsAt))
+            }
             EventFinishTimeControl(viewModel: viewModel)
-            if viewModel.showsGroupRow {
+            // The group a game is hosted in cannot change: shown read-only, or not at all for a game of its own.
+            if viewModel.lockedGroup != nil {
                 HostingGroupRow(lockedGroup: viewModel.lockedGroup,
-                                showsNoEligibleGroups: viewModel.explainsNoEligibleGroups,
+                                showsNoEligibleGroups: false,
                                 eligibleGroups: viewModel.eligibleGroups,
                                 selection: $viewModel.draft.group)
             }
@@ -55,10 +62,15 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
             Text(Copy.gameSection)
         } footer: {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                viewModel.issue(for: .titleMissing, .titleTooLong, .startsAtTooSoon, .endsBeforeStart, .tooFarAhead)
+                viewModel.issue(for: .titleMissing,
+                                .titleTooLong,
+                                .startsAtTooSoon,
+                                .endsBeforeStart,
+                                .endsTooFarBack,
+                                .tooFarAhead)
                     .map { Text(Copy.message(for: $0)) }
-                if viewModel.explainsNoEligibleGroups {
-                    Text(Copy.noEligibleGroups)
+                if viewModel.fixedStart != nil {
+                    Text(Copy.startIsFixed)
                 }
             }
         }
@@ -98,6 +110,7 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -106,3 +119,4 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
         }
     }
 }
+#endif

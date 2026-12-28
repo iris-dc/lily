@@ -11,6 +11,9 @@ final class InMemorySessionStore: SessionStore {
     var owedSignOuts: [String: Date] = [:]
     func loadOwedSignOuts() -> [String: Date] { owedSignOuts }
     func saveOwedSignOuts(_ owed: [String: Date]) { owedSignOuts = owed }
+    var owedDeviceSweeps: [String: Date] = [:]
+    func loadOwedDeviceSweeps() -> [String: Date] { owedDeviceSweeps }
+    func saveOwedDeviceSweeps(_ owed: [String: Date]) { owedDeviceSweeps = owed }
 }
 
 @MainActor
@@ -145,6 +148,13 @@ func makeMockDependencies(extraArguments: [String] = []) -> AppDependencies {
                                             AppConfig.LaunchArguments.mockAuth,
                                             AppConfig.LaunchArguments.mockEvents] + extraArguments,
                                 defaults: makeTestDefaults())
+}
+
+/// The previews' root (`AppDependencies.makeMock`) over a suite of its own that goes with it, so a unit run leaves
+/// no `lily.preview.<uuid>` plist behind and never writes a test's choices into the host app's own defaults.
+@MainActor
+func makePreviewDependencies() -> AppDependencies {
+    AppDependencies.makeMock(defaults: makeTestDefaults())
 }
 
 /// `makeMockDependencies` with the mock Apple user signed in.

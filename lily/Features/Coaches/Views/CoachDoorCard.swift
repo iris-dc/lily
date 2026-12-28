@@ -49,9 +49,11 @@ struct CoachDoorCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         CoachDoorCard(onStart: {}, onNotNow: {})
             .padding()
     }
 }
+#endif

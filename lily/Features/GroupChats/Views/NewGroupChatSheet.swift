@@ -60,7 +60,9 @@ private struct NewGroupChatForm: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NewGroupChatSheet(viewModel: dependencies.makeNewGroupChatViewModel { _ in }, errorCenter: dependencies.errorCenter)
 }
+#endif

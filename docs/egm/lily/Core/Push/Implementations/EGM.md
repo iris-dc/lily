@@ -53,6 +53,12 @@ because the delegate is created by SwiftUI before the composition root, so the d
   [`MockDeviceRepository.swift:MockDeviceRepository.register(_:)`, `MockDeviceRepository.swift:MockDeviceRepository.unregister(token:)`].
 - `MockPushRegistrar.requestAuthorization` sets `status = .authorized` and answers `true` without a prompt;
   `deviceToken` answers `AppConfig.Push.mockToken` [`MockPushRegistrar.swift:MockPushRegistrar`].
+- Since 2026-12-25: `SystemPushRegistrar.stopDelivery()` calls
+  `UIApplication.shared.unregisterForRemoteNotifications()` and `removeDelivered()` calls
+  `UNUserNotificationCenter.removeAllDeliveredNotifications()` (the app schedules no notification of its own, so
+  everything delivered is a push); `MockPushRegistrar` does nothing in either, since the mock world delivers
+  nothing [`lily/Core/Push/Implementations/SystemPushRegistrar.swift:SystemPushRegistrar.stopDelivery()`,
+  `lily/Core/Push/Implementations/MockPushRegistrar.swift:MockPushRegistrar.stopDelivery()`].
 
 ## Side Effects
 
@@ -67,3 +73,5 @@ because the delegate is created by SwiftUI before the composition root, so the d
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Push`)
+
+- **2026-12-26, the low bucket (T3).** `MockPushRegistrar` and `MockDeviceRepository` are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world.

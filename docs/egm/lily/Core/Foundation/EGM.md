@@ -40,6 +40,11 @@ Amended the same day, after the last review: an apostrophe between two letters s
   (`lily/Core/Foundation/String+Word.swift:Character.isApostrophe`), in a `nonisolated extension Character`: true for
   the three marks an apostrophe is typed as, the keyboard's straight one (U+0027), the typographic one (U+2019) and
   the modifier letter (U+02BC).
+- `nonisolated extension String`: `var sha256Hex: String` (2026-12-25): the SHA-256 of the text's UTF-8 bytes
+  in lower-case hex, a name for a text that must not itself be written (a mark kept on the device, a file's
+  name); a pseudonym, not a secret. Used by `OwedDeviceRemoval`, the owed sign-out's key
+  (`CognitoAuthService.debtKey(for:)`) and `DiskPhotoCache`'s file names, which each spelt it out before
+  [`lily/Core/Foundation/String+Digest.swift:String.sha256Hex`].
 
 ## Invariants
 
@@ -96,6 +101,11 @@ Amended the same day, after the last review: an apostrophe between two letters s
   (`lily/Features/Coaches/Models/WrittenName.swift:WrittenName.folded`)
   [`lily/Core/Foundation/String+Word.swift:StringProtocol.isInAWord(at:)`].
 
+- **2026-12-26.** `String.trimmed` drops from both ends every scalar in `AppConfig.Texts.padding` (what Laurel's
+  `Texts.stripped` drops) and nothing inside; a text that needs no trimming is returned as it is; a text of
+  padding alone is `""` [`lily/Core/Foundation/String+Trimming.swift:String.trimmed`,
+  `lily/Core/Foundation/String+Trimming.swift:Unicode.Scalar.isPadding`].
+
 ## Side Effects
 
 - None.
@@ -117,3 +127,22 @@ Amended the same day, after the last review: an apostrophe between two letters s
   case's second text holds an apostrophe at a word's edge, beside a digit and inside a name, and the case pins the
   three marks of `Character.isApostrophe`; through the name, `aNameWithAnApostropheIsOneName` and
   `theLettersAroundAnApostropheNameNobody`.
+- `String.sha256Hex` (2026-12-25) has no suite of its own: `PushSessionEndTests.theMarkNamesNoAccount` reads it
+  back, and the owed sign-out's and the photo cache's suites (`CognitoAuthServiceOwedSignOutTests`,
+  `PhotoCacheAndLoaderTests`) pass unchanged over it.
+
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Validation/TextRulesOracleTests.swift`
+  (`everyScalarIsTrimmedExactlyWhereTheBackendStripsIt`: every code point against the table Laurel's compiled
+  classes printed), `lilyTests/Validation/NameRuleTests.swift` (`trimmedDropsWhatShowsNothingAtBothEndsAndNothingInside`,
+  `trimmedKeepsEmojiWhole`, `aTextThatNeedsNoTrimmingIsAnsweredAsItIs`).
+
+- **2026-12-26, the low bucket (T3).** `Sequence<UInt8>.hexString`: the bytes in lower-case hex, read by `String.sha256Hex`,
+  the device token and the mock's user id [`lily/Core/Foundation/Sequence+Hex.swift:Sequence.hexString`]. Test
+  (unrun): `SequenceHexTests`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `String.asFileName`: the text itself when it is 1 to `AppConfig.PlainName.maxLength` scalars of
+  `AppConfig.PlainName.characters`, else its `sha256Hex`; a name read off the wire can never leave the
+  directory it is appended to [`lily/Core/Foundation/String+FileName.swift:String.asFileName`]. Tests (unrun):
+  `lilyTests/Foundation/StringFileNameTests.swift` (3).

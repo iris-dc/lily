@@ -22,10 +22,13 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
   the type and in the memberwise `init` (`premium: = false`). Since 2026-12-22 also `avatar: RemotePhoto?`,
   their photo (`lily/Core/Media/Models`), last in the type and in the memberwise `init` (`avatar: = nil`).
 - `EventSummary: Identifiable, Hashable, Codable, Sendable` `[lily/Features/People/Models/EventSummary.swift:EventSummary]`:
-  `id`, `title`, `type: EventType`, `startsAt: Date`, `locationName`; `init(_ event: SportEvent)`; `caption`
-  ("Football · 2 Oct 2026 · Tempelhofer Feld": the type, the day in `LilyTheme.DateStyles.date`, the place, joined by
-  `AppBranding.Groups.caption`); `endedCaption` (the same led by `AppBranding.Events.ended`, Activity's rows,
-  2026-11-26).
+  `id`, `title`, `type: EventType`, `startsAt: Date`, `locationName`, `endsAt: Date?` (the game's finish, kept
+  where the summary is made of a whole game; the backend's own summary carries none); `init(_ event: SportEvent)`;
+  `caption` ("Football · 2 Oct 2026 · Tempelhofer Feld": the type, the day in `LilyTheme.DateStyles.date`, the
+  place, joined by `AppBranding.Groups.caption`); `isOver(at:)` (past its finish, or with none,
+  `AppConfig.Activity.gameWithoutFinishLasts` past its start); `historyCaption(at:)` (the caption led by
+  `AppBranding.Events.ended` once the game is over at that moment and by `AppBranding.Events.started` until
+  then: Activity's rows).
 - `TournamentSummary: Identifiable, Hashable, Codable, Sendable`
   `[lily/Features/People/Models/TournamentSummary.swift:TournamentSummary]`: `id`, `name`, `type: EventType`,
   `status: TournamentStatus`, `startsAt: Date`; `init(_ tournament: Tournament)`; `caption` ("Football · Completed ·

@@ -15,9 +15,11 @@ struct AboutRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         AboutRow(store: AppDependencies.makeMock().profile) {}
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

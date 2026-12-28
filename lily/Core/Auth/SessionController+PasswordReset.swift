@@ -20,11 +20,12 @@ extension SessionController {
 
     /// Sets the new password with the emailed code, then signs in with it. `.resetWithoutSignIn` when the pool took
     /// the password and nobody was signed in: the sign-in after it failed (it reports itself, so one popup), or the
-    /// form was gone by then, which must not sign anyone in behind its back. A lost answer is shown as the network
-    /// failure it is and nothing else changes: the pool's answer to a repeat tells whether the first one landed (the
-    /// code is then spent, and a new one sets the password again). An answer that takes longer than the step's
-    /// deadline still signs in when it comes, while the user stays on the step; its popup says what to do if
-    /// they do not (`RecoveryFailure.resetUnanswered`).
+    /// request was given up by then (its step was left, its form went away), which must not sign anyone in
+    /// behind the user's back; a caller that went away is not kept for that answer. A lost answer is shown as
+    /// the network failure it is and nothing else changes: the pool's answer to a repeat tells whether the
+    /// first one landed (the code is then spent, and a new one sets the password again). An answer that takes
+    /// longer than the step's deadline still signs in when it comes, while the user stays on the step; its
+    /// popup says what to do if they do not (`RecoveryFailure.resetUnanswered`).
     func confirmPasswordReset(email: String, code: String, newPassword: String) async -> PasswordResetOutcome {
         let credentials = EmailCredentials(email: email, password: newPassword)
         return await authenticating(.newPassword(credentials, code: code), busy: .failed) {

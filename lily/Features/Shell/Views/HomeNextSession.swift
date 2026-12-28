@@ -28,6 +28,7 @@ struct HomeNextSession: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -38,3 +39,4 @@ struct HomeNextSession: View {
         }
     }
 }
+#endif

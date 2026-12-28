@@ -27,7 +27,7 @@ nonisolated enum LRUFiles {
     /// The file's "last used" is its modification date; a date the file system will not take is no reason to fail a
     /// hit or a store.
     static func touch(_ url: URL, usedAt: Date) {
-        try? FileManager.default.setAttributes([.modificationDate: usedAt], ofItemAtPath: url.path())
+        try? FileManager.default.setAttributes([.modificationDate: usedAt], ofItemAtPath: url.diskPath)
     }
 
     /// Oldest first, until the rest fits.
@@ -52,7 +52,7 @@ nonisolated enum LRUFiles {
                 removed += 1
                 removedBytes += oldest.size
             } catch {
-                if FileManager.default.fileExists(atPath: oldest.url.path()) {
+                if FileManager.default.fileExists(atPath: oldest.url.diskPath) {
                     failed += 1
                 } else {
                     total -= oldest.size

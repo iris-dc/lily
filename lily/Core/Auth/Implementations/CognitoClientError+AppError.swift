@@ -6,6 +6,7 @@ nonisolated extension CognitoClientError {
     var appError: AppError {
         switch self {
         case .notAuthorized, .userNotFound, .invalidPassword: .invalidCredentials
+        case .userDisabled: .recovery(.accountDisabled)
         case .userNotConfirmed: .emailNotConfirmed
         case .usernameExists: .emailTaken
         case .codeMismatch: .invalidConfirmationCode
@@ -39,19 +40,22 @@ nonisolated extension CognitoClientError {
         self == .invalidParameter ? .recovery(.passwordNotAccepted) : passwordResetError
     }
 
-    /// Whether this refusal of a new password proves the pool set none: the code did not match, the password
-    /// or a parameter was refused, a limit turned the request away. Every other failure may follow a password
-    /// that was set: no answer at all, and a code the pool calls expired, which is also what a request that
-    /// landed and was repeated is told.
+    /// Whether this refusal of a new password proves the pool set none: the code did not match, or the password
+    /// or a parameter was refused. Those depend on what was typed, so every try of the request was answered the
+    /// same. Every other failure may follow a password that was set: no answer at all, a code the pool calls
+    /// expired, which is also what a request that landed and was repeated is told, and a limit, which depends on
+    /// the time and on earlier attempts and so can turn away the repeat of a request that landed.
     var provesNoPasswordWasSet: Bool {
         switch self {
-        case .codeMismatch, .userNotFound, .invalidPassword, .invalidParameter, .limitExceeded: true
-        case .notAuthorized, .userNotConfirmed, .usernameExists, .codeExpired, .network, .sessionExpired, .other: false
+        case .codeMismatch, .userNotFound, .invalidPassword, .invalidParameter: true
+        case .notAuthorized, .userDisabled, .userNotConfirmed, .usernameExists, .codeExpired, .limitExceeded,
+             .network, .sessionExpired, .other: false
         }
     }
 
     /// The two reset calls, where nobody is signing in: an unknown address reads as a code that did not match, as
-    /// the pool itself answers it, and what the user cannot put right is one failure.
+    /// the pool itself answers it, an account switched off is told so, and what the user cannot put right is
+    /// one failure.
     var passwordResetError: AppError {
         switch self {
         case .codeMismatch, .userNotFound: .invalidConfirmationCode
@@ -59,6 +63,7 @@ nonisolated extension CognitoClientError {
         case .invalidPassword: .recovery(.passwordNotAccepted)
         case .limitExceeded: .tooManyAttempts
         case .network: .network
+        case .userDisabled: .recovery(.accountDisabled)
         case .notAuthorized, .userNotConfirmed, .usernameExists, .invalidParameter, .sessionExpired, .other:
             .recovery(.resetFailed)
         }

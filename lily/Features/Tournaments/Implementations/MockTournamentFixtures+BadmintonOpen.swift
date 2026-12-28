@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The fourth fixture: Ines's "Moabit Badminton Open", a public singles knockout just announced with nobody entered
 /// yet, so the detail's empty entries state (and the segment slot it shares with a loading preview) is reachable on
 /// a mock run. The caller is not in it; it lists on Explore after the Kickers Cup (it starts later and sits a touch
@@ -28,3 +29,4 @@ nonisolated extension MockTournamentFixtures {
         return TournamentDetail(tournament: tournament)
     }
 }
+#endif

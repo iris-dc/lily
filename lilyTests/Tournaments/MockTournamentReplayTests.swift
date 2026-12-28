@@ -34,17 +34,20 @@ struct MockTournamentReplayTests {
     @Test func aSameCallerRepeatOfAConfirmAnswersTheDetail() async throws {
         let id = MockTournamentFixtures.tableTennisID
         let theirs = MockTournamentFixtures.tableTennisReport.matchID
-        let first = try await repository.confirm(id: id, matchID: theirs)
+        let first = try await repository.confirm(id: id, matchID: theirs, scoreA: 3, scoreB: 2)
         let settled = try #require(first.match(id: theirs))
         #expect(settled.status == .confirmed && settled.confirmedBy == "mock-apple")
 
-        let repeated = try await repository.confirm(id: id, matchID: theirs)
+        let repeated = try await repository.confirm(id: id, matchID: theirs, scoreA: 3, scoreB: 2)
         #expect(repeated == first)
+        await #expect(throws: AppError.matchNotReady, "naming another score is no repeat of it") {
+            try await repository.confirm(id: id, matchID: theirs, scoreA: 2, scoreB: 3)
+        }
         #expect(logger.hasLine(in: .tournaments, mentioning: theirs, "repeated"))
         let recorded = try #require(callersRoundOneMatch(in: first))
         #expect(recorded.status == .confirmed && recorded.confirmedBy != "mock-apple", "the organiser recorded it")
         await #expect(throws: AppError.matchNotReady, "confirmed by another hand is no repeat") {
-            try await repository.confirm(id: id, matchID: recorded.id)
+            try await repository.confirm(id: id, matchID: recorded.id, scoreA: recorded.scoreA ?? 0, scoreB: recorded.scoreB ?? 0)
         }
     }
 

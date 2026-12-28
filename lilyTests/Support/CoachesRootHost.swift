@@ -73,26 +73,7 @@ struct CoachesRootHost {
         guard let logger else {
             return await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
         }
-        let defaults = makeTestDefaults()
-        let store = UserDefaultsSessionStore(defaults: defaults, logger: logger)
-        let identity = SessionIdentityProvider()
-        let world = Repositories.mock(identity: identity, logger: logger, coaching: MockCoachOptions(callerIsCoach: true))
-        let dependencies = AppDependencies(logger: logger,
-                                           sessionStore: store,
-                                           authService: MockAuthService(delay: .zero, store: store),
-                                           identity: identity,
-                                           eventRepository: world.events,
-                                           profileRepository: world.profile,
-                                           feedbackRepository: world.feedback,
-                                           interactionRecorder: world.interactions,
-                                           locationService: MockLocationService(),
-                                           groupRepositories: world.groups,
-                                           coachRepositories: world.coaches,
-                                           pushRegistrar: world.pushRegistrar,
-                                           deviceRepository: world.devices,
-                                           defaults: defaults)
-        await dependencies.sessionController.signIn(with: .apple)
-        return dependencies
+        return await makeSignedInMockDependencies(logger: logger, coaching: MockCoachOptions(callerIsCoach: true))
     }
 
     /// The scene's phase moves one step at a time, each seen by the views, as the system moves it.

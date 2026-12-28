@@ -11,8 +11,6 @@ final class CreateEventViewModel {
     private(set) var createdEvent: SportEvent?
     /// The groups the caller may host a game in, read from the store on `prepare()`; the form's picker offers them.
     private(set) var eligibleGroups: [EventGroupRef] = []
-    /// Whether the caller belongs to any group at all; with groups but none eligible, the row explains why.
-    private(set) var belongsToGroups = false
     /// Whether `prepare()` has read the groups store; until then nothing says the user has no group to host in.
     private(set) var hasLoadedGroups = false
     /// Set when the sheet opened from a group's Events segment: the draft is stamped with it and the form shows it
@@ -20,13 +18,16 @@ final class CreateEventViewModel {
     let lockedGroup: EventGroupRef?
     /// The user's position as `prepare()` read it: the place lookups' bias once the draft has no spot of its own.
     private var position: Coordinate?
+    /// Moved when a submit found the draft no longer passing. The clock is not observed, so a start that aged past
+    /// its margin while the form stood open changes nothing on screen by itself: this makes the views read the
+    /// issues again, and the button and the hint then say what the tap could not do.
+    private var issueChecks = 0
 
     private let repository: any EventRepository
     private let locationService: any LocationService
-    /// Fills the half of the place the host left out, on submit.
+    /// Names a spot the host set on the map without a name, on submit.
     private let places: PlaceResolver
     private let geocoder: any GeocodingService
-    private let errorCenter: ErrorCenter
     private let groups: MyGroupsStore
     private let logger: any Logging
     /// A `.network` or `.eventCreationFailed` leaves the outcome unknown; the game is ours when the caller hosts what
@@ -41,7 +42,7 @@ final class CreateEventViewModel {
     init(repository: any EventRepository,
          identity: any IdentityProvider,
          locationService: any LocationService,
-         geocoder: any GeocodingService = MockGeocodingService(),
+         geocoder: any GeocodingService,
          groups: MyGroupsStore,
          errorCenter: ErrorCenter,
          logger: any Logging,
@@ -55,7 +56,6 @@ final class CreateEventViewModel {
         self.locationService = locationService
         places = PlaceResolver(geocoder: geocoder, logger: logger)
         self.geocoder = geocoder
-        self.errorCenter = errorCenter
         self.groups = groups
         self.logger = logger
         self.now = now
@@ -77,7 +77,10 @@ final class CreateEventViewModel {
     }
 
     /// Everything still wrong with the draft, in field order.
-    var issues: [EventDraft.Issue] { draft.issues(now: now()) }
+    var issues: [EventDraft.Issue] {
+        _ = issueChecks
+        return draft.issues(now: now())
+    }
 
     /// Biased to the draft's spot, else the user's position, so a venue name finds the one nearby.
     func placeSuggestions(for query: String) async -> [PlaceSuggestion] {
@@ -93,20 +96,15 @@ final class CreateEventViewModel {
 
     var latestTime: Date { EventDraft.latestTime(now: now()) }
 
+    var earliestFinish: Date { EventDraft.earliestFinish(now: now()) }
+
     var capacityRange: ClosedRange<Int> { EventDraft.Rules.creation.capacityRange(for: draft.playerLimit) }
-
-    /// The row shows for a preset group and for anyone in a group, so a member who may not host still sees why.
-    var showsGroupRow: Bool { lockedGroup != nil || belongsToGroups }
-
-    /// The caller is in groups, but none lets them host: the row is read-only and the footer says so.
-    var explainsNoEligibleGroups: Bool { lockedGroup == nil && belongsToGroups && eligibleGroups.isEmpty }
 
     /// Reads the groups the caller may host in (no request: the store is loaded on sign-in) and proposes the user's
     /// position as the spot, so a game "here" needs no map step. A spot already set (the sheet re-appeared, or the
     /// map was quicker) is kept.
     func prepare() async {
         eligibleGroups = groups.eligibleForEvents.map(\.ref)
-        belongsToGroups = !groups.communities.isEmpty
         hasLoadedGroups = true
         guard draft.coordinate == nil else { return }
         let position = await locationService.currentLocation()
@@ -121,20 +119,26 @@ final class CreateEventViewModel {
     /// `clientId` travels with every attempt, so a retry after a lost answer finds the event the backend already
     /// stored, or updates it with the latest details, instead of creating a second one.
     func submit() async {
-        guard canSubmit else { return }
-        isSubmitting = true
-        defer { isSubmitting = false }
-        do {
-            draft = try await places.resolve(draft, near: position)
-        } catch {
-            if !AppError.isCancellation(error) { errorCenter.report(error) }
+        guard canSubmit else {
+            noteHeldSubmit()
             return
         }
+        isSubmitting = true
+        defer { isSubmitting = false }
+        draft = await places.resolve(draft)
         let created = await flow.submit(clientID: draft.clientId,
+                                        details: CreateEventPayload(draft: draft),
                                         describing: { "(\($0.spotsDescription))\(Self.groupSuffix(for: $0))" },
                                         send: { try await repository.create(draft) },
                                         update: { try await repository.update(id: draft.clientId, draft) })
         if let created { await accept(created) }
+    }
+
+    /// A tap on a button drawn enabled before the draft stopped passing: the issues are published again.
+    private func noteHeldSubmit() {
+        guard !isSubmitting, !issues.isEmpty else { return }
+        issueChecks += 1
+        logger.debug(.events, "Create held: the draft no longer passes (\(issues.count) issues)")
     }
 
     /// The sheet dismisses on `createdEvent`; the permission prompt, when it is due, comes up over the screen behind.

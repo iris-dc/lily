@@ -31,9 +31,11 @@ struct EditTournamentSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     EditTournamentSheet(viewModel: dependencies.makeEditTournamentViewModel(
                             for: MockTournamentFixtures.make(now: .now)[0].tournament) { _ in },
                         errorCenter: dependencies.errorCenter)
 }
+#endif

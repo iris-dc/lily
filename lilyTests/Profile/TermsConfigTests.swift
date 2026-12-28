@@ -3,7 +3,7 @@ import Testing
 @testable import lily
 
 /// The in-app terms of use's copy: the sections mirror the served page's shape — minus its version stamp, because
-/// agreement is by use and nothing is put to the reader to accept (owner decision 2026-11-08) — and every key
+/// agreement is by use and nothing is put to the reader to accept — and every key
 /// resolves in all seven languages (a missing catalog entry would silently show English). Like the other copy
 /// suites, it reads the keys through `AppBranding` on the English test host.
 struct TermsConfigTests {
@@ -21,8 +21,8 @@ struct TermsConfigTests {
         }
     }
 
-    /// Nothing on the screen names a version or asks for acceptance: agreement is by use (owner decision
-    /// 2026-11-08), carried by the service section's sentence, and the page's version stamp stays on the page.
+    /// Nothing on the screen names a version or asks for acceptance: agreement is by use, carried by the service
+    /// section's sentence, and the page's version stamp stays on the page.
     @Test func theTermsReadAsAgreementByUse() {
         let whole = Self.copyTexts.joined(separator: " ").lowercased()
         #expect(!whole.contains("version"))

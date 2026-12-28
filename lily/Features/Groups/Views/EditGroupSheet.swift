@@ -13,8 +13,10 @@ struct EditGroupSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     EditGroupSheet(viewModel: dependencies.makeEditGroupViewModel(for: MockGroupFixtures.make(now: .now)[2]) { _ in },
                    errorCenter: dependencies.errorCenter)
 }
+#endif

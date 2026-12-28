@@ -16,7 +16,7 @@ nonisolated struct MyPackListing: Identifiable, Hashable, Sendable {
     var id: String { pack.id }
     /// A request the coach has not answered: the quieter card.
     var isWaiting: Bool { pack.canWithdraw(as: .booker) }
-    var coachName: String { pack.shownCoachName }
+    var coachName: String { pack.coachName }
 
     /// "Private lesson · 60 min": the offer the pack is of, as it stood at the request.
     var offerLine: String { Self.offerLine(of: pack) }
@@ -38,7 +38,7 @@ nonisolated struct MyPackListing: Identifiable, Hashable, Sendable {
 
     /// "Waiting for Aylin", by the name the coach is called by; `nil` on an approved pack.
     var waitingLine: String? {
-        isWaiting ? AppBranding.Coaches.PlayerPacks.waiting(for: pack.shownCoachName.calledName) : nil
+        isWaiting ? AppBranding.Coaches.PlayerPacks.waiting(for: pack.coachName.calledName) : nil
     }
 
     var offersBooking: Bool { pack.canBook }

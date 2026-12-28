@@ -27,8 +27,8 @@ struct TournamentScheduleFieldsTests {
         return formatter.string(from: date)
     }
 
-    /// A tournament stored with a start past the two years the form takes: the row shows that start, the one the
-    /// hint under it speaks of, and not the last day the picker offers.
+    /// A tournament stored with a start past the two years the form takes: the row shows that start, which an
+    /// edit keeps as stored, and not the last day the picker offers.
     @Test func aStartStoredBeyondTheWindowIsTheOneTheRowShows() async throws {
         let stored = now.addingTimeInterval(1_100 * .day)
         let viewModel = harness.makeEditViewModel(for: .fixture(startsAt: stored))
@@ -38,7 +38,7 @@ struct TournamentScheduleFieldsTests {
         #expect(row.date == stored && viewModel.draft.startsAt == stored)
         #expect(stand.texts(under: row).contains(day(stored)), "the row reads \(stand.texts(under: row))")
         #expect(!stand.texts(under: row).contains(day(viewModel.latestStart)))
-        #expect(viewModel.issues.contains(.startsAtTooFar) && day(stored) != day(viewModel.latestStart))
+        #expect(!viewModel.issues.contains(.startsAtTooFar) && day(stored) != day(viewModel.latestStart))
         #expect(row.maximumDate == stored, "the days between the limit and the stored start are offered too")
     }
 

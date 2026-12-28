@@ -134,6 +134,25 @@ struct EventListChangeTests {
         #expect(repository.requestedScopes.count == 1)
     }
 
+    /// Home lists the caller's games whose start is not past. One that began is the history's: a change to it takes
+    /// it off a list that still held it, and neither a change nor a creation puts it into one.
+    @Test func aGameThatBeganLeavesHomeWithItsChangeAndIsTakenByNoList() async {
+        let games = joinedGames()
+        let repository = FakeEventRepository()
+        repository.result = .success(games)
+        // "a" began half an hour ago; "b" and "c" lie ahead.
+        let moment = Self.base.addingTimeInterval(Self.secondsPerHour / 2)
+        let viewModel = makeEventListViewModel(scope: .joined, repository: repository, now: { moment })
+        await viewModel.load()
+
+        viewModel.replace(games[0])
+        #expect(viewModel.events.map(\.id) == ["b", "c"], "the list that still held it lets it go")
+
+        viewModel.replace(games[0])
+        viewModel.add(games[0])
+        #expect(viewModel.events.map(\.id) == ["b", "c"], "and it is put back by neither")
+    }
+
     /// Home lists the caller's own games only; a change to one they are not in is none of its business.
     @Test func replaceOfAGameTheUserIsNotInLeavesHomeAlone() async {
         let games = joinedGames()

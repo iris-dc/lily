@@ -39,6 +39,7 @@ struct GroupLoaderView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -46,3 +47,4 @@ struct GroupLoaderView: View {
                         dependencies: dependencies)
     }
 }
+#endif

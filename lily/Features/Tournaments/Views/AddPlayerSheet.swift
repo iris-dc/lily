@@ -10,6 +10,9 @@ struct AddPlayerSheet: View {
     let entryID: String
     let errorCenter: ErrorCenter
     @State private var name = ""
+    /// The id of the player being added: kept while the name stands, so a second tap after a lost answer names
+    /// the same player; another name is another player.
+    @State private var clientMemberID = UUID().uuidString
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -50,7 +53,7 @@ struct AddPlayerSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     DraftSubmitButton(title: Copy.addPlayer, isEnabled: issue == nil && entry != nil) {
                         guard let entry else { return }
-                        await viewModel.addPlayer(named: name, to: entry) { dismiss() }
+                        await viewModel.addPlayer(named: name, to: entry, clientMemberID: clientMemberID) { dismiss() }
                     }
                     .accessibilityIdentifier(AccessibilityIdentifiers.tournamentPlayerSubmit)
                 }
@@ -60,6 +63,7 @@ struct AddPlayerSheet: View {
         .presentationDetents([.medium])
         .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isBusy)
         .onAppear { isFocused = true }
+        .onChange(of: name.trimmed) { clientMemberID = UUID().uuidString }
         .onChange(of: entry == nil, initial: true) { _, gone in
             if gone { dismiss() }
         }

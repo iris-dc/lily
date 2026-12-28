@@ -44,6 +44,7 @@ struct ReplyPreviewBar: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let quote = ReplyQuote(messageId: "m1",
                            senderUserId: "u-2",
@@ -57,3 +58,4 @@ struct ReplyPreviewBar: View {
         }
     }
 }
+#endif

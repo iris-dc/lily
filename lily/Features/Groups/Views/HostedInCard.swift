@@ -45,6 +45,7 @@ struct HostedInCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -53,3 +54,4 @@ struct HostedInCard: View {
         }
     }
 }
+#endif

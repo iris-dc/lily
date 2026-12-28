@@ -1,17 +1,22 @@
 import Foundation
 
 /// `APIClient` over `URLSession`. Knows the base URL, the JSON conventions, the two identity headers and the app
-/// version header, nothing else.
+/// version header, nothing else. Which token a request carries, and the one renewal a refused token gets, are in
+/// `URLSessionAPIClient+Token.swift`.
 final class URLSessionAPIClient: APIClient {
     private let session: URLSession
     private let baseURL: URL
-    private let identity: any IdentityProvider
-    private let tokenProvider: (any AuthTokenProvider)?
+    /// Internal, with the token provider, the renewal and the logger, for the token's file.
+    let identity: any IdentityProvider
+    let tokenProvider: (any AuthTokenProvider)?
     private let sendsLocalUserHeader: Bool
     private let appVersion: String
-    private let logger: any Logging
+    let logger: any Logging
+    private let sleep: Sleep
     private let decoder = APIJSONCoding.makeDecoder()
     private let encoder = APIJSONCoding.makeEncoder()
+    /// The renewal of the token the backend last refused, which every request refused with that token shares.
+    var renewal: (refused: String, task: Task<AccessToken, Never>)?
 
     /// `+`, `&` and `=` are percent-encoded along with everything `urlQueryAllowed` refuses: `URL.append(queryItems:)`
     /// leaves `+` bare, which the backend's servlet layer reads as a space, so a `+` typed into a search would never
@@ -25,7 +30,9 @@ final class URLSessionAPIClient: APIClient {
          tokenProvider: (any AuthTokenProvider)? = nil,
          sendsLocalUserHeader: Bool = AppConfig.API.sendsLocalUserHeader,
          appVersion: AppVersion = .current(),
-         logger: any Logging) {
+         logger: any Logging,
+         sleep: @escaping Sleep = systemSleep) {
+        self.sleep = sleep
         self.session = session
         self.baseURL = baseURL
         self.identity = identity
@@ -36,18 +43,59 @@ final class URLSessionAPIClient: APIClient {
     }
 
     /// One session for the app's lifetime with the configured timeout. No delegate, so there is nothing to invalidate.
+    /// No URL cache: an account's answers are kept off the disk by the session itself, not by the header the
+    /// backend happens to send with them.
     static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = AppConfig.API.requestTimeout
         return URLSession(configuration: configuration)
     }
 
-    /// Log lines name the endpoint by `logPath` when the request has one, so a path carrying a value the log must not
-    /// hold (the device token) is logged redacted.
+    /// A read the backend asks to be made again (`409 TRY_AGAIN`: a listing turned away at once while the backend
+    /// is flooded, a row held by a write) is made once more after the wait it names, or after the usual pause
+    /// where it names none; a wait longer than `AppConfig.API.tryAgainLaterMaxWait` is not sat out. A read changes
+    /// nothing, so its repeat is safe wherever it is asked from; a write's one repeat stays its screen's (`LostRace`).
     func send<Response: Decodable>(_ request: APIRequest<Response>) async throws -> Response {
+        do {
+            return try await sendOnce(request)
+        } catch let busy as APIError where request.method == .get {
+            guard let pause = busy.pauseBeforeReadingAgain else { throw busy }
+            logger.info(.network, "GET \(request.logPath ?? request.path) asked to be read again; once more")
+            try await sleep(pause)
+            return try await sendOnce(request)
+        }
+    }
+
+    /// Log lines name the endpoint by `logPath` when the request has one, so a path carrying a value the log must not
+    /// hold (the device token) is logged redacted. A request the backend refuses for its token is repeated once
+    /// with a token renewed at the pool; a refusal of that one too is reported as the session's end. The backend
+    /// refuses a token before it does anything, so the repeat never writes twice.
+    private func sendOnce<Response: Decodable>(_ request: APIRequest<Response>) async throws -> Response {
         let endpoint = "\(request.method.rawValue) \(request.logPath ?? request.path)"
         logger.debug(.network, "Sending \(endpoint)")
-        let (data, response) = try await perform(try await makeURLRequest(request), endpoint: endpoint)
+        let caller = identity.currentUserID
+        let token = try await token(for: caller, endpoint: endpoint)
+        do {
+            return try await answer(to: request, from: caller, bearing: token, endpoint: endpoint)
+        } catch let refusal as APIError where refusal.isUnauthorized {
+            let renewed = try await renewedToken(insteadOf: token, for: caller, after: refusal, endpoint: endpoint)
+            do {
+                return try await answer(to: request, from: caller, bearing: renewed, endpoint: endpoint)
+            } catch let second as APIError where second.isUnauthorized {
+                tokenProvider?.reportTokenRefusedByBackend()
+                throw second
+            }
+        }
+    }
+
+    private func answer<Response: Decodable>(to request: APIRequest<Response>,
+                                             from caller: String?,
+                                             bearing token: String?,
+                                             endpoint: String) async throws -> Response {
+        let urlRequest = try makeURLRequest(request, caller: caller, token: token)
+        let (data, response) = try await perform(urlRequest, endpoint: endpoint)
         guard let http = response as? HTTPURLResponse else {
             logger.error(.network, "\(endpoint) returned a non-HTTP response")
             throw APIError.notHTTPResponse
@@ -58,8 +106,9 @@ final class URLSessionAPIClient: APIClient {
         return try decode(Response.self, from: data, endpoint: endpoint)
     }
 
-    /// The token is read per request, only while the app's session has a user, and never logged.
-    private func makeURLRequest<Response>(_ request: APIRequest<Response>) async throws -> URLRequest {
+    /// `caller` is the app's signed-in user when the request was made and `token` the one read for them
+    /// (`token(for:endpoint:)`); neither is ever logged.
+    private func makeURLRequest<Response>(_ request: APIRequest<Response>, caller: String?, token: String?) throws -> URLRequest {
         var urlRequest = URLRequest(url: Self.url(baseURL, path: request.path, query: request.queryItems))
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.setValue(AppConfig.API.Headers.json, forHTTPHeaderField: AppConfig.API.Headers.accept)
@@ -68,12 +117,10 @@ final class URLSessionAPIClient: APIClient {
             urlRequest.httpBody = try encoder.encode(body)
             urlRequest.setValue(AppConfig.API.Headers.json, forHTTPHeaderField: AppConfig.API.Headers.contentType)
         }
-        if sendsLocalUserHeader, let userID = identity.currentUserID {
-            urlRequest.setValue(userID, forHTTPHeaderField: AppConfig.API.Headers.localUserID)
+        if sendsLocalUserHeader, let caller {
+            urlRequest.setValue(caller, forHTTPHeaderField: AppConfig.API.Headers.localUserID)
         }
-        // Gated on the app's session, not on Amplify's keychain: a token left behind by a rolled-back sign-in must not
-        // personalise what the app shows as a guest.
-        if identity.currentUserID != nil, let token = await tokenProvider?.accessToken() {
+        if let token {
             let headers = AppConfig.API.Headers.self
             urlRequest.setValue(headers.bearerPrefix + token, forHTTPHeaderField: headers.authorization)
         }

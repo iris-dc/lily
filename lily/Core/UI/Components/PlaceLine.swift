@@ -21,6 +21,7 @@ struct PlaceLine: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -30,3 +31,4 @@ struct PlaceLine: View {
         .padding()
     }
 }
+#endif

@@ -60,8 +60,8 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
     }
 
     /// What a draft is judged against beyond the backend's limits: a create keeps the app's lead-time margin, an edit
-    /// only needs the future and never fewer entries than are already in, and once the tournament started the schedule
-    /// is fixed and not judged at all.
+    /// holds a start that moved to the future and keeps the stored one, never takes fewer entries than are already
+    /// in, and once the tournament started the schedule is fixed and not judged at all.
     struct Rules: Equatable, Sendable {
         let minimumLeadTime: TimeInterval
         let minimumEntries: Int
@@ -71,22 +71,36 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         /// The deadline the tournament is stored with. Sent back as it is, it is no new instant: the backend keeps
         /// it (`InstantWindow.isKept`), so the organiser of a tournament that closed last week still edits its place.
         var storedDeadline: Date?
+        /// The start the tournament is stored with. Sent back as it is, the backend holds it neither to its window
+        /// nor to the future: the organiser whose players are arriving, the start a few minutes gone, still
+        /// corrects the description before the draw.
+        var storedStart: Date?
 
         static let creation = Rules(minimumLeadTime: AppConfig.Events.Creation.minimumLeadTime,
                                     minimumEntries: AppConfig.Tournaments.entriesRange.lowerBound,
                                     judgesSchedule: true)
 
-        /// An edit: no lead time, never fewer entries than are in; `isLocked` once the tournament started.
-        static func editing(entryCount: Int, isLocked: Bool = false, storedDeadline: Date? = nil) -> Rules {
-            Rules(minimumLeadTime: AppConfig.Events.Editing.minimumLeadTime,
+        /// An edit: a start that moves lies the edit's margin ahead, as a game's does; never fewer entries than are
+        /// in; `isLocked` once the tournament started.
+        static func editing(entryCount: Int,
+                            isLocked: Bool = false,
+                            storedDeadline: Date? = nil,
+                            storedStart: Date? = nil) -> Rules {
+            Rules(minimumLeadTime: AppConfig.Events.Editing.startMargin,
                   minimumEntries: max(AppConfig.Tournaments.entriesRange.lowerBound, entryCount),
                   judgesSchedule: !isLocked,
-                  storedDeadline: storedDeadline)
+                  storedDeadline: storedDeadline,
+                  storedStart: storedStart)
         }
 
         /// Whether `deadline` is the stored one sent back unchanged, which the backend keeps.
         func keeps(_ deadline: Date) -> Bool {
             InstantWindow.isKept(deadline, stored: storedDeadline)
+        }
+
+        /// Whether `start` is the stored one sent back unchanged, which the backend keeps.
+        func keepsStart(_ start: Date) -> Bool {
+            InstantWindow.isKept(start, stored: storedStart)
         }
 
         /// The entries the form's stepper offers for a format under these rules.
@@ -105,7 +119,7 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         case locationNameTooLong
         case coordinateMissing
         /// A typed name that was never chosen: no tapped suggestion still naming the field and no spot set on the
-        /// map. Free text alone creates nothing (round 5).
+        /// map. Free text alone creates nothing.
         case placeNotChosen
         case startsAtTooSoon
         /// A start later than the backend takes an instant (`AppConfig.TimeWindow`).
@@ -120,12 +134,12 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         case descriptionTooLong
     }
 
-    var trimmedName: String { name.trimmed }
+    var trimmedName: String { name.asName }
     /// The Where section as the shared rule judges it and the wire carries it: the composed name (the address plus
     /// the detail line) at the spot picked.
     var place: PlaceDraft { PlaceDraft(name: composedLocationName, coordinate: coordinate) }
     /// The typed address alone; the wire carries `composedLocationName`.
-    var trimmedLocationName: String { locationName.trimmed }
+    var trimmedLocationName: String { locationName.asName }
     /// `nil` when nothing was written, so the payload omits the field.
     var trimmedDescription: String? { description.nonBlankTrimmed }
     var isTeam: Bool { teamSize > 1 }
@@ -158,9 +172,11 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         min(InstantWindow.forms.pickerEarliest(now: now), rules.storedDeadline ?? startsAt, startsAt)...startsAt
     }
 
-    /// Where the deadline lands when one is switched on: a day before the start, but never in the past.
+    /// Where the deadline lands when one is switched on: a day before the start; for a start nearer than that,
+    /// halfway to it, so registration is not over the moment the tournament is made.
     static func proposedDeadline(before startsAt: Date, now: Date) -> Date {
-        max(now, startsAt.addingTimeInterval(-AppConfig.Tournaments.defaultDeadlineLead))
+        let dayBefore = startsAt.addingTimeInterval(-AppConfig.Tournaments.defaultDeadlineLead)
+        return dayBefore > now ? dayBefore : now.addingTimeInterval(max(0, startsAt.timeIntervalSince(now)) / 2)
     }
 
     /// Everything that keeps the draft from being sent, in form order; empty means it can go.
@@ -177,7 +193,7 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
     }
 
     /// Where: the place name and the spot, both required; a typed name must also really be chosen — a tapped
-    /// suggestion or a spot set on the map — so free text alone cannot stand for the place (round 5).
+    /// suggestion or a spot set on the map — so free text alone cannot stand for the place.
     private func placeIssues() -> [Issue] {
         var issues = place.issues(maxLength: AppConfig.Events.Creation.locationNameMaxLength).map(Issue.init)
         guard !trimmedLocationName.isEmpty, !placeChosen else { return issues }
@@ -186,12 +202,15 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         return issues
     }
 
-    /// When: the start within what the backend takes, and the deadline before it and not too far back.
+    /// When: a start that is not the stored one within what the backend takes, and the deadline before the start
+    /// and not too far back.
     private func scheduleIssues(now: Date, rules: Rules) -> [Issue] {
         guard rules.judgesSchedule else { return [] }
         var issues: [Issue] = []
-        if startsAt < Self.earliestStart(now: now, rules: rules) { issues.append(.startsAtTooSoon) }
-        if startsAt > Self.latestStart(now: now) { issues.append(.startsAtTooFar) }
+        if !rules.keepsStart(startsAt) {
+            if startsAt < Self.earliestStart(now: now, rules: rules) { issues.append(.startsAtTooSoon) }
+            if startsAt > Self.latestStart(now: now) { issues.append(.startsAtTooFar) }
+        }
         guard let registrationClosesAt else { return issues }
         if registrationClosesAt >= startsAt { issues.append(.registrationClosesAfterStart) }
         if registrationClosesAt < InstantWindow.forms.earliest(now: now), !rules.keeps(registrationClosesAt) {

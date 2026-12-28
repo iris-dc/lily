@@ -28,6 +28,7 @@ struct GroupEventsSegment: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ContentScreen {
@@ -37,3 +38,4 @@ struct GroupEventsSegment: View {
         }
     }
 }
+#endif

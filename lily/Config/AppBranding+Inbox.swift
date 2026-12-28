@@ -22,6 +22,8 @@ nonisolated extension AppBranding {
         static let title = AppBranding.name
         /// Caption of the Chats row while the inbox is empty.
         static var emptyCaption: String { localized("Invites and event reminders") }
+        /// VoiceOver's words for the seal after the inbox's name.
+        static var appsOwnMark: String { localized("The app's own messages") }
         static var accept: String { localized("Accept") }
         static var decline: String { localized("Decline") }
         static var joined: String { localized("You joined") }

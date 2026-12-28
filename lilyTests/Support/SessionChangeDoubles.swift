@@ -126,11 +126,22 @@ extension Booking {
     /// through the wire's own shape, since nothing on a device deletes another person's account and the app has
     /// no copy that says so.
     func withBookerGone() throws -> Booking {
+        try flagged("bookerDeleted")
+    }
+
+    /// The same once the coach's account was deleted: a coach as the app holds one carries no such flag, so
+    /// a booking comes by it through the wire alone. A booking that cannot make the trip is answered as it
+    /// was, and the test that asked fails on what it expects of a coach who is gone.
+    func withCoachGone() -> Booking {
+        (try? flagged("coachDeleted")) ?? self
+    }
+
+    private func flagged(_ key: String) throws -> Booking {
         let encoded = try APIJSONCoding.makeEncoder().encode(self)
         guard var object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else {
             throw APIError.decodingFailed
         }
-        object["bookerDeleted"] = true
+        object[key] = true
         return try APIJSONCoding.makeDecoder().decode(Booking.self, from: JSONSerialization.data(withJSONObject: object))
     }
 }

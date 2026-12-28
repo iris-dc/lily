@@ -20,8 +20,10 @@ protocol AuthService {
     func resetPassword(email: String) async throws
     /// Sets the new password with the mailed code and tries to end the sessions the account had; an ending that
     /// did not land stays owed and is tried again at the account's next sign-in and at the user's own sign-out of
-    /// it, never at a launch. Nobody is signed in by it. Throws `AppError.invalidConfirmationCode`,
-    /// `.recovery(.codeExpired)` or `.recovery(.passwordNotAccepted)` for what the user can put right.
+    /// it, never at a launch. A reset whose outcome is unknown (no answer, a spent code, a limit, a failure that
+    /// cannot be read) owes it too: the pool may have taken the password. Nobody is signed in by it. Throws
+    /// `AppError.invalidConfirmationCode`, `.recovery(.codeExpired)` or `.recovery(.passwordNotAccepted)` for
+    /// what the user can put right.
     func confirmResetPassword(email: String, code: String, newPassword: String) async throws
     /// Ends the session at the pool. `ending` says why, and whose session it was: the caller's stored session
     /// is gone by now, and what the account still owes of a password reset is settled by it.

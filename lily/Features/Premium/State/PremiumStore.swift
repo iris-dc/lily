@@ -4,27 +4,39 @@ import Observation
 /// The caller's Premium: what the backend last answered, the purchase, and the way a purchase the store holds
 /// reaches the backend. The backend's answer is the truth, on every device and whichever store sold the
 /// subscription; the store on this device is only where a purchase is made and found again. A purchase is made
-/// under the caller's `AccountToken`, and only one that carries it is ever claimed, so the store account's
-/// subscription never follows another iskra account that signs in on the same phone. A purchase is finished with
-/// the store once the backend took it or refused it for good; one whose claim was lost stays open, and the store
-/// offers it again (`listen()`, `settle()`).
+/// under the caller's `AccountToken`, and whose a purchase is, is the backend's to say: every subscription the
+/// store account holds is handed over, whatever account it names or none (a renewal made on the store's own
+/// pages names none; one bought under an account since deleted goes to whoever presents it first), and the
+/// backend refuses what belongs to another account that stands, so the store account's subscription never
+/// follows another iskra account that signs in on the same phone. A refusal is the caller's to hear only when
+/// they asked to restore and nothing was restored. A purchase is finished with the store once the backend took
+/// it or refused it for good; one whose claim was lost stays open, and the store offers it again (`listen()`,
+/// `settle()`). A purchase refused as one that does not stand (the store took it back since this copy was
+/// signed) leaves nobody a member on an older answer: the record is read again. "Restore purchases" is in
+/// `+Restore`, what the delete-account flow reads in `+Billing`.
 @Observable
 final class PremiumStore: PremiumSettling, SessionObserver {
     /// What the backend last answered for the caller; `nil` until it was asked.
     private(set) var state: PremiumState?
+    /// When that answer came.
+    @ObservationIgnored private var stateReadAt: Date?
     /// Whether the caller bought, or restored a purchase, in this session: a member by their own tap just now,
     /// not one the backend already knew. Set ahead of the claim, so it stands when the state turns, and for a
     /// purchase left waiting for someone's approval, which is the caller's own when it lands.
-    private(set) var boughtHere = false
+    var boughtHere = false
+    /// Whether the store account on this device holds a subscription bought for the caller; `nil` until the
+    /// delete-account flow looked (`readBilling()`).
+    var holdsPurchase: Bool?
 
     private let repository: any PremiumRepository
-    private let purchaser: any PremiumPurchasing
-    private let identity: any IdentityProvider
-    private let logger: any Logging
+    /// Internal, with the identity, the logger and what was refused, for the extension files.
+    let purchaser: any PremiumPurchasing
+    let identity: any IdentityProvider
+    let logger: any Logging
     private let sleep: Sleep
     private let now: () -> Date
     /// The purchases the backend refused for good in this launch; asking again would earn the same answer.
-    @ObservationIgnored private var refused: Set<UInt64> = []
+    @ObservationIgnored var refused: Set<UInt64> = []
     /// The purchases whose claim is out, and the ones the backend took in this session: neither is handed over
     /// again by itself. A purchase the backend took without adopting it (an older one beside a running record)
     /// would otherwise be claimed at every run.
@@ -88,35 +100,28 @@ final class PremiumStore: PremiumSettling, SessionObserver {
         return outcome
     }
 
-    /// "Restore purchases": the store account is asked for its purchases again, and what it holds for the caller
-    /// is claimed, a purchase refused earlier in this launch included: the caller asked, and is owed the answer.
-    func restore() async throws {
-        guard let userID = identity.currentUserID else { return }
-        try await purchaser.restore()
-        refused = []
-        for receipt in await heldReceipts(for: userID) {
-            try await claimAsked(receipt, for: userID)
-        }
-        logger.info(.premium, "Purchases restored for \(userID); premium \(isPremium)")
-    }
-
     /// Reads the caller's state once a session, so the app knows who is a member before anyone opens a Premium
-    /// screen, then hands the backend what the store holds for the caller and the backend does not reflect yet:
-    /// a purchase whose claim was lost, a renewal that arrived while the app was closed. A record whose
-    /// subscription has run out is stale: a renewal the device holds is claimed, whose answer is the state, and
-    /// with nothing to claim the record is read again. Nobody asked, so a failure is logged and the next run
-    /// tries again.
+    /// screen, then hands the backend what the store holds and the backend does not reflect yet: a purchase
+    /// whose claim was lost, a renewal that arrived while the app was closed, one that names no account or one
+    /// since deleted. What the backend refuses for good is another account's: it is asked no more in this launch
+    /// and the next purchase is still handed over. A record whose subscription has run out is stale: a renewal
+    /// the device holds is claimed, whose answer is the state, and where no claim brought one the record is read
+    /// again. "No member" is asked again once it is `AppConfig.Premium.nonMemberReadInterval` old: what another
+    /// store account bought for the caller, or a payment that recovered, is known to the backend alone. Nobody
+    /// asked, so a failure is logged and the next run tries again.
     func settle() async {
         guard let userID = identity.currentUserID else { return }
         do {
-            if state == nil { try await load() }
-            let owed = await heldReceipts(for: userID).filter(isOwed)
-            // A record that ran out beside a renewal the device holds: the claim's answer is the state, and
-            // reading first would say "no member" for the length of the claim.
-            if hasRunOut, owed.isEmpty { try await load() }
-            for receipt in owed where isOwed(receipt) {
-                try await claim(receipt, for: userID)
+            if state == nil || nonMemberAnswerIsOld { try await load() }
+            for receipt in await heldReceipts(for: userID) where isOwed(receipt) {
+                do {
+                    try await claim(receipt, for: userID)
+                } catch let error as AppError where Self.isVerdict(error) {
+                    continue
+                }
             }
+            // After the claims, not before: reading first would say "no member" for the length of a claim.
+            if hasRunOut { try await load() }
         } catch {
             guard !AppError.isCancellation(error) else { return }
             logger.warning(.premium, "Premium of \(userID) not settled: \(error)")
@@ -135,15 +140,16 @@ final class PremiumStore: PremiumSettling, SessionObserver {
 
     func sessionDidEnd() {
         state = nil
+        stateReadAt = nil
+        holdsPurchase = nil
         boughtHere = false
         refused = []
         claimed = []
     }
 
     private func take(_ receipt: PremiumReceipt) async {
-        guard let userID = identity.currentUserID, receipt.accountToken == AccountToken.token(for: userID),
-              !refused.contains(receipt.id) else {
-            logger.info(.premium, "Purchase \(receipt.id) from the store is not the caller's to claim; left open")
+        guard let userID = identity.currentUserID, !refused.contains(receipt.id) else {
+            logger.info(.premium, "Purchase \(receipt.id) from the store has nobody to claim it now; left open")
             return
         }
         guard !claiming.contains(receipt.id) else { return }
@@ -161,6 +167,13 @@ final class PremiumStore: PremiumSettling, SessionObserver {
         return subscription.expiresAt <= now()
     }
 
+    /// A "no member" answer old enough to be asked again; a clock that moved back makes it old too.
+    private var nonMemberAnswerIsOld: Bool {
+        guard let state, !state.premium, let stateReadAt else { return false }
+        let age = now().timeIntervalSince(stateReadAt)
+        return age < 0 || age >= AppConfig.Premium.nonMemberReadInterval
+    }
+
     /// Whether a purchase the device holds is still owed to the backend by itself: the record does not run as
     /// long, no claim of it is out, and the backend did not already take it in this session.
     private func isOwed(_ receipt: PremiumReceipt) -> Bool {
@@ -171,7 +184,7 @@ final class PremiumStore: PremiumSettling, SessionObserver {
     /// may hide a claim that landed (the backend commits before it answers), so the record is read once: when it
     /// runs as long as the purchase, the claim went through. Anything else leaves a purchase that is paid and not
     /// active yet, which is what the caller is told.
-    private func claimAsked(_ receipt: PremiumReceipt, for userID: String) async throws {
+    func claimAsked(_ receipt: PremiumReceipt, for userID: String) async throws {
         boughtHere = true
         do {
             try await claim(receipt, for: userID)
@@ -189,7 +202,7 @@ final class PremiumStore: PremiumSettling, SessionObserver {
 
     /// The backend takes the purchase, or refuses it for good: either way the store is told it is done with. A
     /// claim that lost a race on the backend is made once more.
-    private func claim(_ receipt: PremiumReceipt, for userID: String) async throws {
+    func claim(_ receipt: PremiumReceipt, for userID: String) async throws {
         claiming.insert(receipt.id)
         defer { claiming.remove(receipt.id) }
         do {
@@ -209,6 +222,7 @@ final class PremiumStore: PremiumSettling, SessionObserver {
             refused.insert(receipt.id)
             await purchaser.finish(receipt)
             logger.warning(.premium, "Purchase \(receipt.id) of \(receipt.productID) refused for \(userID): \(error)")
+            if error == .premium(.notVerified) { await confirmMembership(of: userID) }
             throw error
         } catch {
             if !AppError.isCancellation(error) {
@@ -218,26 +232,44 @@ final class PremiumStore: PremiumSettling, SessionObserver {
         }
     }
 
+    /// A refusal carries no record, and the purchase that does not stand may be the one the record on show was
+    /// read from: a member on record is read again, and one whose record cannot be read is nobody's to call a
+    /// member until the next run reads it.
+    private func confirmMembership(of userID: String) async {
+        guard isPremium else { return }
+        do {
+            try await load()
+        } catch {
+            guard identity.currentUserID == userID else { return }
+            state = nil
+            stateReadAt = nil
+            logger.warning(.premium, "Premium of \(userID) unknown: not read again after a refused purchase: \(error)")
+        }
+    }
+
     private func apply(_ answer: PremiumState, for userID: String) {
         guard identity.isStillCaller(userID, orDrop: "Premium state", logger: logger) else { return }
         state = answer
+        stateReadAt = now()
     }
 
-    /// The store account's subscriptions that were bought for this caller and not refused in this launch.
-    private func heldReceipts(for userID: String) async -> [PremiumReceipt] {
+    /// The store account's subscriptions that were not refused in this launch, the ones bought for this caller
+    /// first: theirs is the answer that matters, and it is asked before any that may be somebody else's.
+    func heldReceipts(for userID: String) async -> [PremiumReceipt] {
         let token = AccountToken.token(for: userID)
-        return await purchaser.receipts().filter { $0.accountToken == token && !refused.contains($0.id) }
+        let held = await purchaser.receipts().filter { !refused.contains($0.id) }
+        return held.filter { $0.accountToken == token } + held.filter { $0.accountToken != token }
     }
 
     /// Whether the backend's record already runs as long as `receipt` says, to the second: the backend keeps
     /// whole seconds, and a store's date may carry more.
-    private func reflects(_ receipt: PremiumReceipt) -> Bool {
+    func reflects(_ receipt: PremiumReceipt) -> Bool {
         guard let subscription = state?.subscription, let expires = receipt.expires else { return false }
         return subscription.expiresAt.timeIntervalSince(expires) > -1
     }
 
     /// A refusal that the same purchase would earn again.
-    private static func isVerdict(_ error: AppError) -> Bool {
+    static func isVerdict(_ error: AppError) -> Bool {
         error == .premium(.notVerified) || error == .premium(.notYours)
     }
 }

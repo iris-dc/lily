@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The inbox without a backend: the fixture items for whoever is signed in, a read marker kept for the run, and an
 /// accept that admits into the group mock's Climbing Buddies, enters the tournament mock's Padel Open (the private
 /// group and tournament nothing else reaches) or joins the event mock's game. Under `-mock-deleted-user` the two
@@ -7,8 +8,11 @@ import Foundation
 /// (`MockInboxFixtures.bookingNotices`), which answer nothing and open a pane, and files, on each read of a
 /// page, what that world has earned the caller since (`MockCoachingNotices`): a request that reached its start
 /// unanswered, and what the other person took back. A notice filed that way is not sent: it does not arrive
-/// live, so the inbox shows it from its next read.
+/// live, so the inbox shows it from its next read. A page leaves out what a person the caller blocked sent, and
+/// carries it again once the block is lifted.
 final class MockInboxRepository: InboxRepository {
+    /// Who the caller has blocked; the moderation mock's list, set once the world is built.
+    var blockedUsers: () -> Set<String> = { [] }
     private var items: [InboxItem]
     private var lastReadID: String?
     /// The once keys of the notices filed from the coaches world, and how many there are, for their ids.
@@ -51,7 +55,9 @@ final class MockInboxRepository: InboxRepository {
     func page(before itemID: String?, limit: Int) async throws -> InboxPage {
         try requireUser()
         fileCoachingNotices()
-        let earlier = itemID.map { before in items.filter { $0.id < before } } ?? items
+        let blocked = blockedUsers()
+        let visible = items.filter { item in item.counterpartUserID.map { !blocked.contains($0) } ?? true }
+        let earlier = itemID.map { before in visible.filter { $0.id < before } } ?? visible
         let page = Array(earlier.suffix(limit))
         let hasMore = earlier.count > limit
         logger.debug(.inbox, "Mock inbox page served (\(page.count) items)")
@@ -107,6 +113,7 @@ final class MockInboxRepository: InboxRepository {
     /// What the invite lets the caller into; `entering` is false on a replay, which enters nobody twice.
     private func admittance(for item: InboxItem, entering: Bool) async throws -> InviteAcceptance {
         if let invite = item.invite {
+            if entering, !senderMayStillInvite(invite) { throw AppError.inviteExpired }
             let group = try groups.admit(id: invite.groupId)
             if entering { logger.info(.inbox, "Mock invite \(item.id) accepted into group \(group.id)") }
             return InviteAcceptance(item: item, group: group)
@@ -124,6 +131,15 @@ final class MockInboxRepository: InboxRepository {
         }
         if entering { logger.info(.inbox, "Mock invite \(item.id) accepted into tournament \(invite.tournamentId)") }
         return InviteAcceptance(item: item, tournament: try tournaments.invited(invite.tournamentId))
+    }
+
+    /// Like the backend: an invite is good only while its sender could still send it, a live member of the group
+    /// who is an admin or its owner, or any member while members may invite.
+    private func senderMayStillInvite(_ invite: InvitePayload) -> Bool {
+        guard let group = groups.find(invite.groupId),
+              let sender = groups.roster(of: invite.groupId).first(where: { $0.userId == invite.inviterUserId }),
+              sender.role != .banned else { return false }
+        return sender.role.isAdmin || group.membersCanInvite
     }
 
     /// The invite behind an id; a reminder or an unknown id is nothing to answer (`INBOX_ITEM_NOT_FOUND`).
@@ -158,3 +174,4 @@ final class MockInboxRepository: InboxRepository {
         guard identity.currentUserID != nil else { throw AppError.sessionExpired }
     }
 }
+#endif

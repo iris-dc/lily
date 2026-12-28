@@ -35,6 +35,10 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
 - **2026-12-24.** `InstantWindow.isKept(_ instant: Date, stored: Date?) -> Bool` and
   `func pickerEarliest(now: Date) -> Date` [`lily/Core/Validation/InstantWindow.swift:InstantWindow`].
 
+- **2026-12-26.** `String.showsNothing: Bool`, `String.breaksItsLine: Bool`, `String.asName: String`,
+  `String.nonBlankName: String?`; `Unicode.Scalar.breaksALine`, `Unicode.Scalar.showsNothing`
+  [`lily/Core/Validation/String+Name.swift:String.asName`].
+
 ## Invariants
 
 - `isValidEmail` trims the input (`String.trimmed`, `lily/Core/Foundation`) and then requires: no whitespace or
@@ -93,6 +97,23 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
   `earliest(now:) + AppConfig.TimeWindow.pickerMargin`: where a picker for an instant that may lie in the past
   begins, so its first time passes a check made minutes later.
 
+- **2026-12-25** (XA-03). `CredentialsValidator.isValidEmail` reads the trimmed address scalar by scalar: no white
+  space; exactly one `@`; a local part of at most `AppConfig.Auth.emailLocalPartMaxLength` UTF-16 units made of
+  atoms between single dots, none empty, each scalar an ASCII letter or digit, one of `emailAtomMarks`, a
+  hyphen, or within `emailWideScalars`; a domain of at most `emailDomainMaxLength` units with at least two
+  labels between single dots, none empty or over `emailLabelMaxLength`, the same scalars with a hyphen never
+  first or last. That is Hibernate Validator's rule for `@Email` less three things it takes and the app refuses
+  on purpose (white space inside quotes, a quoted local part, a domain without a dot or in brackets). This
+  supersedes "an address that passes here is never a 400 at the contact form" as it stood: what only the
+  backend's IDNA tables decide of a label outside ASCII is not judged here
+  (`lily/Core/Validation/CredentialsValidator.swift:CredentialsValidator.isValidEmail`).
+
+- **2026-12-26.** `asName` drops every scalar in `AppConfig.Texts.lineBreakers`, trims the ends (`trimmed`) and answers
+  `""` for a name that shows nothing; a scalar shows nothing when its general category is Zs, Zl, Zp, Cc, Cf,
+  Mn or Me, or it is in `AppConfig.Texts.blanks`. A joiner inside an emoji, a variation selector after a
+  letter and a zero-width space inside a name stay [`lily/Core/Validation/String+Name.swift:String.asName`,
+  `lily/Core/Validation/String+Name.swift:Unicode.Scalar.showsNothing`].
+
 ## Side Effects
 
 - None (pure functions).
@@ -111,3 +132,12 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
 
 - **2026-12-24.** `InstantWindowTests.aStoredInstantOutsideTheKeptRangeIsNotKept`,
   `aPickerBeginsALittleInsideTheFormsWindow`.
+
+- **2026-12-25.** `CredentialsValidatorTests` (`refusesWhatTheBackendsValidatorRefuses`, 32 addresses each put to
+  Hibernate Validator 9.1.3's `AbstractEmailValidator`; `acceptsWhatTheBackendsValidatorTakes`, 21;
+  `refusesWhatOnlyAMailServerWouldWrite`, 5; `aDomainIsCappedAsTheBackendCapsIt`,
+  `aLocalPartIsCappedAtSixtyFourUnitsAsTheBackendCountsThem`).
+
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Validation/TextRulesOracleTests.swift` (4; every scalar
+  against Laurel's three tables, U+1171E excepted by name: a nonspacing mark in Unicode 15.0, a spacing one on
+  the device), `lilyTests/Validation/NameRuleTests.swift` (12). Not proven here: Laurel's answer on the wire.

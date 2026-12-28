@@ -143,17 +143,9 @@ extension ContractSamples {
     "sound":"default","thread-id":"reminders"},"kind":"booking_reminder","recipientRole":"coach",\#
     "bookingId":"b00c1e00-0000-4000-8000-000000000001"}
     """#
-    /// The body of `409 OFFER_CHANGED`.
-    static let offerChangedRefusal = #"""
-    {"code":"OFFER_CHANGED","message":"This offer has changed; check it and ask again"}
-    """#
     /// The body of `409 DISPLAY_NAME_REQUIRED`, what `PUT /api/me/coach` answers a caller under the default name.
     static let displayNameRequiredRefusal = #"""
     {"code":"DISPLAY_NAME_REQUIRED","message":"Set your display name before you save a coach profile"}
-    """#
-    /// The body of `404 REVIEW_NOT_FOUND`.
-    static let reviewNotFoundRefusal = #"""
-    {"code":"REVIEW_NOT_FOUND","message":"No review with id 01ARYZ6S41TSV4RRFFQ69G5FAV"}
     """#
 
     /// A sample read as plain JSON, so a test compares the wire's keys and values with what the app encodes.

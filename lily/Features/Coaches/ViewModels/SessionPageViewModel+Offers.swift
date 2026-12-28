@@ -35,9 +35,9 @@ extension SessionPageViewModel {
     /// that answers after the page was left, or after the caller's session, opens nothing.
     func message() async {
         guard let booking else { return }
-        let asked = places.stand()
-        guard let conversation = await messaging.conversation(for: booking, as: role),
-              places.stillStands(asked, orDrop: "The conversation about booking \(bookingID)") else { return }
-        onConversation(conversation)
+        let conversation = await places.conversation("The conversation about booking \(bookingID)") {
+            await messaging.conversation(for: booking, as: role)
+        }
+        if let conversation { onConversation(conversation) }
     }
 }

@@ -37,6 +37,7 @@ struct CoachesTab: View {
                 }
         }
         .animatesTabBar(depth: navigation.coachesPath.count)
+        .pushesByValue(onto: $navigation.coachesPath)
         // A landing that left pages behind gets a new stack, whose root comes up at rest under a large title;
         // the bar's fade goes with it, since a bar hidden by the old stack stays hidden under a fade that is kept.
         .id(navigation.coachesStack)
@@ -68,6 +69,8 @@ struct CoachesTab: View {
     }
 }
 
+#if DEBUG
 #Preview {
     CoachesTab(dependencies: .makeMock())
 }
+#endif

@@ -204,8 +204,9 @@ nonisolated enum MatchOutcome: Hashable, Sendable {
     case won, lost, drew, undecided
 }
 
-/// A match's time and place, as `PUT .../schedule` takes them; both absent clears the schedule.
-nonisolated struct MatchSchedule: Hashable, Codable, Sendable {
+/// A match's time and place, as `PUT .../schedule` takes them; both absent clears the schedule. Never on the wire
+/// itself: the body is `MatchSchedulePayload`, the answer a `TournamentMatch`.
+nonisolated struct MatchSchedule: Hashable, Sendable {
     let scheduledAt: Date?
     let location: EventLocation?
 

@@ -180,6 +180,7 @@ private extension TypePickerSize {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var query = ""
     @Previewable @State var chosen: Set<EventType> = [.padel]
@@ -194,3 +195,4 @@ private extension TypePickerSize {
         }
     }
 }
+#endif

@@ -27,12 +27,21 @@ nonisolated extension AppConfig {
         /// The most coaches one list answer carries (`list-limit`).
         static let listLimit = 50
         static let reviewsPageSize = 20
+        /// How far a list card's next free start may trail a booking just made (Laurel's
+        /// `coaches.next-free-hint-ttl`): for that long the start a coach's page read stands on the card.
+        static let nextFreeHintLifetime: TimeInterval = .minute
         /// How long after a session's end its booker may review it (`review-window`).
         static let reviewWindow: TimeInterval = 90 * .day
         /// The requests one person may have waiting for an answer at once (`max-pending-per-booker`).
         static let maxPendingPerBooker = 10
         /// The requests one person may make within a day, whatever became of them (`max-requests-per-day`).
         static let maxRequestsPerDay = 20
+        /// The new times one side may propose for one booking within a day, whatever became of them
+        /// (`max-proposals-per-day`); the next is a 429 that names the wait.
+        static let maxProposalsPerDay = 3
+        /// How many pages of reviews one ask follows while a page brings no review and names a next one: the
+        /// backend leaves out a person's earlier reviews of the coach after it has read them.
+        static let reviewPagesPerAsk = 3
         /// How long a request that was declined, or withdrawn before an answer, stays on the lists
         /// (`request-retention`).
         static let requestRetention: TimeInterval = 7 * .day

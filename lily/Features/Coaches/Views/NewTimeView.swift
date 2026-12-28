@@ -4,7 +4,9 @@ import SwiftUI
 /// moved and the time it has now, then the starts the booking could move to on the week grid the booking flow
 /// has (`CoachStartsPicker`), from the week the session stands in. The pinned bar spells the chosen start and
 /// proposes it; the view model leaves the page by the tab's path once the proposal landed, or once the booking
-/// can take no new time any more. The view model decides what is on screen; this draws it and keeps it loaded.
+/// can take no new time any more. The view model decides what is on screen; this draws it and keeps it loaded:
+/// on its first appearance, for another week, after every change to anything of coaches, and each time the app
+/// is on the page again.
 struct NewTimeView: View {
     @State private var viewModel: NewTimeViewModel
 
@@ -35,9 +37,10 @@ struct NewTimeView: View {
                 Task { await viewModel.propose() }
             }
         }
-        // Another week and every change to anything of coaches ask for the starts on screen. The reads are the
-        // view model's: a move cancels none of them, and the page leaving the screen ends them.
-        .task(id: viewModel.loadKey) { await viewModel.load() }
+        // Another week, every change to anything of coaches and the scene active again ask for the starts on
+        // screen; the view model reads what is not good any more. The reads are the view model's: a move
+        // cancels none of them, and the page leaving the screen ends them.
+        .taskWhileActive(for: viewModel.loadKey) { await viewModel.load() }
         .onDisappear { viewModel.endReads() }
     }
 
@@ -61,6 +64,7 @@ struct NewTimeView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -71,3 +75,4 @@ struct NewTimeView: View {
         }
     }
 }
+#endif

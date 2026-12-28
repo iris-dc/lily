@@ -14,6 +14,7 @@ struct PlaceDetailField: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var detail = ""
     NavigationStack {
@@ -22,3 +23,4 @@ struct PlaceDetailField: View {
         }
     }
 }
+#endif

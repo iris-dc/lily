@@ -80,3 +80,14 @@ init(tournaments: any TournamentRepository,
 - The caller's check (2026-12-18): `AwaitedAnswerCallerTests.aTournamentFetchedForAReminderOpensOnlyForTheCallerWhoTapped`
   (`lilyTests/Navigation/AwaitedAnswerCallerTests.swift`); `TournamentOpenerTests` builds the opener over a
   `ShellPlaceKeeper`. The merge gate of 2026-12-18.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `TournamentOpener.init(tournaments:navigation:places:cache:errorCenter:logger:)`
+  [`lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener`].
+- Invariants: the detail fetched for the name is stored in the `TournamentDetailCache` before the push, for the
+  caller who tapped alone (after `isStillCaller`), so the pushed screen draws whole at once; the screen still
+  reads once on its first appearance.
+- Side Effects: one cache write per opened tournament.
+- Verification: `lilyTests/Tournaments/TournamentOpenerTests.swift` (+1),
+  `lilyTests/Navigation/AwaitedAnswerCallerTests.swift` (written, not run).

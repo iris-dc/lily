@@ -10,13 +10,16 @@ struct EventPermissionsTests {
 
     private var upcoming: Date { now.addingTimeInterval(3_600) }
 
+    /// Neither the chat nor an invite.
+    private let nothing = EventPermissions(canOpenChat: false, canInvite: false)
+
     private func permissions(for event: SportEvent, as userID: String?, chatEnabled: Bool = true) -> EventPermissions {
         EventPermissions(event: event, userID: userID, now: now, chatEnabled: chatEnabled)
     }
 
     @Test func aGuestGetsNothing() {
         let event = SportEvent.fixture(startsAt: upcoming, hostUserId: me, isJoined: true)
-        #expect(permissions(for: event, as: nil) == .none)
+        #expect(permissions(for: event, as: nil) == nothing)
     }
 
     @Test func chatIsForTheHostAndParticipantsWhileTheFlagIsOn() {
@@ -44,7 +47,7 @@ struct EventPermissionsTests {
     @Test func aStartedGamesOutsiderIsOfferedNothing() {
         let joined = permissions(for: .fixture(startsAt: upcoming, isJoined: true), as: me)
         #expect(joined.canOpenChat && joined.canInvite)
-        #expect(permissions(for: .fixture(startsAt: now), as: me) == .none, "a started game's outsider")
+        #expect(permissions(for: .fixture(startsAt: now), as: me) == nothing, "a started game's outsider")
     }
 
     /// From the room's own chat the detail offers no way back into it; invites stand, and standalone keeps the chat.
@@ -57,7 +60,7 @@ struct EventPermissionsTests {
                                        now: now,
                                        chatEnabled: true,
                                        context: .fromChat)
-        #expect(started == .none, "no chat from the chat and no invites after the start: nothing to offer")
+        #expect(started == nothing, "no chat from the chat and no invites after the start: nothing to offer")
         #expect(permissions(for: event, as: me).canOpenChat, "standalone keeps the chat")
     }
 }

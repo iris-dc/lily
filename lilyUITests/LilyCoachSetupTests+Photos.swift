@@ -1,8 +1,7 @@
 import XCTest
 
 /// A coach's own photos, as the mock coach (`-mock-coach`), with the library's pick stood in for: the page behind
-/// the profile editor's row, and the step of the become-a-coach flow. A test in an extension is discovered only
-/// when `@objc`.
+/// the profile editor's row, and the step of the become-a-coach flow.
 extension LilyCoachSetupTests {
     /// The row leads to ten places. Two photos are added one after the other, the second is made the cover from
     /// its menu, and one is removed; the bar counts the places taken.

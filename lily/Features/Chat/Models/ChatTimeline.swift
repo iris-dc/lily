@@ -21,7 +21,8 @@ nonisolated enum ChatTimeline {
 
     /// One room's rows, kept until their inputs change: the transcript's body runs once a frame while a row arrives
     /// (every pin writes its scroll position), and rebuilding an unchanged timeline each time was the chat's one
-    /// avoidable per-frame cost (2026-11-13: 136 builds over an open-send-keyboard pass, a handful with the memo).
+    /// avoidable per-frame cost (over a hundred builds across one open, send and keyboard pass, a handful with
+    /// the memo).
     struct Memo {
         private var input: Input?
         private var cached: [ChatRow] = []

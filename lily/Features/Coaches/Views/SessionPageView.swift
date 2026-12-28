@@ -15,21 +15,9 @@ import SwiftUI
 struct SessionPageView: View {
     @State private var viewModel: SessionPageViewModel
     @State private var isAddingToCalendar = false
-    @Environment(\.scenePhase) private var scenePhase
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.Coaches.SessionPage
-
-    /// What one run of the page's task is for: a change to anything of coaches, or the scene active again. The
-    /// model decides whether the run reads.
-    private struct Occasion: Hashable {
-        let version: Int
-        let isActive: Bool
-    }
-
-    private var occasion: Occasion {
-        Occasion(version: dependencies.coachChanges.version, isActive: scenePhase == .active)
-    }
 
     init(viewModel: SessionPageViewModel, dependencies: AppDependencies) {
         _viewModel = State(initialValue: viewModel)
@@ -38,7 +26,6 @@ struct SessionPageView: View {
 
     var body: some View {
         @Bindable var viewModel = viewModel
-        let occasion = occasion
         return LoaderScreen(title: Copy.title, phase: viewModel.phase, gone: gone, failed: failed) {
             if let booking = viewModel.booking {
                 // The system redraws the page at the start of each minute; the page runs no timer of its own.
@@ -52,10 +39,9 @@ struct SessionPageView: View {
                 }
             }
         }
-        .task(id: occasion) {
-            guard occasion.isActive else { return }
-            await viewModel.loadIfStale()
-        }
+        // One run for every change to anything of coaches, and for the scene active again; the model decides
+        // whether the run reads.
+        .taskWhileActive(for: dependencies.coachChanges.version) { await viewModel.loadIfStale() }
         .sheet(isPresented: $isAddingToCalendar) {
             if let draft = viewModel.calendarDraft {
                 dependencies.calendarEditor.editor(for: draft)
@@ -67,16 +53,7 @@ struct SessionPageView: View {
             }
             ApproveInviteSheet(viewModel: invite, errorCenter: dependencies.errorCenter)
         }
-        .alert(item: $viewModel.confirmation,
-               title: { question(for: $0).title },
-               actions: { confirmation in
-                   let asked = question(for: confirmation)
-                   Button(asked.confirm, role: .destructive) {
-                       Task { await viewModel.confirm(confirmation) }
-                   }
-                   Button(asked.keep, role: .cancel) {}
-               },
-               message: { Text(question(for: $0).message) })
+        .asks($viewModel.confirmation, in: { $0.question(as: viewModel.role) }, confirm: { await viewModel.confirm($0) })
     }
 
     /// The bookings route's copy for a booking that is not there for the caller.
@@ -87,57 +64,11 @@ struct SessionPageView: View {
 
     /// The popup said what went wrong; the screen offers the retry, which gives way to the wait while it runs.
     private var failed: EmptyStateView {
-        .loadFailed(title: ErrorMessageMapper.message(for: .bookingsUnavailable).title,
-                    message: AppBranding.Groups.loadFailedMessage,
-                    actionTitle: AppBranding.Groups.tryAgain) {
-            Task { await viewModel.retry() }
-        }
-    }
-
-    /// The centred question before a write that cannot be taken back, in the words the cards ask it with: the
-    /// coach is told when the person who booked cancels a session or withdraws a request, that person when the
-    /// coach cancels or declines. A proposed time's decline says who is told, and with its withdrawal that the
-    /// session keeps its time.
-    private func question(for confirmation: SessionConfirmation) -> Question {
-        typealias Dashboard = AppBranding.Coaches.Dashboard
-        typealias NewTime = AppBranding.Coaches.NewTime
-        switch confirmation {
-        case .cancelSession:
-            return cancelQuestion(.session)
-        case .cancelRequest:
-            return cancelQuestion(.request)
-        case .declineRequest:
-            return Question(title: Dashboard.declineTitle,
-                            confirm: Dashboard.decline,
-                            keep: Dashboard.keepRequest,
-                            message: Dashboard.answerMessage)
-        case .declineProposal:
-            return Question(title: NewTime.declineTitle,
-                            confirm: NewTime.decline,
-                            keep: NewTime.notNow,
-                            message: NewTime.declineMessage(tellingTheCoach: viewModel.role != .coach))
-        case .withdrawProposal:
-            return Question(title: NewTime.withdrawTitle,
-                            confirm: NewTime.withdraw,
-                            keep: NewTime.notNow,
-                            message: NewTime.withdrawMessage)
-        }
-    }
-
-    /// A cancel's question is the cards' own, built where theirs is.
-    private func cancelQuestion(_ cancel: SessionCancel) -> Question {
-        let asked = SessionCancelQuestion(for: cancel, as: viewModel.role)
-        return Question(title: asked.title, confirm: asked.confirmTitle, keep: asked.keepTitle, message: asked.message)
-    }
-
-    private struct Question {
-        let title: String
-        let confirm: String
-        let keep: String
-        let message: String
+        .loadFailed(for: .bookingsUnavailable) { await viewModel.retry() }
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let destination = SessionDestination(bookingID: MockCoachFixtures.callerUpcomingBookingID, role: .booker)
@@ -145,3 +76,4 @@ struct SessionPageView: View {
         SessionPageView(viewModel: dependencies.makeSessionPageViewModel(for: destination), dependencies: dependencies)
     }
 }
+#endif

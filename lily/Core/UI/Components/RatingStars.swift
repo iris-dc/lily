@@ -96,6 +96,7 @@ struct RatingLine: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -106,3 +107,4 @@ struct RatingLine: View {
         .padding()
     }
 }
+#endif

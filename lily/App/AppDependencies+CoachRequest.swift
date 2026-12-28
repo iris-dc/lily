@@ -47,6 +47,7 @@ extension AppDependencies {
                                errorCenter: errorCenter,
                                messaging: makeSessionMessenger(),
                                logger: logger,
+                               stay: { [stays] in stays.current },
                                sheet: requestSheet)
     }
 }

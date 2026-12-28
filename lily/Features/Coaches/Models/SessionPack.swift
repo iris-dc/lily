@@ -9,8 +9,8 @@ import Foundation
 nonisolated struct SessionPack: Identifiable, Hashable, Codable, Sendable {
     let id: String
     private(set) var coachId: String
+    /// A coach who is gone takes their packs along, so no pack names a deleted coach.
     let coachName: String
-    let coachDeleted: Bool?
     private(set) var bookerId: String
     let bookerName: String
     let bookerDeleted: Bool?
@@ -39,7 +39,6 @@ nonisolated struct SessionPack: Identifiable, Hashable, Codable, Sendable {
         self.id = id
         coachId = coach.id
         coachName = coach.displayName
-        coachDeleted = coach.deleted
         self.bookerId = bookerId
         self.bookerName = bookerName
         bookerDeleted = nil
@@ -52,10 +51,8 @@ nonisolated struct SessionPack: Identifiable, Hashable, Codable, Sendable {
         self.createdAt = createdAt
     }
 
-    var isCoachDeleted: Bool { coachDeleted ?? false }
     var isBookerDeleted: Bool { bookerDeleted ?? false }
-    /// The names every row shows: the localized "Deleted user" once the account behind one is gone.
-    var shownCoachName: String { Tombstone.displayName(coachName, deleted: coachDeleted) }
+    /// The name every row shows of the person who asked: the localized "Deleted user" once their account is gone.
     var shownBookerName: String { Tombstone.displayName(bookerName, deleted: bookerDeleted) }
     /// The pack as an offer lists one: its count and its price.
     var terms: OfferPack { OfferPack(sessions: sessions, price: price) }
@@ -97,7 +94,7 @@ nonisolated struct SessionPack: Identifiable, Hashable, Codable, Sendable {
     func counterpart(for role: BookingRole) -> SessionCounterpart {
         role == .coach
             ? SessionCounterpart(id: bookerId, name: shownBookerName, isDeleted: isBookerDeleted)
-            : SessionCounterpart(id: coachId, name: shownCoachName, isDeleted: isCoachDeleted)
+            : SessionCounterpart(id: coachId, name: coachName, isDeleted: false)
     }
 
     /// Whether `booking` is a session of this pack.

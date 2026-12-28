@@ -77,60 +77,24 @@ struct CreateEventViewModelTests {
         #expect(harness.logger.messages(in: .location, at: .debug).count == 1)
     }
 
-    /// Only a name typed: the spot is geocoded from it on submit, so the game lands where the name says ("Gdansk" shows
-    /// to people around Gdansk) and the sent draft carries it.
-    @Test func aNameAloneIsGeocodedIntoTheSpotOnSubmit() async throws {
-        let harness = CreateEventHarness(locationService: MockLocationService(coordinate: nil))
-        harness.completeDraft()
-        harness.viewModel.draft.coordinate = nil
-        let gdansk = Coordinate(latitude: 54.352, longitude: 18.6466)
-        harness.geocoder.coordinateResult = gdansk
-
-        await harness.viewModel.submit()
-
-        #expect(harness.geocoder.geocodedNames == [harness.viewModel.draft.trimmedLocationName])
-        #expect(harness.viewModel.draft.coordinate == gdansk, "the resolved spot stays on the draft")
-        let sent = try #require(harness.repository.createdDrafts.first)
-        #expect(sent.coordinate == gdansk)
-        #expect(harness.created.count == 1 && harness.errorCenter.current == nil)
-    }
-
-    /// A name the geocoder cannot place: the popup says so, nothing is sent, the draft stays for a correction.
-    @Test func aNameTheGeocoderCannotPlaceIsRefusedBeforeTheSend() async {
-        let harness = CreateEventHarness(locationService: MockLocationService(coordinate: nil))
-        harness.completeDraft()
-        harness.viewModel.draft.coordinate = nil
-        harness.geocoder.coordinateResult = nil
-
-        await harness.viewModel.submit()
-
-        #expect(harness.errorCenter.current?.error == .placeNotFound)
-        #expect(harness.repository.createdDrafts.isEmpty && harness.created.isEmpty)
-        #expect(harness.viewModel.createdEvent == nil && !harness.viewModel.isSubmitting)
-        #expect(harness.viewModel.canSubmit, "the draft stays for a correction")
-    }
-
-    /// Round 5 gates the old proposal-override off: a typed name that was never chosen cannot be sent at all, and a
-    /// spot picked on the map stays whatever is typed.
+    /// A typed name that was never chosen cannot be sent at all, and a spot picked on the map goes out as it is,
+    /// whatever is typed beside it: nothing is looked up for a place that has both halves.
     @Test func anUnchosenTypedNameIsRefusedAndAPickedSpotStays() async throws {
         let harness = CreateEventHarness()
         harness.completeDraft()
         harness.viewModel.draft.spotPickedOnMap = false
-        let gdansk = Coordinate(latitude: 54.352, longitude: 18.6466)
-        harness.geocoder.coordinateResult = gdansk
 
         #expect(harness.viewModel.issues == [.placeNotChosen] && !harness.viewModel.canSubmit)
         await harness.viewModel.submit()
-        #expect(harness.repository.createdDrafts.isEmpty && harness.geocoder.geocodedNames.isEmpty)
+        #expect(harness.repository.createdDrafts.isEmpty)
 
         let picked = CreateEventHarness()
         picked.completeDraft()
-        picked.geocoder.coordinateResult = gdansk
 
         await picked.viewModel.submit()
 
         let kept = try #require(picked.repository.createdDrafts.first)
-        #expect(kept.coordinate == AppConfig.Location.mockCenter && picked.geocoder.geocodedNames.isEmpty)
+        #expect(kept.coordinate == AppConfig.Location.mockCenter && picked.geocoder.reversedCoordinates.isEmpty)
     }
 
     /// Only a spot picked: the place is named after it on submit; a name the geocoder does not know falls back to the

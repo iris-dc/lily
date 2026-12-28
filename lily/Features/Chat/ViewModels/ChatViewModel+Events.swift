@@ -3,8 +3,10 @@ import Foundation
 /// The system rows' facade for `SystemMessageRow`, over `systemRows`; a game that cannot be opened reaches the popup
 /// from here. Copying and whether the caller may delete a message are the room's own.
 extension ChatViewModel {
+    /// A pin's note names what was pinned; once that message is gone here, the note says so in its place.
     func systemText(for message: ChatMessage) -> String {
-        systemRows.text(for: message)
+        let originalGone = message.replyTo.map(quoteIsDeleted) ?? false
+        return systemRows.text(for: originalGone ? message.withholdingQuotedWords() : message)
     }
 
     func loadLinkedContent(for message: ChatMessage) async {
@@ -35,6 +37,13 @@ extension ChatViewModel {
     func copy(_ message: ChatMessage) {
         guard let text = message.text else { return }
         pasteboard.copy(text)
+    }
+
+    /// The words of a message that was not sent, to be sent another way: a bubble that can send nothing again
+    /// (the room refuses what it carries, or its files are gone) can only be deleted otherwise.
+    func copyWords(of message: PendingMessage) {
+        guard !message.text.isEmpty else { return }
+        pasteboard.copy(message.text)
     }
 
     /// The sender and the group's admins may delete; a tombstone has nothing left to delete.

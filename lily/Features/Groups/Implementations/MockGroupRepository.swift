@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Fixture groups with in-memory memberships and rosters, for previews, UI tests and `-mock-events` runs. The caller
 /// is whoever `identity` names at the moment of the call; the fixture memberships are theirs.
 final class MockGroupRepository: GroupRepository {
@@ -9,11 +10,20 @@ final class MockGroupRepository: GroupRepository {
     var rosters: [String: [GroupMember]]
     /// Conversations the caller cleared (`MockChatRepository.clearHistory`): out of Mine until a new line arrives.
     var hiddenConversationIDs: Set<String> = []
+    /// Whom the caller blocked (the moderation mock's list): the conversation with them is out of Mine, as on the
+    /// backend.
+    var blockedUsers: () -> Set<String> = { [] }
+    /// When the game behind an event's room starts, by room id, for the rooms the event mock registered: the
+    /// backend lists a game's room among the caller's only until the game is `mineGameRoomsWindow` over.
+    var gameStarts: [String: Date] = [:]
     /// The mock world's bucket, where the caller's own photo is read for their row in a roster.
     var photos = MockPhotoStore()
     /// The draft behind each group made here, by client id: Laurel compares a repeated create with what it stored and
     /// refuses other details under the same id.
     private var drafts: [String: GroupDraft] = [:]
+    /// Told, each in turn, the id of a private group the caller just left: the event mock takes them out of its
+    /// games and the tournament mock out of its tournaments, as the backend's departure pass does.
+    var onPrivateDeparture: [(String) -> Void] = []
     let identity: any IdentityProvider
     let logger: any Logging
     let now: () -> Date
@@ -33,7 +43,11 @@ final class MockGroupRepository: GroupRepository {
         logger.debug(.groups, "Mock groups served for \(scope == .mine ? "mine" : "discover")")
         switch scope {
         case .mine:
-            let mine = groups.filter { !$0.isDeleted && $0.isMember && !hiddenConversationIDs.contains($0.id) }
+            let blocked = blockedUsers()
+            let mine = groups.filter {
+                !$0.isDeleted && $0.isMember && !hiddenConversationIDs.contains($0.id) && isListedInMine($0)
+                    && !($0.counterpart.map { blocked.contains($0.userId) } ?? false)
+            }
             return Page(items: mine.sorted(by: SportGroup.mineOrder))
         case .discover(_, let type):
             return discover(prefix: scope.searchPrefix, type: type, near: position)
@@ -102,16 +116,19 @@ final class MockGroupRepository: GroupRepository {
         try requireGroupOrChatRoute(group)
         guard role != .owner else { throw AppError.ownerCannotLeave }
         logger.info(.groups, "Left group \(id)")
-        return store(group.dropping())
+        let left = store(group.dropping())
+        if group.isCommunity, !group.isPublic { onPrivateDeparture.forEach { $0(id) } }
+        return left
     }
 
     func remove(id: String, userID: String) async throws -> SportGroup {
         if userID == identity.currentUserID { return try await leave(id: id) }
         let group = try readable(id)
         let target = try other(userID, in: group)
-        guard GroupAccess(group: group, userID: identity.currentUserID).canRemove(target.role) else {
-            throw AppError.insufficientRole
-        }
+        let access = GroupAccess(group: group, userID: identity.currentUserID)
+        // A banned row is the bans route's to lift: whoever may remove at all is told so, as the backend tells them.
+        if target.role == .banned, access.canRemove(.member) { throw AppError.memberBanned }
+        guard access.canRemove(target.role) else { throw AppError.insufficientRole }
         rosters[id]?.removeAll { $0.userId == userID }
         return store(group.dropping(group.membership))
     }
@@ -120,6 +137,8 @@ final class MockGroupRepository: GroupRepository {
         let group = try readable(id)
         let target = try other(userID, in: group)
         let access = GroupAccess(group: group, userID: identity.currentUserID)
+        // A ban of somebody banned already changes nothing and answers the row, as the backend does.
+        if role == .banned, target.role == .banned, access.canBan(.member) { return target }
         guard role == .banned ? access.canBan(target.role) : access.canChangeRoles else { throw AppError.insufficientRole }
         if role == .banned, target.role != .banned {
             store(group.dropping(group.membership))
@@ -159,37 +178,6 @@ final class MockGroupRepository: GroupRepository {
         guard group.role?.isAdmin == true else { throw AppError.insufficientRole }
         try requireGroupRoute(group)
         rosters[id]?.removeAll { $0.userId == userID && $0.role == .banned }
-    }
-
-    /// The caller's read marker, monotonic like the backend's, and the membership's `hasUnread` recomputed from it,
-    /// so a Mine reload shows a room read here as read. Answers where the marker stands.
-    func markRead(id: String, messageID: String) throws -> String {
-        let group = try readable(id)
-        guard let membership = group.membership else { throw AppError.notAMember }
-        let marker = max(membership.lastReadMessageId ?? "", messageID)
-        let read = GroupMembership(role: membership.role,
-                                   joinedAt: membership.joinedAt,
-                                   lastReadMessageId: marker,
-                                   hasUnread: (group.lastMessageId ?? "") > marker)
-        store(group.updatingMembership(read, memberCount: group.memberCount))
-        return marker
-    }
-
-    /// A new line in the room: the group's last message moves to it, as the backend's bookkeeping does after a
-    /// send, and the room reads unread for the caller until their marker reaches it. The backend judges that by
-    /// the two ids alone, whoever sent the line: a sender's own plain send moves no marker.
-    func noteMessage(_ message: ChatMessage, in groupID: String) {
-        guard let moved = find(groupID)?.noting(message) else { return }
-        guard let membership = moved.membership else {
-            _ = store(moved)
-            return
-        }
-        let unread = (moved.lastMessageId ?? "") > (membership.lastReadMessageId ?? "")
-        let judged = GroupMembership(role: membership.role,
-                                     joinedAt: membership.joinedAt,
-                                     lastReadMessageId: membership.lastReadMessageId,
-                                     hasUnread: unread)
-        _ = store(moved.updatingMembership(judged, memberCount: moved.memberCount))
     }
 
     private func admit(_ group: SportGroup, via: String) throws -> SportGroup {
@@ -259,3 +247,39 @@ final class MockGroupRepository: GroupRepository {
         return rank(lhs.role) != rank(rhs.role) ? rank(lhs.role) < rank(rhs.role) : lhs.joinedAt < rhs.joinedAt
     }
 }
+
+/// The chat's bookkeeping on a room: the caller's read marker and the room's last message.
+extension MockGroupRepository {
+    /// The caller's read marker, monotonic like the backend's, and the membership's `hasUnread` recomputed from it,
+    /// so a Mine reload shows a room read here as read. Answers where the marker stands.
+    func markRead(id: String, messageID: String) throws -> String {
+        let group = try readable(id)
+        guard let membership = group.membership else { throw AppError.notAMember }
+        let marker = max(membership.lastReadMessageId ?? "", messageID)
+        let read = GroupMembership(role: membership.role,
+                                   joinedAt: membership.joinedAt,
+                                   lastReadMessageId: marker,
+                                   hasUnread: (group.lastMessageId ?? "") > marker)
+        store(group.updatingMembership(read, memberCount: group.memberCount))
+        return marker
+    }
+
+    /// A new line in the room: the group's last message moves to it, as the backend's bookkeeping does after a
+    /// send, and the room reads unread for the caller until their marker reaches it. The backend judges that by
+    /// the two ids alone, whoever sent the line. Where a sender's own send moves their marker, the send does it
+    /// (`MockChatRepository.send`), not this bookkeeping.
+    func noteMessage(_ message: ChatMessage, in groupID: String) {
+        guard let moved = find(groupID)?.noting(message) else { return }
+        guard let membership = moved.membership else {
+            _ = store(moved)
+            return
+        }
+        let unread = (moved.lastMessageId ?? "") > (membership.lastReadMessageId ?? "")
+        let judged = GroupMembership(role: membership.role,
+                                     joinedAt: membership.joinedAt,
+                                     lastReadMessageId: membership.lastReadMessageId,
+                                     hasUnread: unread)
+        _ = store(moved.updatingMembership(judged, memberCount: moved.memberCount))
+    }
+}
+#endif

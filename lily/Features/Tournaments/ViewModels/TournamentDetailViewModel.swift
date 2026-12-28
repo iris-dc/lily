@@ -35,6 +35,8 @@ final class TournamentDetailViewModel {
     let identity: any IdentityProvider
     let logger: any Logging
     let now: () -> Date
+    /// The stay of the app a read is stamped with (`AppStays`).
+    let stay: () -> Int
     let pushOptIn: any PushOptIn
     private let errorCenter: ErrorCenter
     /// The detail last shown for this tournament, or fetched ahead for it: the first frame's hint, kept current here.
@@ -42,13 +44,18 @@ final class TournamentDetailViewModel {
     private let onChange: @MainActor (Tournament) -> Void
     /// Read by the `+Actions` file: the chat opener fetches the room, and its chat is pushed in place.
     let roomOpener: RoomChatOpener
+    /// Told when the caller leaves the chat of a started tournament, so the room goes everywhere on this device.
+    let rooms: any RoomEnding
+    /// What the `+Room` file knows of that chat beyond what Mine holds.
+    var room = TournamentRoomState()
     private let recorder: any InteractionRecorder
     private let gate: WriteGate
     /// `openChat`'s gate: the unanswerable room is its one expected refusal, warning-logged; `isTournamentRefusal` is untouched.
     private let chatGate: WriteGate
     /// Tournament changes made anywhere; the screen reloads when it moved past the version it last agreed with.
-    private let changes: ChangeTracker
-    private var acknowledgedVersion: Int?
+    let changes: ChangeTracker
+    /// What the detail on screen was last read or asked for; the `+Freshness` file decides by it when to read again.
+    var acknowledged: ReadStamp?
     /// Written by the `+Actions` file: the first-frame log line goes out once per opened screen.
     @ObservationIgnored var hasAnnouncedOpening = false
     /// The backend answered this screen with the detail at least once: a later 404 then means it was deleted
@@ -68,6 +75,7 @@ final class TournamentDetailViewModel {
     init(destination: TournamentDestination,
          repository: any TournamentRepository,
          roomOpener: RoomChatOpener,
+         rooms: any RoomEnding,
          myGroups: MyGroupsStore,
          identity: any IdentityProvider,
          changes: ChangeTracker,
@@ -76,14 +84,17 @@ final class TournamentDetailViewModel {
          logger: any Logging,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
          now: @escaping () -> Date = { .now },
+         stay: @escaping () -> Int = { 0 },
          pushOptIn: any PushOptIn = NoPushOptIn(),
          cache: any TournamentDetailCache = NoOpTournamentDetailCache(),
          onChange: @escaping @MainActor (Tournament) -> Void) {
         self.destination = destination
+        self.stay = stay
         self.cache = cache
         state = Self.initialState(for: destination, cached: cache.detail(id: destination.id))
         self.repository = repository
         self.roomOpener = roomOpener
+        self.rooms = rooms
         self.myGroups = myGroups
         self.identity = identity
         self.changes = changes
@@ -123,45 +134,37 @@ final class TournamentDetailViewModel {
     /// The name shows until the detail answers.
     var name: String { tournament?.name ?? destination.name }
 
-    /// The view's one entry, re-run on every change of the tracker: the first load, and a reload whenever a tournament
-    /// changed elsewhere (a live room event, a sibling screen) since this screen last agreed with the tracker. A change
-    /// this screen made itself is acknowledged in `accept`, so it costs no second request; a gone tournament asks for
-    /// nothing more. A reload the keyed task cancelled (a push over the detail) settled nothing, so the change is
-    /// heard again on return; a reported failure stays acknowledged (Try again and the pull cover it).
-    func loadIfNeeded() async {
-        announceOpening()
-        let version = changes.version
-        guard !isGone, detail == nil || acknowledgedVersion != version else { return }
-        let previous = acknowledgedVersion
-        acknowledgedVersion = version
-        let settled = await load()
-        if !settled, acknowledgedVersion == version { acknowledgedVersion = previous }
-    }
-
     /// Fetches the detail. With `reportingFailures` a failure reaches the popup and sets `.failed` only while nothing
     /// was loaded yet, so coming back from a pushed profile never blanks the screen. The refetch after an entry write
     /// passes `false`: the fresh detail goes on to the lists through `accept`, and a failure records a change for the
     /// view's task to reload on, because the write landed and the stale control must not stay. A 404 marks the
-    /// tournament gone either way; an answer older than a write accepted meanwhile is dropped, its failure too.
+    /// tournament gone either way; an answer older than a write accepted meanwhile, or asked for by an account
+    /// that is no longer the caller's, is dropped, its failure too. A player of a started tournament is read their
+    /// place in its chat with it (`readRoom`), its organiser the removals they may take back (`readRoomRemovals`).
+    /// `askedByReader` is the pull and Try again, the reader's own ask, which the room's read is told of.
     /// Answers whether the load settled: `false` only for a cancellation while this was still the current load.
+    /// The detail it shows is stamped with what it was asked for, so a pull counts as a read like any other.
     @discardableResult
-    func load(reportingFailures: Bool = true) async -> Bool {
+    func load(reportingFailures: Bool = true, askedByReader: Bool = false) async -> Bool {
         if detail == nil { state = Self.initialState(for: destination, cached: cache.detail(id: destination.id)) }
         previewLoadFailed = false
         loadGeneration += 1
-        let generation = loadGeneration
+        let (generation, asked, caller) = (loadGeneration, occasion, identity.currentUserID)
+        var isCurrent: Bool { generation == loadGeneration && caller == identity.currentUserID }
         do {
             let fresh = try await repository.tournament(id: destination.id)
-            guard generation == loadGeneration else { return true }
-            if reportingFailures { show(fresh) } else { accept(fresh) }
+            guard isCurrent else { return true }
+            if reportingFailures { show(fresh, askedAt: asked) } else { accept(fresh) }
             decideLinkedMatch(in: fresh)
             recordViewed(fresh.tournament)
+            await readRoom(askedByReader: askedByReader)
+            await readRoomRemovals()
         } catch AppError.tournamentNotFound {
-            guard generation == loadGeneration else { return true }
+            guard isCurrent else { return true }
             logger.info(.tournaments, "Tournament \(destination.id) is not available to the caller")
             markGone()
         } catch {
-            guard generation == loadGeneration else { return true }
+            guard isCurrent else { return true }
             guard !AppError.isCancellation(error) else { return false }
             if reportingFailures { reportLoadFailure(error) } else { noteRefreshFailure(error) }
         }
@@ -190,8 +193,9 @@ final class TournamentDetailViewModel {
 
     /// A fresh detail goes on screen and into the cache; a guest's rosterless read is nobody's first frame, so it is
     /// not kept.
-    private func show(_ detail: TournamentDetail) {
+    private func show(_ detail: TournamentDetail, askedAt asked: ReadStamp) {
         state = .loaded(detail)
+        acknowledged = asked
         hasFreshAnswer = true
         if identity.currentUserID != nil { cache.store(detail) }
     }
@@ -207,15 +211,15 @@ final class TournamentDetailViewModel {
     /// change the tracker records; that version is this screen's own and needs no reload.
     func accept(_ detail: TournamentDetail) {
         loadGeneration += 1
-        show(detail)
+        show(detail, askedAt: occasion)
         onChange(detail.tournament)
-        acknowledgedVersion = changes.version
+        acknowledgeNow()
     }
 
     /// A 404 shows the empty state when the backend never answered this screen (a stale row named the tournament, a
     /// cached first frame or not). After a fresh detail it means the tournament was deleted meanwhile: the screen dismisses, its room leaves Mine and the lists behind
-    /// are told to reload; that version is this screen's own.
-    private func markGone() {
+    /// are told to reload; that version is this screen's own. A write's read-back reaches it too (`detailReadBack`).
+    func markGone() {
         loadGeneration += 1
         let wasLoaded = hasFreshAnswer
         state = .notFound
@@ -224,7 +228,7 @@ final class TournamentDetailViewModel {
         isGone = true
         myGroups.remove(id: destination.id)
         changes.recordChange()
-        acknowledgedVersion = changes.version
+        acknowledgeNow()
     }
 
     /// The first successful load decides, whether it came from the keyed task, Try again or a pull; a reload or an own
@@ -273,25 +277,4 @@ final class TournamentDetailViewModel {
         defer { isBusy = false }
         await chatGate.run("\(action) for tournament \(destination.id)", work)
     }
-}
-
-extension AppError {
-    /// The 403, 404 and 409 answers a stale detail earns (registration closed meanwhile, the entry gone, a match not
-    /// ready): expected product states, not failures, like `EventDetailViewModel`'s `isParticipationConflict` and
-    /// `GroupDetailViewModel`'s `isGroupConflict`. Read by the `+Entries` file too, hence not private.
-    var isTournamentRefusal: Bool {
-        switch self {
-        case .tournamentNotFound, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,
-             .notOrganizer, .tournamentLocked, .notEnoughEntries, .notInMatch, .matchNotReady, .matchNotFound,
-             .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit, .tryAgain, .tryAgainLater, .termsRequired:
-            true
-        default:
-            false
-        }
-    }
-
-    /// A lost connection, or the route's fallback for a 5xx (`tournamentActionFailed`, the entry and match routes'
-    /// answer without a known code): the backend may have committed before either, so the write is read back. A
-    /// refusal never is; it is the backend's word that nothing changed. Read by the `+Entries` and `+Matches` files.
-    var leavesTournamentWriteOutcomeUnknown: Bool { self == .network || self == .tournamentActionFailed }
 }

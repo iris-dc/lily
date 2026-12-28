@@ -61,6 +61,11 @@ performs network I/O.
 
 - **2026-12-24, the last polish.** `APIError.retryAfterSeconds(_:)`: the `Retry-After` header as whole seconds, at most
   `AppConfig.Waits.longest`; anything else `nil` [`lily/Core/Networking/Models/APIError.swift:APIError.retryAfterSeconds`].
+- **2026-12-25 (part 2).** `APIError.isUnauthorized: Bool`: true for `.http` with
+  `AppConfig.API.unauthorizedStatus`, whatever its body; what the client reads to renew a refused token
+  [`lily/Core/Networking/Models/APIError.swift:APIError.isUnauthorized`].
+- **2026-12-26.** `[lily/Core/Networking/Models/Page.swift:PageOrList]`: `nonisolated struct PageOrList<Item: Codable
+  & Hashable & Sendable>: Decodable, Sendable` with `let page: Page<Item>`, `init(page:)` and `init(from:)`.
 
 ## Invariants
 
@@ -108,6 +113,8 @@ performs network I/O.
   list that loses some rows keeps the rest and notes each dropped one; an empty list is empty
   [`lily/Core/Networking/Models/LossyRows.swift:LossyRows.init`]. So `Page`, `InboxPage.items` and a bare list
   fail whole in that case, on the wire and from a snapshot on disk alike.
+- **2026-12-26.** `PageOrList.init(from:)` reads an unkeyed container as a bare list (`LossyRows`, the one page, no
+  cursor) and anything else as `Page`; the rows are read one by one in both shapes.
 
 ## Side Effects
 
@@ -132,3 +139,4 @@ performs network I/O.
   `thePollsCountsWithAnUnreadableRowFailWhole`, `thePacksWithAnUnreadableRowFailWhole`).
 
 - **2026-12-24, the last polish.** `RetryAfterHeaderTests.whatIsNoCountOfSecondsIsNoHeader`, `.wholeSecondsUpToAWeekAreKept`, `.noHeaderIsNoWait`.
+- **2026-12-26** (compiled, not run). `OwnGamesPageTests` (both shapes, a row that cannot be read left out).

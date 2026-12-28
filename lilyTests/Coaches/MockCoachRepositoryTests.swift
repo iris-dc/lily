@@ -41,7 +41,7 @@ struct MockCoachRepositoryTests {
         #expect(week.slots.count == 32, "ninety minutes: eight starts on each of three evenings and Saturday morning")
         #expect(week.slots.first?.startsAt == CoachTime.instant("2026-12-07", "16:00"))
         #expect(week.slots.last?.startsAt == CoachTime.instant("2026-12-12", "12:30"))
-        #expect(week.slots.contains { !$0.free } && week.firstFree != nil)
+        #expect(week.slots.contains { !$0.free } && week.slots.contains { $0.free })
 
         await #expect(throws: AppError.offerNotFound) {
             try await mock.slots(coachID: MockCoachFixtures.martaID,
@@ -113,7 +113,7 @@ struct MockCoachRepositoryTests {
                                                   offerID: MockCoachFixtures.callerLessonID,
                                                   from: monday,
                                                   days: 7)
-        #expect(!slots.slots.isEmpty && slots.firstFree == nil)
+        #expect(!slots.slots.isEmpty && !slots.slots.contains { $0.free })
         #expect(try await coaching.mock.bookings(as: .coach).count == 6, "pausing never touches the bookings")
     }
 

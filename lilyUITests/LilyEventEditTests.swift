@@ -179,9 +179,10 @@ final class LilyEventEditTests: LilyUITestCase {
         XCTAssertFalse(app.buttons["event-more"].exists, "only the host has the menu that edits")
     }
 
-    /// Picks Edit in the open detail's menu and waits for the sheet; the host alone has the menu.
+    /// Picks Edit in the open detail's menu and waits for the sheet; the host alone has the menu. Shared with the
+    /// `+Begun` file, hence not `private`.
     @MainActor
-    private func openEditSheet() {
+    func openEditSheet() {
         let more = app.buttons["event-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5), "the host must see the menu")
         more.tap()

@@ -149,6 +149,37 @@ struct PhotoCacheAndLoaderTests {
         #expect(warnings[0].contains("gone_t.jpg") && warnings[0].contains("status 404") && !warnings[0].contains("http"))
     }
 
+    /// Rows go on naming a photo that was changed or removed: its address is asked for once, however many of
+    /// them appear and at whatever side, until the pause is over.
+    @Test func aRefusedAddressIsAskedForOnceUntilThePauseIsOver() async {
+        let backend = StubBackend(status: 404, json: "<Error><Code>NoSuchKey</Code></Error>")
+        let gone = backend.baseURL.appending(path: "/avatars/u-2/gone_t.jpg")
+        let clock = DateClock()
+        let loader = CachedPhotoLoader(cache: makeCache(),
+                                       fetcher: URLSessionPhotoFetcher(session: backend.makeSession()),
+                                       logger: logger,
+                                       now: { clock.now })
+
+        _ = await loader.image(for: gone, side: 96)
+        _ = await loader.image(for: gone, side: 96)
+        _ = await loader.image(for: gone, side: 192)
+        #expect(backend.requests.count == 1 && logger.messages(in: .cache, at: .warning).count == 1)
+
+        clock.advance(by: AppConfig.Media.refusedAddressPause)
+        _ = await loader.image(for: gone, side: 96)
+        #expect(backend.requests.count == 2)
+    }
+
+    /// A lost connection says nothing of the photo: the next ask tries again.
+    @Test func aDownloadThatFailedWithoutARefusalIsTriedAgain() async {
+        let loader = makeLoader()
+
+        _ = await loader.image(for: address, side: 192)
+        _ = await loader.image(for: address, side: 192)
+
+        #expect(fetcher.addresses.count == 2)
+    }
+
     @Test func aPhotoOnDiskIsNotDownloadedAgain() async throws {
         fetcher.data = try ImageFiles.blankPictureData(width: 400, height: 300, type: .jpeg)
         _ = await makeLoader().image(for: address, side: 192)

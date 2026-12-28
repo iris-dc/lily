@@ -28,6 +28,9 @@ stale when a booking notice arrives.
 - `SessionObserver` requires `sessionWillEnd() async`, `sessionDidEnd()` and `sessionDidRestore()`
   `[lily/Core/Auth/Interfaces/SessionObserver.swift:SessionObserver]`; `InboxStore` defines `sessionDidEnd()`.
 - Consumers: [ViewModels](../ViewModels/EGM.md) and the `InboxRow` in [Views](../Views/EGM.md).
+- Since 2026-12-25: `InboxStore.noteRefused(_:)`, `isRefused(_:)` [`lily/Features/Inbox/State/InboxStore.swift:InboxStore`].
+
+- **2026-12-26.** `InboxStore.dropItems(of userID: String)` [`lily/Features/Inbox/State/InboxStore.swift:InboxStore.dropItems(of:)`].
 
 ## Invariants
 
@@ -66,6 +69,13 @@ stale when a booking notice arrives.
 - `sessionDidEnd()` clears items, cursor, marker and the loader
   `[lily/Features/Inbox/State/InboxStore.swift:sessionDidEnd]`, `[lily/Features/Inbox/State/InboxStore.swift:clear]`.
 - Main-actor isolated by the target's default; observed through `@Observable`.
+- 2026-12-25: the ids of invites whose accept the backend refused as no longer valid are kept in memory for the
+  session, survive a reload of the inbox and are emptied by `clear()`. One info line a refusal: "Invite <id> is
+  no longer valid; its card reads expired".
+
+- **2026-12-26.** `dropItems(of:)` removes every held item whose `counterpartUserID` is that person and writes one info
+  line with the count; with nothing of theirs held it changes and logs nothing
+  [`lily/Features/Inbox/State/InboxStore.swift:InboxStore.dropItems(of:)`].
 
 ## Side Effects
 
@@ -93,3 +103,16 @@ stale when a booking notice arrives.
   `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
   `AppDependenciesCoachNoticeTests.aLiveBookingNoticeMarksTheCoachesListsStale` (an event reminder arriving live
   leaves the coach-changes counter alone, a booking notice moves it by one).
+
+- **2026-12-26**: `lilyTests/Inbox/InboxViewModelModerationTests.swift`
+  (`theStoreDropsWhatABlockedPersonSentAndLogsItOnce`).
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: none changed.
+- Invariants: `InboxStore.markRead()` sends when the newest card is newer than what the backend confirmed
+  (`confirmedReadID`, taken from each page's `lastReadId` and from a mark's answer), not than what the device
+  marked, and one request at a time; `clear()` forgets both, so a mark whose request failed is sent again on the
+  next visit [`lily/Features/Inbox/State/InboxStore.swift:InboxStore.markRead`].
+- Side Effects: at most one `PUT` of the read marker in flight.
+- Verification: `lilyTests/Inbox/InboxStoreReadingTests.swift` (+2; written, not run).

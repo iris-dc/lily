@@ -22,6 +22,7 @@ struct CoachRepositories {
                           packs: RemotePackRepository(client: client, logger: logger))
     }
 
+    #if DEBUG
     /// One mock world behind all four, so a request holds its time on the coach's slots and a review moves the
     /// rating; the inbox, chat and moderation mocks read the same world.
     static func mock(world: MockCoachRepository, raisesReviewPrompt: Bool = false) -> CoachRepositories {
@@ -31,31 +32,7 @@ struct CoachRepositories {
                           packs: world,
                           raisesReviewPrompt: raisesReviewPrompt)
     }
-}
-
-/// What a mock run asks of the coaches world, read from the launch arguments: whether the mock caller is a coach
-/// with requests waiting (`-mock-coach`), and whether the review prompt is raised (`-mock-review-prompt`).
-struct MockCoachOptions {
-    var callerIsCoach = false
-    var raisesReviewPrompt = false
-
-    init(callerIsCoach: Bool = false, raisesReviewPrompt: Bool = false) {
-        self.callerIsCoach = callerIsCoach
-        self.raisesReviewPrompt = raisesReviewPrompt
-    }
-
-    /// The name the mock account starts under: a caller who is a coach already has one of their own, as every
-    /// coach on the backend does; anyone else starts under the backend's default.
-    var callerName: String {
-        callerIsCoach ? AppBranding.Groups.Create.mockOwnerName : AppConfig.DisplayName.backendDefault
-    }
-
-    init(arguments: [String], logger: any Logging) {
-        callerIsCoach = arguments.contains(AppConfig.LaunchArguments.mockCoach)
-        if callerIsCoach { logger.info(.coaches, "Launch argument made the mock caller a coach") }
-        raisesReviewPrompt = arguments.contains(AppConfig.LaunchArguments.mockReviewPrompt)
-        if raisesReviewPrompt { logger.info(.coaches, "Launch argument asked for the review prompt over the shell") }
-    }
+    #endif
 }
 
 /// The collaborators of the coaches feature that live for the app's lifetime, held as one value so `AppDependencies`

@@ -25,9 +25,10 @@ extension ContractSamples {
     "sessions":5,"price":{"amount":210,"currencyCode":"EUR"},"status":"active","used":3,"remaining":2,\#
     "createdAt":"2026-11-24T09:00:00Z","answeredAt":"2026-11-25T09:00:00Z"}
     """#
-    /// A pack its coach closed, both accounts deleted since: every optional the contract names.
+    /// A pack its coach closed, the account of the person who asked deleted since: every optional the contract
+    /// names. A coach who is gone takes their packs along, so no pack names a deleted coach.
     static let closedPack = #"""
-    {"id":"p3","coachId":"sub-9","coachName":"Player","coachDeleted":true,"bookerId":"sub-7","bookerName":"Player",\#
+    {"id":"p3","coachId":"sub-9","coachName":"Marta Kowalska","bookerId":"sub-7","bookerName":"Player",\#
     "bookerDeleted":true,"offer":{"id":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","name":"Private lesson","minutes":60},\#
     "sessions":10,"price":{"amount":400,"currencyCode":"EUR"},"status":"closed","closedBy":"coach","used":10,\#
     "remaining":0,"createdAt":"2026-10-01T09:00:00Z","answeredAt":"2026-10-02T09:00:00Z","closedAt":"2026-11-30T18:00:00Z"}

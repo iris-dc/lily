@@ -41,7 +41,8 @@ struct ChatViewModelTests {
 
         await viewModel.appear()
 
-        #expect(harness.chat.newestGroupIDs.isEmpty && harness.chat.newerRequests.map(\.after) == ["m1"])
+        #expect(harness.chat.newerRequests.map(\.after) == ["m1"])
+        #expect(harness.chat.newestGroupIDs == ["g"], "the newest page is read after the pages, never in their place")
         #expect(viewModel.room.messages.map(\.id) == ["m1", "m2", "m3"] && viewModel.room.restWatermark == "m2")
     }
 
@@ -212,16 +213,5 @@ struct ChatViewModelTests {
         await viewModel.delete(first)
 
         #expect(viewModel.room.messages.map(\.isDeleted) == [true, false])
-    }
-
-    /// The backend can still gate a delete behind the terms; the refusal reaches the popup like any other.
-    @Test func aTermsRequiredOnDeleteReachesThePopup() async {
-        let (harness, viewModel) = await makeHarness(cached: [first])
-        harness.chat.deleteError = AppError.termsRequired
-
-        await viewModel.delete(first)
-
-        #expect(harness.errorCenter.current?.error == .termsRequired)
-        #expect(viewModel.room.messages.map(\.isDeleted) == [false])
     }
 }

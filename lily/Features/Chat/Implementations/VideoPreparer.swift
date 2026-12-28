@@ -1,19 +1,21 @@
 import AVFoundation
 import Foundation
 
-/// Videos for upload: the clip is exported at `videoExportPreset` (720p H.264 in an MP4, so a 4K recording leaves the
-/// device at a size the caps allow and every video is `video/mp4`) through the system's sharing filter (the spot it
-/// was shot at stays behind, as a picture's does), a frame at `videoThumbnailTime` becomes the
-/// thumbnail through the image path when one can be made (the API takes a draft without one), and duration and
-/// dimensions ride along as hints. A clip longer than `videoMaxDurationSeconds` is refused before any work; an export
-/// over `videoMaxBytes`, or any step that fails after the export, deletes the file before it refuses, so no clip stays
-/// in tmp. The export runs on AVFoundation's own queues off the main actor and dies with the caller (`DetachedWork`);
-/// only the draft comes back. One of the three workers behind `DeviceMediaPreparer`.
+/// Videos for upload: the clip is exported as H.264 in an MP4 at the best of `videoExportLadder` the room's byte
+/// cap takes (720p first, so a 4K recording leaves the device smaller and every video is `video/mp4`) through the
+/// system's sharing filter (the spot it was shot at stays behind, as a picture's does), a frame at
+/// `videoThumbnailTime` becomes the thumbnail through the image path when one can be made (the API takes a draft
+/// without one), and duration and dimensions ride along as hints. A clip longer than `videoMaxDurationSeconds` is
+/// refused before any work; a preset that would scale the picture down and is estimated over the cap is passed
+/// over, an export that comes out over the cap is deleted and made again at the next preset, and any step that
+/// fails after the last export deletes the file before it refuses, so no clip stays in tmp. The export runs on AVFoundation's own
+/// queues off the main actor and dies with the caller (`DetachedWork`); only the draft comes back. One of the
+/// three workers behind `DeviceMediaPreparer`.
 final class VideoPreparer {
     /// Plain data, free of the actor, so the detached export task can take one.
     nonisolated struct Limits: Sendable {
         var maxDurationSeconds = AppConfig.Chat.Attachments.videoMaxDurationSeconds
-        var exportPreset = AppConfig.Chat.Attachments.videoExportPreset
+        var exportSteps = AppConfig.Chat.Attachments.videoExportLadder
         var thumbnailTime = AppConfig.Chat.Attachments.videoThumbnailTime
         var thumbnail = ImagePreparer.Limits()
     }
@@ -53,8 +55,49 @@ nonisolated enum VideoEncoding {
         try Task.checkCancellation()
         guard seconds <= limits.maxDurationSeconds else { throw AppError.attachmentTooLarge(caps: caps) }
         let fileURL = directory.appending(path: "\(id).\(AppConfig.Chat.Attachments.videoFileExtension)")
-        try await export(asset, to: fileURL, preset: limits.exportPreset)
+        try await exportWithinCap(asset, to: fileURL, steps: limits.exportSteps, caps: caps)
         return try await finish(fileURL: fileURL, seconds: seconds, id: id, limits: limits, caps: caps)
+    }
+
+    /// The duration and the byte cap as one rule: the clip is exported at the best preset the cap takes. A
+    /// preset that would scale the picture down and that the system estimates over the cap is passed over
+    /// without the work of an export. The estimate is only that, and says nothing of a picture smaller than
+    /// the preset's, so every other preset is exported and judged by its file: one that comes out over is
+    /// deleted and the next tried. After the last preset the file stands as it is, for `finish` to judge.
+    private static func exportWithinCap(_ asset: AVURLAsset,
+                                        to url: URL,
+                                        steps: [VideoExportStep],
+                                        caps: AttachmentCaps) async throws {
+        let cap = caps.maxBytes(for: .video)
+        let usable = steps.filter { AVAssetExportSession(asset: asset, presetName: $0.preset) != nil }
+        guard !usable.isEmpty else { throw AppError.attachmentTypeNotAllowed }
+        let picture = (try? await displaySize(of: asset)) ?? .zero
+        var estimates: [Int64?] = []
+        for step in usable {
+            estimates.append(step.scalesDown(picture) ? await estimatedBytes(of: asset, at: step.preset) : nil)
+        }
+        var candidates = presetsWorthExporting(usable, estimates: estimates, cap: cap)
+        guard !candidates.isEmpty else { throw AppError.attachmentTooLarge(caps: caps) }
+        while !candidates.isEmpty {
+            try await export(asset, to: url, preset: candidates.removeFirst().preset)
+            if try candidates.isEmpty || fileSize(of: url) <= cap { return }
+        }
+    }
+
+    /// The presets to export at, best first: those the estimate puts within `cap`, and those it could not judge
+    /// (no estimate, or none above zero), which the exported file settles.
+    static func presetsWorthExporting<Preset>(_ presets: [Preset], estimates: [Int64?], cap: Int) -> [Preset] {
+        zip(presets, estimates).compactMap { preset, estimate in
+            guard let estimate, estimate > 0 else { return preset }
+            return estimate <= Int64(cap) ? preset : nil
+        }
+    }
+
+    /// What the system expects the export to weigh; `nil` where no estimate is to be had.
+    static func estimatedBytes(of asset: AVURLAsset, at preset: String) async -> Int64? {
+        guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { return nil }
+        session.outputFileType = .mp4
+        return try? await session.estimatedOutputFileLengthInBytes
     }
 
     /// Everything after the export, with the export's fate tied to it: a step that fails here (the byte cap, a track
@@ -139,8 +182,11 @@ nonisolated enum VideoEncoding {
         }
     }
 
+    /// Asked of the file system each time: a URL keeps the resource values it was once asked for, and the same
+    /// URL is written again when a clip is exported at the next preset.
     private static func fileSize(of url: URL) throws -> Int {
-        try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))
+        return (attributes[.size] as? NSNumber)?.intValue ?? 0
     }
 
     /// The exported track's size with its orientation applied, so a portrait recording is stored portrait.

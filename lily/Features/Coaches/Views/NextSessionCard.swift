@@ -110,6 +110,7 @@ struct NextSessionCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     let bookings = MockCoachFixtures.bookings(coaches: coaches, now: .now, callerIsCoach: false)
@@ -120,3 +121,4 @@ struct NextSessionCard: View {
         }
     }
 }
+#endif

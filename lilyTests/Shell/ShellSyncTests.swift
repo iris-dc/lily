@@ -177,7 +177,7 @@ struct ShellSyncTests {
         #expect(push.coordinator.pendingTap == nil)
     }
 
-    @Test func restoreWithoutASessionKeepsTheTapPending() async {
+    @Test func restoreWithoutASessionDropsTheTap() async {
         session.auth.restoreResult = .success(nil)
         push.identity.currentUserID = nil
         push.coordinator.handleTap(.event(id: "e1"))
@@ -185,7 +185,7 @@ struct ShellSyncTests {
         await sync.restore()
 
         #expect(push.navigation.selectedTab == .explore && push.navigation.chatPath.isEmpty)
-        #expect(push.coordinator.pendingTap == .event(id: "e1"))
+        #expect(push.coordinator.pendingTap == nil)
     }
 
     private func makeSync(session: SessionController) -> ShellSync {

@@ -1,8 +1,7 @@
 import XCTest
 
 /// The share of a coach's page against the mock world: one tap raises what it is for, at once and again after
-/// it was closed (the system's sheet is found and closed by `LilyUITestCase+SystemShare`). A test in an
-/// extension is discovered only when `@objc`.
+/// it was closed (the system's sheet is found and closed by `LilyUITestCase+SystemShare`).
 extension LilyCoachesTests {
     /// Anyone's page: the share is in the bar as soon as the page is, and a tap sent before the page's own
     /// content was waited for raises the system's share. Closed and asked for again, it comes up again: nothing

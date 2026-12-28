@@ -10,17 +10,8 @@ struct CoachPhotosStepPage: View {
     var body: some View {
         WizardStepScaffold(wizard: wizard, step: CoachWizardStep.photos, fadesIntoBar: true, onCancel: onCancel) {
             if let photos = wizard.photos {
-                CoachPhotoGrid(model: photos, showsFreePlaces: false) { source in
-                    switch source {
-                    case .camera:
-                        wizard.path.append(.photoCamera)
-                    case .library:
-                        if let standIn = photos.standInPick {
-                            Task { await photos.add([standIn]) }
-                        } else {
-                            wizard.path.append(.photoLibrary)
-                        }
-                    }
+                CoachPhotoGrid(model: photos, showsFreePlaces: false) { step in
+                    photos.pick(from: step) { wizard.path.append($0 == .camera ? .photoCamera : .photoLibrary) }
                 }
             }
         }
@@ -35,23 +26,8 @@ struct CoachWizardPhotoSource: View {
 
     var body: some View {
         if let photos = wizard.photos {
-            switch step {
-            case .photoCamera:
-                CameraPage { shot in
-                    wizard.pop(to: .photos)
-                    Task { await photos.add([shot]) }
-                }
-            default:
-                PhotoLibraryPage(limit: max(photos.placesLeft, 1),
-                                 onPick: { pictures, unread in
-                                     wizard.pop(to: .photos)
-                                     if unread > 0 { photos.reportFailedPick() }
-                                     Task { await photos.add(pictures) }
-                                 },
-                                 onFailure: {
-                                     wizard.pop(to: .photos)
-                                     photos.reportFailedPick()
-                                 })
+            CoachPhotoSource(step: step == .photoCamera ? .camera : .library, model: photos) {
+                wizard.pop(to: .photos)
             }
         }
     }

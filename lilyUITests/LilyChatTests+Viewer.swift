@@ -1,6 +1,6 @@
 import XCTest
 
-/// The attachment viewer's own gestures; a test in an extension is discovered only when `@objc`.
+/// The attachment viewer's own gestures.
 extension LilyChatTests {
     /// A picture opened from its tile is dragged away, down or up, as in Photos; a drag sideways does not close it.
     @objc @MainActor

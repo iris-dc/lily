@@ -1,16 +1,19 @@
 import Foundation
 
-/// What of a room another screen can change while it covers the chat: the room's info screen renames it and adds or
-/// removes people.
+/// What of a room changes while another screen covers the chat: the room's info screen renames it and adds or
+/// removes people, and an owner elsewhere may have changed what the caller is in it, which decides whether
+/// Delete and Pin are theirs to offer.
 nonisolated struct RoomStanding: Equatable, Sendable {
     let name: String
     let memberCount: Int
     let channelEpoch: Int
+    let role: MemberRole?
 
     init(_ group: SportGroup) {
         name = group.name
         memberCount = group.memberCount
         channelEpoch = group.channelEpoch
+        role = group.role
     }
 }
 
@@ -18,9 +21,9 @@ nonisolated struct RoomStanding: Equatable, Sendable {
 /// listening meanwhile, so what happened to the room is read where it was recorded.
 extension ChatViewModel {
     /// False when the caller ended the room on this device meanwhile: the screen leaves without asking the backend
-    /// for a room that is no longer theirs. Otherwise the room as Mine holds it is adopted when its name, size or
-    /// epoch there changed since this screen last looked; a copy that only moved with a message is left alone, since
-    /// this screen's own count may be the fresher one.
+    /// for a room that is no longer theirs. Otherwise the room as Mine holds it is adopted when its name, size,
+    /// epoch or the caller's role there changed since this screen last looked; a copy that only moved with a
+    /// message is left alone, since this screen's own count may be the fresher one.
     func resumeFromMine() -> Bool {
         guard !closesAsEndedLocally() else { return false }
         let stored = realtime.roomInMine(group.id)

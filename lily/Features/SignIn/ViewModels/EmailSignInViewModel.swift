@@ -53,9 +53,15 @@ nonisolated enum EmailAuthMode: Hashable, Sendable {
 
 @Observable
 final class EmailSignInViewModel {
-    var email = ""
-    var password = ""
-    var code = ""
+    var email = "" {
+        didSet { if email != oldValue { fieldChanged() } }
+    }
+    var password = "" {
+        didSet { if password != oldValue { fieldChanged() } }
+    }
+    var code = "" {
+        didSet { if code != oldValue { fieldChanged() } }
+    }
     var mode: EmailAuthMode = .signIn
     private(set) var isSubmitting = false
     private(set) var isResending = false
@@ -133,11 +139,18 @@ final class EmailSignInViewModel {
 
     /// Sign in <-> sign up; from a code step, back to sign in with the code dropped, and from the reset step the
     /// new password with it: the form no longer knows it to be an account's. A request of the step being left
-    /// that is still on its way has its answer dropped.
+    /// that is still on its way has its answer dropped, whether the form still waits for it or was released
+    /// from it at its deadline.
     func toggleMode() {
-        session.dropUnansweredAttempt()
+        cancel()
         if mode == .resetPassword { password = "" }
         leaveCodeStep(for: mode.toggled)
+    }
+
+    /// A request still out answers for what was typed before: once the form was released from it, a change to
+    /// a field drops its answer. One the form still waits for is the form's to hear (the session's rule).
+    private func fieldChanged() {
+        session.dropUnansweredAttempt()
     }
 
     /// The pool has accepted the code, so a second submit would be refused, and a failed sign-in has shown its own
@@ -193,7 +206,7 @@ final class EmailSignInViewModel {
         isRequestingReset = true
         submitTask = Task {
             defer { isRequestingReset = false }
-            guard await session.requestPasswordReset(email: address) else { return }
+            guard await session.requestPasswordReset(email: address), !Task.isCancelled else { return }
             password = ""
             enterCodeStep(.resetPassword, for: address)
         }
@@ -221,23 +234,37 @@ final class EmailSignInViewModel {
         let credentials = EmailCredentials(email: stepEmail, password: password)
         switch mode {
         case .signIn:
-            follow(await session.signIn(withEmail: credentials), for: credentials.email)
+            let result = await session.signIn(withEmail: credentials)
+            follow(result, for: credentials.email)
+            if result == .confirmationRequired { await mailFreshCode(to: credentials.email) }
         case .signUp:
             follow(await session.signUp(email: credentials.email, password: credentials.password), for: credentials.email)
         case .confirm:
             let outcome = await session.confirmSignUp(email: credentials.email, code: code, password: credentials.password)
-            if outcome == .confirmedButSignInFailed { returnToSignIn() }
+            if outcome == .confirmedButSignInFailed, !Task.isCancelled { returnToSignIn() }
         case .resetPassword:
             let outcome = await session.confirmPasswordReset(email: credentials.email,
                                                              code: code,
                                                              newPassword: credentials.password)
-            if outcome == .resetWithoutSignIn { returnToSignIn() }
+            if outcome == .resetWithoutSignIn, !Task.isCancelled { returnToSignIn() }
+        }
+    }
+
+    /// The pool mails nothing when it refuses a sign-in as unconfirmed, and the sign-up's code may be days old:
+    /// the step asks for a new one, so what it says of a code that was sent is true. Not within the pause after
+    /// the last mail (the session's rule), and an account confirmed meanwhile returns to sign-in.
+    private func mailFreshCode(to address: String) async {
+        guard mode == .confirm, !Task.isCancelled else { return }
+        if await session.resendConfirmationCode(email: address) == .alreadyConfirmed, !Task.isCancelled {
+            returnToSignIn()
         }
     }
 
     /// Where an answered sign-in or sign-up leads: the code step for `address`, back to sign-in for an address that
-    /// has an account already (the popup said so), or nowhere.
+    /// has an account already (the popup said so), or nowhere. An answer to a submit that was given up (its step
+    /// was left) leads nowhere: the form is on another step by then.
     private func follow(_ result: EmailAuthResult, for address: String) {
+        guard !Task.isCancelled else { return }
         switch result {
         case .confirmationRequired: enterCodeStep(.confirm, for: address)
         case .accountExists: mode = .signIn

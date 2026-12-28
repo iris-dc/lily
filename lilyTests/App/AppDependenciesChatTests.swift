@@ -73,7 +73,7 @@ struct AppDependenciesChatTests {
     }
 
     @Test func chatCollaboratorsAreSharedInstances() {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
         #expect(dependencies.realtime === dependencies.groups.realtime)
         #expect(dependencies.chatHistory === dependencies.groups.chatHistory)
         #expect(dependencies.unreadCenter === dependencies.groups.unreadCenter)
@@ -115,6 +115,19 @@ struct AppDependenciesChatTests {
         #expect(dependencies.realtime.subscribedRooms.isEmpty)
     }
 
+    /// The root hands a room the caller is out of to the outbox: the room's unsent bubbles go with it, and no
+    /// other room's do. The harness of the chat suites wires its own copy of this line.
+    @Test func aRemovedRoomTakesItsUnsentBubblesAndNoOtherRooms() {
+        let dependencies = makeMockDependencies()
+        dependencies.outbox.replace([PendingMessage(draft: MessageDraft(), sentAt: .now)], in: "g")
+        dependencies.outbox.replace([PendingMessage(draft: MessageDraft(), sentAt: .now)], in: "other")
+
+        dependencies.realtime.removeGroupLocally("g", reason: "the caller is out of the room")
+
+        #expect(dependencies.outbox.messages(in: "g").isEmpty, "the root wires the removal to the outbox")
+        #expect(dependencies.outbox.messages(in: "other").count == 1, "another room keeps its own")
+    }
+
     /// The mock run end to end: Mine feeds the rooms and the unread set, a chat opens on fixtures and reads its room
     /// for good (the next Mine load shows it read), a send echoes back.
     @Test func theMockChatWorksThroughTheFactories() async throws {
@@ -141,8 +154,8 @@ struct AppDependenciesChatTests {
 
         // The controller applies an envelope to the room cache before it hands it to its consumers, so once the probe
         // has the echo, the cache has already seen it.
-        let echoes = dependencies.realtime.envelopes(for: kickers.id)
-        let echo = Task { await echoes.first { _ in true } }
+        let echoes = dependencies.realtime.news(for: kickers.id)
+        let echo = Task { await echoes.compactMap(\.event).first { _ in true } }
         viewModel.draft.text = "hello"
         await viewModel.send()
         #expect(viewModel.pending.isEmpty && viewModel.room.messages.last?.text == "hello")

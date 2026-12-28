@@ -28,11 +28,11 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
     let sentAt: Date
     let isDeleted: Bool
     /// The message this one answers, as snapshotted when it was stored; absent on plain messages and on tombstones.
-    let replyTo: ReplyQuote?
+    private(set) var replyTo: ReplyQuote?
     /// The pictures (later videos and files) sent with the message, with presigned links; empty on a tombstone.
     let attachments: [Attachment]
     /// The question, options and counts of a `poll` message as of the answer it came in; absent on a tombstone.
-    let poll: Poll?
+    private(set) var poll: Poll?
     /// The session a `booking_requested` or `booking_update` row is about; absent on every other row and on a
     /// tombstone.
     let booking: BookingRef?
@@ -122,28 +122,23 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
 
     /// The same message with `poll` as its state: a vote's answer or a refresh replacing the counts held.
     func replacingPoll(_ poll: Poll) -> ChatMessage {
-        ChatMessage(id: id,
-                    groupId: groupId,
-                    senderUserId: senderUserId,
-                    senderName: senderName,
-                    deleted: deleted,
-                    kind: kind,
-                    text: text,
-                    eventId: eventId,
-                    tournamentId: tournamentId,
-                    matchId: matchId,
-                    clientMessageId: clientMessageId,
-                    sentAt: sentAt,
-                    isDeleted: isDeleted,
-                    replyTo: replyTo,
-                    attachments: attachments,
-                    poll: poll,
-                    booking: booking,
-                    pack: pack)
+        var copy = self
+        copy.poll = poll
+        return copy
+    }
+
+    /// The same row once the message it quotes is gone: the quote keeps whose it was and loses what it said. A
+    /// pin's note quotes the pinned message the same way.
+    func withholdingQuotedWords() -> ChatMessage {
+        guard let replyTo, !replyTo.isDeleted else { return self }
+        var copy = self
+        copy.replyTo = replyTo.withoutWords()
+        return copy
     }
 
     /// The same row after a delete: the text, the quote, the pictures, the poll, the booking and the pack are gone,
-    /// the bubble stays as a tombstone.
+    /// the bubble stays as a tombstone. Spelt out field by field on purpose: a field added later is dropped here
+    /// until someone decides a tombstone keeps it.
     func markingDeleted() -> ChatMessage {
         ChatMessage(id: id,
                     groupId: groupId,

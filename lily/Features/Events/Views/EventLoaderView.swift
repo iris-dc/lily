@@ -42,6 +42,7 @@ struct EventLoaderView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let destination = EventDestination(id: "mock-event-0", name: "Sunset 5-a-side")
@@ -49,3 +50,4 @@ struct EventLoaderView: View {
         EventLoaderView(viewModel: dependencies.makeEventLoaderViewModel(for: destination), dependencies: dependencies)
     }
 }
+#endif

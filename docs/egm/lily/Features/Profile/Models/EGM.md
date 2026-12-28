@@ -13,7 +13,8 @@ read in the app (2026-12-03).
 
 Since 2026-12-13 the folder also holds `ActivitySession`, one finished coach session as Activity lists it: a
 booking of the coaches feature (`lily/Features/Coaches/Models/Booking.swift`) and the side of it the caller was
-on, with the row's two lines and the rule of which bookings are history.
+on, with the row's two lines and the rule of which bookings are history. Since 2026-12-27 it holds
+`ChoiceListPlacement`, the side of a settings card its list of choices opens to and the whole rows it shows.
 
 ## Interface
 
@@ -55,6 +56,11 @@ on, with the row's two lines and the rule of which bookings are history.
   (`.booker` for a session the caller took, `.coach` for one they gave); `var id: String` (the booking's);
   `var title: String`; `func caption(on calendar: Calendar = .current) -> String`; `static func
   history(taken: [Booking], given: [Booking], now: Date) -> [ActivitySession]`.
+- `nonisolated struct ChoiceListPlacement: Equatable` (2026-12-27)
+  [`lily/Features/Profile/Models/ChoiceListPlacement.swift:ChoiceListPlacement`]: `let opensUpward: Bool`, `let
+  rows: Int`; `static func resolve(choices: Int, rowHeight: CGFloat, card: CGRect?, windowHeight: CGFloat?,
+  footInset: CGFloat) -> ChoiceListPlacement`: where a settings card's list of choices opens and how many whole
+  rows it shows.
 
 ## Invariants
 
@@ -99,6 +105,16 @@ on, with the row's two lines and the rule of which bookings are history.
   photo is not a field of `ProfileUpdateRequest`: it has routes of its own, so `PUT /api/profile` never touches it
   `[lily/Features/Profile/Models/Profile.swift:Profile.avatar]`, `[lily/Features/Profile/Models/Profile.swift:Profile.withAvatar(_:)]`.
 
+- **2026-12-26.** `DisplayNameDraft` reads the typed name through `String.asName`: a name that shows nothing is
+  missing, and the length judged is the kept form's [`lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft`].
+- **2026-12-27.** `ChoiceListPlacement.resolve` wants `min(choices, DesignTokens.Layout.dropdownRows)` rows. The
+  room over the card is `card.minY - dropdownHeadReserve`, the room under it `windowHeight - footInset -
+  dropdownFootReserve - card.maxY`, each counted in whole rows of `rowHeight`. Upward with every wanted row when
+  they fit over the card; else downward when the room under holds at least as many rows as the room over, else
+  upward, with the rows that fit there and never fewer than one. With no card or window measured (or a row height
+  of zero) it is upward with the wanted rows
+  [`lily/Features/Profile/Models/ChoiceListPlacement.swift:ChoiceListPlacement.resolve`].
+
 ## Side Effects
 
 - The drafts' `hint`s read copy through `AppBranding` (`localized(_:)`). Nothing else: value types.
@@ -116,3 +132,19 @@ on, with the row's two lines and the rule of which bookings are history.
   `aPersonWithoutAPhotoHasNone`: a `Profile` with an `avatar` and without one) and
   `lilyTests/Profile/ProfilePhotoTests` (`aRenameKeepsThePhoto`, through the mock). `ProfilePhotoStep` is a
   navigation value with no test of its own; `lilyUITests/LilyProfileTests+Photo.swift` walks its pages.
+
+- **2026-12-26**: `lilyTests/Validation/NameRuleTests.swift`
+  (`aDisplayNameThatShowsNothingIsMissingAndItsLengthIsTheKeptForms`).
+
+- **2026-12-26 (review finding LF-07).** `struct PhotoPagePath` [`lily/Features/Profile/Models/PhotoPagePath.swift:PhotoPagePath`]:
+  `pageDepth` (the stack's count when a page was last opened from the photo's page, `0` at first),
+  `mutating pageOpens(at:)`, `takesPicture(at:)` (true only while the stack is deeper than `pageDepth`: the
+  library or the camera still stands over the photo's page) and `pagesOver(at:)` (the stack's count less
+  `pageDepth`, never below zero). A value with no side effect; `ProfilePhotoPages` holds it as view state.
+  Verification: `lilyTests/Profile/PhotoPagePathTests` (`aPictureIsFramedWhileTheLibraryStillStandsOverThePhotosPage`,
+  `whatStandsOverThePhotosPageIsTakenOffDownToIt`, `theDepthFollowsTheLastPageOpened`); written and not run on
+  this date.
+- **2026-12-27**: `lilyTests/Profile/ChoiceListPlacementTests.swift` (the figures are Settings' on an iPhone 17
+  Pro): `aCardAtTheTopOfItsPageOpensDownwardWithEveryRowItShows`, `aCardWithRoomOverItOpensUpward`,
+  `aShortListAsksOnlyForItsOwnRows`, `whereNeitherSideHoldsTheListItShowsTheWholeRowsOfTheRoomierSide`,
+  `aCardWithNoRoomAtAllStillShowsARow`, `beforeAnythingIsMeasuredTheListOpensUpward`.

@@ -14,6 +14,8 @@ nonisolated extension AppConfig.Chat {
     enum Pins {
         /// Laurel's `chat.pins.max`: a pin past it answers `TOO_MANY_PINS`.
         static let maxPins = 50
+        /// Laurel's `chat.retention`: a message is gone this long after it was sent, and a pin does not outlive it.
+        static let messageLifetime: TimeInterval = 365 * .day
     }
 }
 

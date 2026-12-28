@@ -2,7 +2,7 @@ import Foundation
 
 /// What a user fills in to create or edit a group. Validated on device against the limits the backend enforces
 /// (`AppConfig.Groups`, text lengths in UTF-16 units as the backend counts them), so a draft that passes never earns
-/// a 400 for its lengths; the word filter and link policy stay the backend's (`contentRejected`).
+/// a 400 for its lengths; the reserved names and the link rule stay the backend's (`contentRejected`).
 nonisolated struct GroupDraft: Equatable, Sendable, PlacePickingDraft {
     /// Chosen once per draft and sent with every attempt: the backend uses it as the group id, so a create repeated
     /// after a lost answer finds its group instead of making a second one. Lower-case, as the backend stores it.
@@ -58,7 +58,7 @@ nonisolated struct GroupDraft: Equatable, Sendable, PlacePickingDraft {
         /// A place was named but its spot not set (the device had no position and the map was never opened).
         case coordinateMissing
         /// A typed name that was never chosen: no tapped suggestion still naming the field and no spot set on the
-        /// map. Free text alone creates nothing (round 5).
+        /// map. Free text alone creates nothing.
         case placeNotChosen
     }
 
@@ -80,7 +80,7 @@ nonisolated struct GroupDraft: Equatable, Sendable, PlacePickingDraft {
 
     /// The place is judged like the event form's, except that only a public group must have one: a private group is
     /// reached by invite, a public one is found by where it plays. A place being provided must really be chosen —
-    /// a tapped suggestion or a spot set on the map — so free text alone sends nothing (round 5).
+    /// a tapped suggestion or a spot set on the map — so free text alone sends nothing.
     private var locationIssues: [Issue] {
         if trimmedLocationName.isEmpty {
             return visibility == .public ? [.locationNameMissing] : []

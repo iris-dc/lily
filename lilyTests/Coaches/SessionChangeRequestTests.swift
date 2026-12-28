@@ -142,8 +142,6 @@ struct SessionChangeRequestTests {
         await #expect(throws: AppError.bookingNotEnded) { try await bookings.saveNotes(id: "b1", draft) }
         refuse(409, "BOOKING_NOT_ACTIVE")
         await #expect(throws: AppError.bookingNotActive) { try await bookings.saveNotes(id: "b1", draft) }
-        refuse(400, "CONTENT_REJECTED")
-        await #expect(throws: AppError.contentRejected) { try await bookings.saveNotes(id: "b1", draft) }
         refuse(400, "VALIDATION_FAILED")
         await #expect(throws: AppError.bookingActionFailed) { try await bookings.saveNotes(id: "b1", draft) }
         refuse(403, "FORBIDDEN")

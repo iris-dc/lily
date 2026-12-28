@@ -77,11 +77,14 @@ a pane of the Coaches root and on no page, since a pack has none.
   `BookingNoticeSentence` in another file shares it; since 2026-12-12, Phase 3, its caller for a booking is
   `BookingCardSentence` in `lily/Features/Chat/Views/BookingCardSurface.swift`, which that sentence goes through);
   `InboxInviteCard<Mark, Details>(item:viewModel:inviter:target:status: String?, mark:details:)`;
-  `InboxInviteActions(item:viewModel:)` (Accept prominent, Decline glass, both regular size, identifiers
-  `AccessibilityIdentifiers.inboxAccept(id)` and `inboxDecline(id)`; side by side or under each other, see
-  Invariants);
+  `InboxInviteActions(item:viewModel:)` (a card's own buttons: Accept `lilyCardButton(.primary)`, Decline
+  `lilyCardButton()`, identifiers `AccessibilityIdentifiers.inboxAccept(id)` and `inboxDecline(id)`; side by
+  side or under each other, see Invariants);
   `InboxOpenCard<Details>(item:isBusy:symbol:openLabel:details:action:)` (a tappable card with a chevron whose
   accessibility label names the destination).
+
+- **2026-12-26.** `struct InviteSenderMenu: View` (`sender`, `viewModel`)
+  [`lily/Features/Inbox/Views/InboxCardParts.swift:InviteSenderMenu`].
 
 ## Invariants
 
@@ -141,10 +144,14 @@ a pane of the Coaches root and on no page, since a pack has none.
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`. The open cards are still disabled while
   their `isBusy` (the callers pass `viewModel.isBusy(item)`)
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxOpenCard]`.
-- Accept and Decline stand side by side (an `HStack`, spacing `md`) while both words fit on one line there, else
-  under each other (a leading-aligned `VStack`, spacing `sm`); `ViewThatFits(in: .horizontal)` picks, over the one
-  private `buttons` builder, so the two forms hold the same buttons and identifiers (2026-12-07; before, one row
-  always, and at the largest type sizes each word broke into three lines)
+- Accept and Decline stand side by side while both fit on one line there, else under each other, with the
+  cards' own gaps (`CardButtonsRow`), so the two forms hold the same buttons and identifiers
+  `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`.
+- Accept and Decline are never the system's glass capsules (`lilyProminentButton`, `lilyGlassButton`): the menu
+  of the inbox's last card stands over the card above it, and a glass capsule under a context menu's item takes
+  the first tap meant for the item (the menu stays open, nothing happens). A plain capsule
+  (`lilyCardButton(_:)`) under the item does not. Pinned by the walk
+  `LilyPeopleTests.testAnInvitesSenderIsReportedAndBlockedFromItsCard`, which taps Block once, at its middle
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`.
 - `InboxInviteCard` is `.accessibilityElement(children: .contain)` before `AccessibilityIdentifiers.inboxItem(id)`, so
   the buttons keep their own identifiers; `InboxOpenCard` is one button carrying `inboxItem(id)`
@@ -228,6 +235,17 @@ a pane of the Coaches root and on no page, since a pack has none.
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:MatchReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
+- 2026-12-25: the group, event and tournament invite cards take their status line from
+  `InboxViewModel.statusCaption(for:)`, so a pending invite the backend refused draws "Expired" in place of its
+  buttons [`lily/Features/Inbox/Views/InboxItemRow.swift`, `InboxItemRow+Events.swift`, `InboxItemRow+Tournaments.swift`].
+
+- **2026-12-26.** `InboxInviteCard` attaches its context menu only where `viewModel.canModerate(sender)`; the menu
+  holds Report person (`inbox-report-sender`) and, where `canBlock`, a destructive Block (`inbox-block-sender`);
+  the card lifts in the bubble radius [`lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteCard`].
+  `InboxView` raises `ReportSheet` for `viewModel.reporting` and the centered alert for `viewModel.blocking`,
+  whose destructive button calls `block` [`lily/Features/Inbox/Views/InboxView.swift:InboxView`].
+- **2026-12-26.** `InboxRow`'s title is a label whose icon, after the words, is `DesignTokens.Symbols.appsOwn` in the
+  accent, and the label is read as the title and `AppBranding.Inbox.appsOwnMark` [`lily/Features/Inbox/Views/InboxRow.swift:InboxRow`].
 
 ## Side Effects
 
@@ -289,13 +307,13 @@ a pane of the Coaches root and on no page, since a pack has none.
   resumes it): `lilyTests/UI/ScrollEndTests.swift`, suite `ScrollEndTests`. No test covers "Load earlier" (the
   mock never has a second page) or a card landing while the inbox is open (the rule alone, in `ScrollEndTests`);
   Accept and Decline under each other have no test. Captured on the iPhone simulator (iOS 26.5;
-  `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y6/`): the inbox at rest at
+  `~/.claude/projects/<project>/groups-plan/coaches-design-2026-12-06/built/y6/`): the inbox at rest at
   the default size (`24`, `24b`, `24c`) and at the largest (`20`, `23`, `23f`), the reader's scroll left alone
   (`20b`, `20c`), the two buttons under each other at the largest size (`23`…`23e`).
 - Where the cards stand during the push (2026-12-05) has no test here: XCUITest reads frames only once the app is
   idle, after the push. The rules under `standsOnTheWindow()` are pinned by `lilyTests/UI/WindowFootTests.swift`.
   Filmed on the iPhone 17 Pro simulator (iOS 26.5;
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`;
+  `~/.claude/projects/<project>/reviews/2026-12-05-corrections/`;
   `docs/notes/inbox-people-and-push.md`, 2026-12-05). An inbox of two cards (a scratch cut of the mock,
   reverted): `sim-before-short-inbox-drops-frames.png`, without the modifier the cards stand higher for the
   first frames and settle down; `sim-after-short-inbox-in-place-frames.png`, with it they stand in place from
@@ -337,3 +355,8 @@ a pane of the Coaches root and on no page, since a pack has none.
   inbox files one only after the change it tells of, and no walk makes that change and then opens the inbox),
   and a booking notice without a venue is drawn by no test. No run and no screenshot of these cards is recorded
   here; check them as rendered (the file's preview draws all four).
+
+- **2026-12-26**: `lilyUITests/LilyPeopleTests+Moderation.swift`
+  (`testAnInvitesSenderIsReportedAndBlockedFromItsCard`: the row's label holds "The app's own messages", the
+  card's menu, the report sheet, the alert, the cards gone); pictures in English and Russian under
+  `fix/p3-y7-shots/` of the review folder.

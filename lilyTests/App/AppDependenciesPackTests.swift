@@ -33,12 +33,12 @@ struct AppDependenciesPackTests {
     @Test func mockEventsPutOneWorldBehindThePacksAndTheDefaultTheBackend() {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         let world = mocked.bookingRepository as? MockCoachRepository
-        #expect(world != nil && mocked.packRepository as? MockCoachRepository === world, "the bookings' own world")
+        #expect(world != nil && mocked.packs.repository as? MockCoachRepository === world, "the bookings' own world")
         #expect(mocked.coaches.myPacks === mocked.packs.myPacks, "one store behind the booking writer and the pack writer")
-        #expect(AppDependencies.makeMock().packRepository is MockCoachRepository)
+        #expect(makePreviewDependencies().packs.repository is MockCoachRepository)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
-        #expect(remote.packRepository is RemotePackRepository)
+        #expect(remote.packs.repository is RemotePackRepository)
     }
 
     /// The store reads the world's packs, and a session asked from one through the booking writer is one fewer

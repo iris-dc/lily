@@ -4,11 +4,11 @@
 
 ## Reference (from the README)
 
-- Groups (debug builds, behind `AppConfig.FeatureFlags.groups`): your groups on Home (a conversation list: initials, name with a lock or globe, "34 members · Football · Active today"; a row opens the group's detail) above your games (superseded 2026-11-14: Home is segmented — Events | Tournaments | Groups — and your groups are its Groups segment, shown alone; see shell-and-navigation.md); groups are founded from the "+" on Explore (New group opens the create form: name, description, event type, public or private, what members may do; since 2026-11-14 also from Home's create button on the Groups segment, seeding the same wizard); on Explore a "Groups" carousel above the list (then an "Events" heading over the cards), two rows of tiles that scroll sideways, whose "See all" pushes Discover (public groups as cards, a search field that is always shown, an event-type dropdown, paging); and a group detail with the actions your role allows (Open chat, Invite, Create game, Join group, "Invite only", "Group is full"), Events, Tournaments and Members segments as the caller's access allows (Tournaments for anyone on a public group, guests included, and for the members of a private one; Members for members and for every signed-in caller of a public group; the picker shows once there is more than one), the roster with role badges, a context menu with Make admin / Remove / Ban only on the rows the caller may act on (a row without actions has no menu; a ban re-reads the group for its count), a Banned list with Unban, and a toolbar menu with Invite, Edit, Leave, Delete and, for members, admins and signed-in readers of a public group (never the owner or a guest), Report group, which opens the report sheet. Inviting is direct: the Invite sheet lists the people you share a group or a game with ("In Kreuzberg Kickers", "Played Sunset 5-a-side"), a name search narrows them, and one tap sends the invite, which the invitee answers from the inbox on their Chats tab (see [Chats and inbox](inbox-people-and-push.md#chats-and-inbox)); no codes, no links. A room on the Chats tab opens the group's chat: bubbles in the accent for your own messages and on the surface colour for everyone else's, grouped into runs with the sender's name and avatar on the first and the time under the last, day chips, a centred "Marta created Sunday 5-a-side" row that opens the game, a composer that grows to five lines with a counter near the limit, your message shown at once and marked "Not sent. Tap to retry." when it fails (Retry / Delete in its menu; a failed or still-sending bubble survives leaving the room and is there on the next open, until a sign-out), long-press for Reply, Copy and Delete, and on another member's message Report and Block (a block hides their rows at once), older pages loading as you scroll up without the list jumping, a first page that fails showing "Couldn't load messages" with Try again, an unread dot on the row and a badge on the Chats tab until you open the room, an info button that leads to the group, and a "more" menu whose "Clear chat" empties the room for you alone after a confirmation (other members keep their copy; a long press on the room's Chats row offers the same). Games live in groups too: the event form has a Group row (a menu of the groups you may create games in, preset and read-only when the form opens from a group's "Create game"), a group's Events segment lists its upcoming games, cards on Explore and in that segment carry the group as a badge, preview cards show it under the caption, and the event detail says "Hosted in <group>" (a link to the group when it is public; "Members only" under it when it is private). (superseded 2026-11-11: the "+" menu's New group item opens the creation wizard seeded — no kind page; the group pages carry the same fields. See the slice-3 entry and the third-round line below.)
+- Groups (debug builds, behind `AppConfig.FeatureFlags.groups`; on in every configuration since 2026-11-13, marked 2026-12-26): your groups on Home (a conversation list: initials, name with a lock or globe, "34 members · Football · Active today"; a row opens the group's detail) above your games (superseded 2026-11-14: Home is segmented — Events | Tournaments | Groups — and your groups are its Groups segment, shown alone; see shell-and-navigation.md); groups are founded from the "+" on Explore (New group opens the create form: name, description, event type, public or private, what members may do; since 2026-11-14 also from Home's create button on the Groups segment, seeding the same wizard); on Explore a "Groups" carousel above the list (then an "Events" heading over the cards), two rows of tiles that scroll sideways, whose "See all" pushes Discover (public groups as cards, a search field that is always shown, an event-type dropdown, paging); and a group detail with the actions your role allows (Open chat, Invite, Create game, Join group, "Invite only", "Group is full"), Events, Tournaments and Members segments as the caller's access allows (Tournaments for anyone on a public group, guests included, and for the members of a private one; Members for members and for every signed-in caller of a public group; the picker shows once there is more than one), the roster with role badges, a context menu with Make admin / Remove / Ban only on the rows the caller may act on (a row without actions has no menu; a ban re-reads the group for its count), a Banned list with Unban, and a toolbar menu with Invite, Edit, Leave, Delete and, for members, admins and signed-in readers of a public group (never the owner or a guest), Report group, which opens the report sheet. Inviting is direct: the Invite sheet lists the people you share a group or a game with ("In Kreuzberg Kickers", "Played Sunset 5-a-side"), a name search narrows them, and one tap sends the invite, which the invitee answers from the inbox on their Chats tab (see [Chats and inbox](inbox-people-and-push.md#chats-and-inbox)); no codes, no links. A room on the Chats tab opens the group's chat: bubbles in the accent for your own messages and on the surface colour for everyone else's, grouped into runs with the sender's name and avatar on the first and the time under the last, day chips, a centred "Marta created Sunday 5-a-side" row that opens the game, a composer that grows to five lines with a counter near the limit, your message shown at once and marked "Not sent. Tap to retry." when it fails (Retry / Delete in its menu; a failed or still-sending bubble survives leaving the room and is there on the next open, until a sign-out), long-press for Reply, Copy and Delete, and on another member's message Report and Block (a block hides their rows at once; Report removed 2026-12-27: `chat.md`, that date), older pages loading as you scroll up without the list jumping, a first page that fails showing "Couldn't load messages" with Try again, an unread dot on the row and a badge on the Chats tab until you open the room, an info button that leads to the group, and a "more" menu whose "Clear chat" empties the room for you alone after a confirmation (other members keep their copy; a long press on the room's Chats row offers the same). Games live in groups too: the event form has a Group row (a menu of the groups you may create games in, preset and read-only when the form opens from a group's "Create game"), a group's Events segment lists its upcoming games, cards on Explore and in that segment carry the group as a badge, preview cards show it under the caption, and the event detail says "Hosted in <group>" (a link to the group when it is public; "Members only" under it when it is private). (superseded 2026-11-11: the "+" menu's New group item opens the creation wizard seeded — no kind page; the group pages carry the same fields. See the slice-3 entry and the third-round line below.)
 
 ### Groups
 
-Groups are communities around a sport (or "Any type"): a chat room, a member list and the games hosted in the group. The feature ships in debug builds only until it is finished, behind `AppConfig.FeatureFlags.groups` (`Config/AppConfig+FeatureFlags.swift`; `FeatureFlags.chat` gates the Chats tab and the chat screens, and with `groups` on and `chat` off a group row opens the group instead of its chat). A release build has three tabs.
+Groups are communities around a sport (or "Any type"): a chat room, a member list and the games hosted in the group. The feature ships in debug builds only until it is finished (superseded 2026-11-13: groups, chat and tournaments are on in every configuration, and a release build has every tab; marked 2026-12-26), behind `AppConfig.FeatureFlags.groups` (`Config/AppConfig+FeatureFlags.swift`; `FeatureFlags.chat` gates the Chats tab and the chat screens, and with `groups` on and `chat` off a group row opens the group instead of its chat). A release build has three tabs.
 
 - **Visibility.** A group is `public` (anyone finds it on Discover and joins with one tap) or `private` (reachable only through an invite; a non-member gets "group not found", never its existence). Visibility is chosen at creation and never changes.
 - **Where it plays (2026-10-07).** A group may carry a place (`location`, the events' `{name, coordinate}` shape): the form's "Where" section asks for a name and the spot (proposed from the device's position, else set on the map), **required for a public group** (people nearby find it by where it plays), optional for a private one; an edit may change or clear it, and a public group from before places existed asks for one the first time it is edited. Discover without a search sends the user's position (`lat`/`lon`, two decimals, like Explore) and shows what the backend ranks around it, one page without a cursor; a name search is global, as it was. Tiles, cards and the detail show the place and the distance to it; the Explore carousel and the tournaments carousel ask for the position on appearance and load again once it arrives or moves, since the backend ranks both by it.
@@ -124,7 +124,7 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   over the open chat and only Back restores it), `LilyChatTests.testChatsTabShowsInboxRowAndRooms` (the path-keyed
   pop) and `testAProfileOpenedFromARoomKeepsTheTabBarHidden` (the cover, popped back to the Chats root where the bar
   returns). Rendered evidence — the event detail's chat without the bar, the bar back after Back — under
-  `~/.claude/projects/-Users-makshr-lily/groups-plan/corrections-2026-11-19/item1-tabbar/`.
+  `~/.claude/projects/<project>/groups-plan/corrections-2026-11-19/item1-tabbar/`.
 - 2026-11-27 — Group detail redesigned (the dated entry in `design-and-ui.md`): centered header ("Public · N members" caption), a place card, the People card (Organised by + Members with the first three initials) whose rows push `GroupMembersView`, which owns the remove/ban dialog (leave/delete stay with the detail); `GroupDetailSection` lost `.members`. The roster loads with the detail now — the card's stack needs names — not with a segment, and reloads on pull-to-refresh. The bar carries invite and create-event icons with Open chat (members) or Join (outsiders; guests through the sign-in sheet) as the primary; `GroupHeader` and `GroupActionRow` are gone.
 - 2026-11-28 — The People card is one row (`design-and-ui.md`, same date): "Organised by <owner>" over the member count, the roster's first circles beside it (the owner leads); Join acts without the spinner.
 - 2026-12-01 — **Group chats are groups of kind `group_chat`** (on the owner's "add an ability to create group
@@ -405,7 +405,7 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   `EventListNarrowingTests`; UI `LilySmokeTests.testTheFilterNarrowsGroupsAndTournamentsToo`
   (`LilySmokeTests+Filter.swift`: with football chosen the football group stays in the carousel and the
   running group goes). Capture: `02-explore-filtered.png` under
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/` (Football on, Kreuzberg
+  `~/.claude/projects/<project>/reviews/2026-12-10-corrections/shots/` (Football on, Kreuzberg
   Kickers alone under Groups). It was taken before the one-row rule and shows why: the second row's room
   stands empty under the one tile. The one row itself has no capture yet.
   **Not seen.** The fades of this entry are not among those captures; the review read the code
@@ -519,3 +519,167 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   `aListDrawnWholeIsSearchedByTheSameRule`). No walk searches the group's type step or opens the folded
   picker on the group form; `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` still walks the
   panel.
+- **Leaving a private group says what goes with it; a group's pending invites (2026-12-25, part 2 of the
+  2026-12-22 review's fixes, step Y3; Laurel's XC-02 and JC-03 + XC-05).**
+  - **The leave.** Laurel now takes a person who leaves a private group out of its upcoming games and cancels
+    the ones they host there. The leave's centered alert carries a message for a private community alone
+    (`GroupConfirmation.message(in:)`): "You'll leave its events, and the events you host in it will be
+    cancelled." ("events", the app's word since the rename of 2026-09-30, where the backend's line said
+    "games"). A public group's alert is as it was. What the departure does to the games on screen:
+    `events.md`, same date.
+  - **A private group's detail closes behind the leaver.** It used to stay up in its invite-only state. The
+    leave now moves the events tracker (above), so the detail's list of the group's games read again at once,
+    and the backend refuses that read, like every other read from the screen, with `404 GROUP_NOT_FOUND`: the
+    leaver would have been told the group does not exist a moment after leaving it. `GroupDetailViewModel` sets
+    `isGone` on a leave answered for a private community (what a lost answer's refetch already did:
+    `leavingAPrivateGroupThatAnswersNotFoundOnRefetchIsGone`); a public group's detail stays and offers Join.
+    The first run of the walk caught it. A member removed or banned while the detail is up still reads the
+    backend's "not found" in the popup of that list's reload. The mock lists a private group's games for its
+    members alone, as the backend does (`MockEventRepository`, scope `group`).
+  - **Pending invites.** `GET /api/groups/{groupId}/invites` and `DELETE
+    /api/groups/{groupId}/invites/{userId}`, for the owner and admins. A new seam,
+    `PendingInviteRepository` (`pendingInvites(groupID:)`, `withdrawInvite(groupID:userID:)`), beside
+    `InviteRepository` and implemented by the same two types (`RemoteInviteRepository`, `MockInviteRepository`),
+    so the event and tournament invite repositories, which share `InviteRepository`, did not grow routes they
+    do not have. The list is read with `sendIfServed`: a backend from before the route answers a bare `404`,
+    which reads as nothing pending (and a warning in the log), never as a missing group.
+  - **The page.** "Pending invites" (`group-pending-invites`) in the group's "more" menu, for
+    `GroupAccess.canManageInvites` (owner and admins), pushes `PendingInvitesView` on the tab's stack (an item
+    push, like the menu's other pages): `LoadingSpace` while the list is awaited, "No pending invites" with its
+    line when there are none, a retry state when the load failed, else one row a person
+    (`ConversationRow`: the invitee's initials and name, then "Invited by Noor" and "Until 1 Jan 2027" on a line
+    each, the sender left out once their account is gone; on one line beside the button the first picture cut
+    the date short in both languages, so the row takes `captions`) with a glass "Withdraw", which asks first in
+    a centered alert ("Withdraw the
+    invite for Marta?"). The withdrawal runs through `WriteGate`; an answer that was lost is read back before
+    any popup (`LostAnswer`: a list without the invite means it went).
+  - **The mock.** `MockInviteLedger.pending(into:now:)` and `withdraw(_:from:)`: what was sent in this run and
+    has not lapsed, newest first; anyone below an admin is refused (`requireInviteManagement`).
+  - **Tests.** `PendingInvitesTests` (12: the contract's shape, the caption, both routes, the absent route, the
+    view model's load, failure, withdrawal, refusal and read-back), `MockPendingInvitesTests` (3),
+    `GroupConfirmationTests` (the message for a private community alone), `GroupDetailPrivateLeaveTests` (3);
+    the walks
+    `LilyGroupsTests.testAnOwnerSeesAndWithdrawsAPendingInvite` (`LilyGroupsTests+PendingInvites.swift`) and
+    `LilyRosterTests.testLeavingAPrivateGroupSaysWhatGoesWithItAndClosesItsDetail`.
+
+## 2026-12-25: Discover follows a cursor past pages that show nothing (review finding XA-02)
+
+- **What was wrong.** Without a position Laurel answers Discover with one DynamoDB query whose type filter runs
+  after its limit (`GroupDiscovery.discoverQuery`), so a page may come back short or empty and still carry
+  `nextCursor`. `DiscoverGroupsViewModel` asked for the next page only when the last card appeared: an empty
+  first page read "Nothing found" with a cursor in hand, and a later page that added nothing left no new last
+  card, so paging stopped for good. It needs more than 50 public groups, so production does not meet it yet.
+- **The rule now.** A page is the list's end only when it carries no cursor. One ask of the list (a search, the
+  last card appearing) is up to `AppConfig.Groups.pageRequestsPerAsk` requests (4: the page asked for and three
+  more, as Laurel spends on a cell around a position): the next page is asked for while a page shows nothing
+  new and carries a cursor (`ask(_:from:near:generation:)`, in `DiscoverGroupsViewModel+Paging.swift`, where the
+  view model's main file stood at its length limit). The pages in between are never drawn: a search
+  replaces the list with the first page that has groups, so a filter change does not blank the screen while
+  it looks. A newer search ends the old one's follow-ups. `nothingMatched` is true at the list's end alone
+  (`nextCursor`, observed now, since the screen's state reads it).
+- **Short of the end with nothing new.** When an ask spent its requests and a cursor remains, nothing on screen
+  would ask again, so the screen offers it: `canLookFurther`. With no group to show, the empty state keeps its
+  words and gains a button "Keep looking"; under a list that shows groups the same words stand as a text
+  button below the last card (`groups-look-further`). Both call `loadMore()`, one more ask. One new catalog
+  key, "Keep looking", in seven languages, machine-written (`localization.md`).
+- **Not walked, not seen in the app.** The mock's Discover answers every match as one page with no cursor, so
+  no UI walk reaches either state; the two were rendered once in a hosted window for the look (the log of step
+  Y6a in the review folder names the picture). The complete fix is Laurel's: page the filtered query until it
+  holds `limit` matches or a budget is spent, or index public groups by type; an empty page with a cursor
+  stays legal either way, and the app now reads it right.
+- **Tests.** `DiscoverGroupsPagingTests` (nine; eight red with the follow-up and the end rule taken out).
+  `FakeGroupRepository.pagesByCursor` scripts a list of several pages; one older test whose fake answered the
+  same page for every cursor names its second page now (`pagingAfterAQueryChangeSendsTheScopeTheCursorCameFrom`).
+
+## 2026-12-26: the detail reads its group again, and ends the room once the caller is out (review findings LD-02, LD-09; LD-01 holds)
+
+- **LD-01 holds.** A leave of a private community sets `isGone` (`GroupDetailViewModel.update`, 2026-12-25);
+  `GroupDetailPrivateLeaveTests` and the walk `LilyRosterTests.testLeavingAPrivateGroupSaysWhatGoesWithItAndClosesItsDetail`
+  pin it and passed again on this tree.
+- **The group is read again (LD-02).** The only sources of the detail's group were the pushed value, its own
+  writes and Mine. `GroupDetailViewModel.refresh()` (`+Refresh.swift`) reads `repository.group(id:)`: the pull
+  runs it before the segment's reload, so a count, a freed seat ("Group is full") and the caller's standing are
+  no older than the pull; `followStore()` (the view's task on Mine's versions) runs it when Mine moved, the copy
+  says member and a loaded Mine no longer holds the group, which is what a removal, a ban or a delete under the
+  open detail looks like from here. A group answered `GROUP_NOT_FOUND` closes the screen; a read that fails
+  changes nothing and stays a warning. `GroupChatInfoViewModel.followStore()` is the same for a group chat.
+- **The room ends where the caller is found out (LD-09).** On the Chats tab a group's detail is reached through
+  its chat's info button, so the chat lies under the screen where a member leaves and an owner deletes; it heard
+  nothing meanwhile, asked the backend for its room on the way back and showed the refusal. The rule the group
+  chat's info screen had alone is the detail's now: whenever the caller is out of a group they were in (a leave or
+  delete that settled, a lost answer seen to have landed, a read that found them removed),
+  `RoomEnding.endRoomLocally` runs and the chat closes through `closesAsEndedLocally`. `GroupChatInfoViewModel`
+  keeps only "this screen closes".
+- **Tests.** `GroupDetailReadAgainTests` (8); `GroupChatInfoViewModelTests` unchanged in what they assert (the
+  record of ended rooms is `GroupHarness.rooms`); the walk `LilyGroupsTests.testLeavingFromTheChatsInfoShowsNoRefusal`
+  (`-hold-popups`). Not walked: a removal by somebody else under the open detail (one actor in the mock).
+
+## 2026-12-26: somebody out of reach, a leave that takes the tournaments along, a deleted group's owner name (step Y8: the app's half of Laurel's L4 and L8)
+
+Not run on a simulator (the service was lost during the step); the tests compile, the runs are owed.
+
+- **`404 USER_NOT_FOUND` on an invite is "out of reach".** Laurel answers it on the five invite and group-chat
+  routes for anybody the caller shares no group, room or game with, and tells that apart from a deleted account
+  for nobody. The invite repositories restate it (`AppError.asInviteRefusal`) as
+  `AppError.overtaken(.personOutOfReach)`: "You can't reach this person / You no longer share a group, a
+  tournament, a chat or an event with them, or their account is gone." `InvitePeopleViewModel` takes the row out
+  and reloads the candidates quietly; the group-chat sheets align the same way.
+- **The mocks know who the caller knows** (`MockInviteCandidatePool.knows(_:)`): a shared roster, or a game of
+  the caller's (`MockEventRepository.gamesOfCaller()`); the refusal orders are Laurel's, and somebody the group
+  banned is `409 CANNOT_INVITE` on a tournament hosted in it.
+- **Leaving a private group** also leaves its tournaments and cancels the open ones the caller organises
+  (`tournaments.md`, same date). `MockGroupRepository.onPrivateDeparture` is a list of hooks now: the games' and
+  the tournaments'.
+- **A group's delete answers `ownerName: ""`.** It decodes; the detail that is closing keeps the name it showed
+  (`SportGroup.keepingOwnerName(of:)`), so "Organised by" never reads empty for the frames of the dismissal.
+- **Tests (compiled, not run).** `InviteReachTests`, `MockInviteRepositoryTests` (two new cases),
+  `DeletedGroupOwnerNameTests`; the walk in `LilyRosterTests` reads the new leave sentence.
+
+## 2026-12-26, later: Mine leaves old games' rooms out, a block takes the conversation along, and the low bucket of LD (part 11, track t2)
+
+- **Rooms of games over 30 days (the app's half of Laurel's part 9).** Mine no longer lists the room of a game
+  that started more than 30 days ago. Audit (read, not run): a Mine answer that lacks a held room removes its
+  row, its unread dot and its subscription and nothing else; no path reads the absence as "left" (`onLeft` is
+  not called, the room's cache and unsent bubbles stay, a pushed chat keeps its copy) except
+  `ChatsSplitView.selectionIsAvailable`, which empties the iPad's detail column: left for the chat track.
+  `MockGroupRepository` mirrors the rule (`AppConfig.Groups.mineGameRoomsWindow`, `gameStarts`), so the mock
+  world's Chats lists thirteen rooms, not fourteen.
+- **A block (LD-04).** `BlockListStore.onBlocked`, wired in `GroupDependencies`, drops the blocked person's inbox
+  cards and reloads Mine; the mock's Mine leaves out a direct room with somebody blocked, as Laurel's does.
+- **Discover (LD-06, LD-07).** A position change re-searches only the scope that was searched; the statistics
+  line takes the type from `GroupScope.typeName`.
+- **A roster action while another is out (LD-12)** is answered with the `TRY_AGAIN` popup and a warning line,
+  not dropped in silence.
+- **Mine's snapshot (LD-13).** A chat line defers the write by `AppConfig.Lists.snapshotQuiet` (2 s) of quiet, so
+  a burst writes once; every other change writes at once and cancels the pending write.
+- **Left.** LD-05 (a store-side grace changes what every reload after a local add answers; the other fix is in
+  `Core/Realtime`) (that one done 2026-12-26, the follow-up below), LD-14, LD-15, LD-18, and the parts of LD-20 and LD-21 that move three screens' dialogs or a
+  contract type.
+- **Tests (written, not run).** `MockEventRoomsTests` (+2), `BlockListStoreTests` (+1),
+  `AppDependenciesPeopleTests.aBlockTakesTheConversationOffChats`, `DiscoverGroupsMidSearchTests` (+1),
+  `MembersViewModelTests` (+1), `MyGroupsStoreSnapshotTests` (2 reworked).
+
+- **The follow-up after the merge (2026-12-26, part 11; compiled, not run).**
+  - `Account.isOperator` is read with `decodeIfPresent` (LD-08): no screen reads it, so a backend that stops
+    sending it still answers an account. `AccountCodingTests.anAccountWithoutTheIgnoredFieldsDecodes`.
+  - The echo of a join Mine already shows asks for no reload (LD-05, the routing's guard): a
+    `membership_changed(joined)` for a room Mine holds as the caller's notes the epoch and reconciles the
+    subscriptions, and no longer marks Mine stale, so an index that lags behind the join cannot take the room
+    off the list again. The store-side grace stays left. `RealtimeConversationRoutingTests` (+2).
+  - `MyGroupsStore.unlisted`, `heldRooms`, `heldRoom(id:)`: see `chat.md`, this date.
+  - The mocks' refusals (XA-04, XB-13): a removal of a banned row is `.memberBanned` for whoever may remove,
+    a ban of somebody banned answers the row, and a self-invite is the route's fallback before any read, in
+    the group, tournament and event invite mocks alike (Laurel's `Invitees.requireNotSelf` opens every create).
+  - Group chats: the sheet's expected refusals (`GROUP_CHAT_LIMIT`, a person out of reach) log at warning
+    (LB2-19); the two invite link view models share `AppError.leavesInviteLinkOutcomeUnknown` and the two
+    sheets one failed state (LB2-15 (3), (4)). A copied invite link is on the clipboard for ten minutes and for
+    this device alone (XE-11: `Pasteboard.copy(secret:for:)`; the pasting was not tried on a device).
+
+- **A backend from before the pending invites answers the list 405, which reads as "not served" (2026-12-27, the
+  final review's Y-CHAT-04 and X-02).** `GET /api/groups/{id}/invites` on a Laurel without the route is not a
+  404: the path is there for the send (`POST`), so Spring answers `405 METHOD_NOT_ALLOWED`, which the app
+  mapped to `.inviteUnavailable` (a popup and the failed state for every admin during a roll-out).
+  `APIError.saysTheRouteIsMissing` now takes a 405 beside the bare 404 (`AppConfig.API.methodNotAllowedStatus`),
+  so `sendIfServed` answers `nil` and the sheet shows its empty state. Only reads go through `sendIfServed`
+  (the pending invites, the packs' list, the Premium state): a write answered 405 stays a failure
+  (`PendingInvitesTests.aBackendWithoutTheRouteServesNothing`).

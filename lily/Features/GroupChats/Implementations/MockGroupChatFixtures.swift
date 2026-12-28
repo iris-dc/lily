@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The group chats of a mock run: "Friday padel", started by Noor, with the caller in it as a member, so the member's
 /// side of a chat (the info screen, leaving) is there from the start; and two the caller is not in, each behind an
 /// invite link with a fixed token, so a launch opened with one (`-open-url`) walks the join: "Morning runners", Aiko's,
@@ -118,3 +119,4 @@ nonisolated enum MockGroupChatFixtures {
         }
     }
 }
+#endif

@@ -4,12 +4,13 @@ import SwiftUI
 /// place under them, the People card (who hosts and who is going, each row opening the full list) and what the host
 /// wrote. The join/leave control sits in the pinned bottom bar with the chat and invite shortcuts, so the one thing
 /// to do is always in reach; the toolbar's menu manages the event (the host's Edit). The view model decides what the
-/// control is, whose names show and whether the caller may edit; this only draws it and hosts the sheets. The chat
-/// is pushed on this stack, so Back returns here.
+/// control is, whose names show and whether the caller may edit; this only draws it and asks for its forms
+/// (`eventDetailForms`). The chat is pushed on this stack, so Back returns here.
 struct EventDetailView: View {
     @State private var viewModel: EventDetailViewModel
     @State private var isEditing = false
     @State private var isInviting = false
+    @Environment(\.dismiss) private var dismiss
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.People
@@ -58,13 +59,15 @@ struct EventDetailView: View {
             viewModel.recordViewed()
             await viewModel.loadParticipants()
         }
-        .sheet(isPresented: $isEditing) {
-            // The saved event comes back through `accept`, so this screen and the list behind it change at once.
-            EditEventSheet(viewModel: dependencies.makeEditEventViewModel(for: event, onChange: viewModel.accept),
-                           errorCenter: dependencies.errorCenter)
+        // A game changed somewhere else while this one is up (the host took somebody out, the caller's place in
+        // its group or in the game ended): it is read again.
+        .task(id: dependencies.eventChanges.version) { await viewModel.followChanges() }
+        // Cancelled, or a private group's game the caller is out of: there is nothing left to show here.
+        .onChange(of: viewModel.isGone) {
+            if viewModel.isGone { dismiss() }
         }
         .chatDestination(item: $viewModel.openedRoom, dependencies: dependencies)
-        .sheet(isPresented: $isInviting) { inviteSheet }
+        .eventDetailForms(editing: $isEditing, inviting: $isInviting, of: viewModel, dependencies: dependencies)
     }
 
     /// When it starts and, when known, when it ends: the line under the title.
@@ -221,13 +224,11 @@ struct EventDetailView: View {
         let event: SportEvent
         let participants: [EventParticipant]
     }
+}
 
-    private var inviteSheet: some View {
-        InvitePeopleSheet(viewModel: dependencies.makeEventInvitePeopleViewModel(for: event.id),
-                          errorCenter: dependencies.errorCenter)
-    }
-
-    @ViewBuilder private var participationControl: some View {
+/// The control the bar draws, apart from the struct for its size limit.
+private extension EventDetailView {
+    @ViewBuilder var participationControl: some View {
         switch viewModel.participation {
         case .hidden, .hosting:
             EmptyView()
@@ -244,6 +245,7 @@ struct EventDetailView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -252,3 +254,4 @@ struct EventDetailView: View {
                         dependencies: dependencies)
     }
 }
+#endif

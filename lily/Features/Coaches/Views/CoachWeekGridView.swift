@@ -258,6 +258,7 @@ struct CoachGridLegend: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let span = WeekSpan(containing: .now, calendar: .current)
     let evening = span.start.addingTimeInterval(16 * .hour)
@@ -278,3 +279,4 @@ struct CoachGridLegend: View {
         .padding()
     }
 }
+#endif

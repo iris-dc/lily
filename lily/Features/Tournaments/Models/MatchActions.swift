@@ -1,10 +1,12 @@
 import Foundation
 
 /// What the caller may do with one match, decided in one place from the tournament's state, the match's status and
-/// who the caller is, so the sheet, the cells and the tests agree. Nothing is offered before the start or after the
-/// end, to guests, outsiders or an entrant whose match it is not. The organiser records (confirmed at once), gives a
-/// walkover, confirms a reported score and sets the time and place of any match not yet decided (a later round's
-/// before its sides are known); a side reports until the other side has reported, then confirms or disputes.
+/// who the caller is, so the sheet, the cells and the tests agree. Nothing is offered before the start, to guests,
+/// outsiders or an entrant whose match it is not, and after the end only the organiser's correction is. The
+/// organiser records (confirmed at once), gives a walkover, confirms a reported score and sets the time and place of
+/// any match not yet decided (a later round's before its sides are known), and corrects a result that stands, for
+/// as long as the tournament takes corrections; a side reports until the other side has reported, then confirms
+/// or disputes.
 nonisolated struct MatchActions: Equatable, Sendable {
     let canReport: Bool
     let canConfirm: Bool
@@ -12,6 +14,8 @@ nonisolated struct MatchActions: Equatable, Sendable {
     let canRecord: Bool
     let canWalkover: Bool
     let canSchedule: Bool
+    /// A confirmed score or a walkover the organiser may replace with another score or another walkover.
+    let canCorrect: Bool
     /// The caller's side reported and the other side has not answered yet: a caption, no action.
     let awaitsOtherSide: Bool
 
@@ -21,25 +25,30 @@ nonisolated struct MatchActions: Equatable, Sendable {
                                    canRecord: false,
                                    canWalkover: false,
                                    canSchedule: false,
+                                   canCorrect: false,
                                    awaitsOtherSide: false)
 
     var isEmpty: Bool { self == .none }
-    /// Whether the sheet shows score fields: a report or a record is on offer.
-    var takesScore: Bool { canReport || canRecord }
+    /// Whether the sheet shows score fields: a report, a record or a correction is on offer.
+    var takesScore: Bool { canReport || canRecord || canCorrect }
+    /// Whether the sheet offers a walkover: for a match still to decide, or in place of the result that stands.
+    var offersWalkover: Bool { canWalkover || canCorrect }
 }
 
 /// The rule itself; in an extension so the memberwise init above stays synthesized.
 nonisolated extension MatchActions {
-    init(detail: TournamentDetail, match: TournamentMatch, userID: String?) {
-        guard detail.tournament.status == .inProgress, let userID else {
+    init(detail: TournamentDetail, match: TournamentMatch, userID: String?, now: Date) {
+        guard let userID else {
             self = .none
             return
         }
-        switch TournamentRole(tournament: detail.tournament, userID: userID) {
+        let tournament = detail.tournament
+        switch TournamentRole(tournament: tournament, userID: userID) {
         case .organizer:
-            self = .organizer(match)
+            self = .organizer(match, in: tournament, now: now)
         case .entrant(let entryID):
-            guard match.contains(entryID: entryID), let entry = detail.entry(id: entryID) else {
+            guard tournament.status == .inProgress, match.contains(entryID: entryID),
+                  let entry = detail.entry(id: entryID) else {
                 self = .none
                 return
             }
@@ -51,14 +60,17 @@ nonisolated extension MatchActions {
 
     /// The organiser's word is final: a record confirms at once, a reported score is confirmed with one tap; the time
     /// and place may be set until the match is decided (the backend refuses a schedule on a confirmed match alone).
-    private static func organizer(_ match: TournamentMatch) -> MatchActions {
-        MatchActions(canReport: false,
-                     canConfirm: match.status == .reported,
-                     canDispute: false,
-                     canRecord: match.isReadyForResult,
-                     canWalkover: match.isReadyForResult,
-                     canSchedule: !match.isDecided,
-                     awaitsOtherSide: false)
+    /// All of that while the tournament runs; a correction also for a while after its end.
+    private static func organizer(_ match: TournamentMatch, in tournament: Tournament, now: Date) -> MatchActions {
+        let isRunning = tournament.status == .inProgress
+        return MatchActions(canReport: false,
+                            canConfirm: isRunning && match.status == .reported,
+                            canDispute: false,
+                            canRecord: isRunning && match.isReadyForResult,
+                            canWalkover: isRunning && match.isReadyForResult,
+                            canSchedule: isRunning && !match.isDecided,
+                            canCorrect: match.holdsEnteredResult && tournament.takesCorrections(now: now),
+                            awaitsOtherSide: false)
     }
 
     /// A side reports until the other side has reported; then it confirms or disputes that report, and a report of
@@ -72,6 +84,7 @@ nonisolated extension MatchActions {
                             canRecord: false,
                             canWalkover: false,
                             canSchedule: false,
+                            canCorrect: false,
                             awaitsOtherSide: match.status == .reported && reportedByMySide)
     }
 }

@@ -4,21 +4,26 @@ import Foundation
 /// recently active groups of Mine. Opens when the app is active with a user and an endpoint, closes on background
 /// and sign-out, renews itself with a fresh token before the token expires, and recovers over REST whatever the socket
 /// missed (`RealtimeSessionController+Connection.swift`). Envelopes are applied to the shared room cache and handed to
-/// whoever listens through `envelopes(for:)` (`RealtimeSessionController+Routing.swift`).
+/// whoever listens through `news(for:)` (`RealtimeSessionController+Routing.swift`); which rooms are heard, and
+/// what follows a subscription's confirmation, is in `RealtimeSessionController+Feed.swift`.
 final class RealtimeSessionController: SessionObserver {
     var state: RealtimeConnectionState = .disconnected
     /// The epoch each room is subscribed at.
     var subscribedRooms: [String: Int] = [:]
+    /// The subscription the API confirmed for each room: from that moment what is published there arrives.
+    var heardRooms: [String: UUID] = [:]
     var openRoom: RoomSubscription?
     /// The screens that have `openRoom` open: the room closes when the last of them leaves.
     private(set) var openRoomHolders: Set<UUID> = []
     /// The room last opened, which keeps every page its reader loaded until another room opens.
     var lastOpenRoomID: String?
+    /// The room each screen that watches one asked for (`RoomWatching`), by the screen's hold.
+    var watchedRoomIDs: [UUID: String] = [:]
 
-    /// Someone reading `envelopes(for:)` for one room.
+    /// Someone reading `news(for:)` for one room.
     struct Consumer {
         let groupID: String
-        let continuation: AsyncStream<RealtimeEnvelope>.Continuation
+        let continuation: AsyncStream<RoomNews>.Continuation
     }
 
     /// A live stream; the id tells a stream's own end from the end of a cancelled predecessor on the same channel (a
@@ -45,9 +50,12 @@ final class RealtimeSessionController: SessionObserver {
     /// Rooms the caller left or deleted on this device: a chat coming back on screen reads it (`hasEndedLocally`).
     var locallyEndedRoomIDs: Set<String> = []
     var lastExpiry: Date?
-    /// The reconnect wait; a renewal scheduled from a good token starts it over.
+    /// The reconnect wait; a connection that lasted `stableConnectionAge` starts it over when it closes.
     var backoff = Backoff()
-    /// Forced refreshes that answered no token since a connect last had one; `maxReconnectsWithoutToken` bounds it.
+    /// When the connection in place opened.
+    var connectedAt: Date?
+    /// Connects that could not start (no token, no endpoint named yet) since one last did;
+    /// `maxReconnectsWithoutToken` bounds it.
     var reconnectsWithoutToken = 0
     var reportedExpiredSession = false
 
@@ -113,6 +121,8 @@ final class RealtimeSessionController: SessionObserver {
         self.now = now
         self.sleep = sleep
         self.random = random
+        // The catch-up asks this controller which rooms are heard while it reads them.
+        catchUp.feed = self
     }
 
     /// The single input from the shell: whether the scene is in the foreground and who is signed in.
@@ -199,8 +209,9 @@ final class RealtimeSessionController: SessionObserver {
         reconcileSubscriptions()
     }
 
-    /// Everything that arrives for one room; ends when the caller stops reading.
-    func envelopes(for groupID: String) -> AsyncStream<RealtimeEnvelope> {
+    /// Everything that arrives for one room, and word of every read of it over REST; ends when the caller stops
+    /// reading.
+    func news(for groupID: String) -> AsyncStream<RoomNews> {
         makeConsumerStream(groupID: groupID)
     }
 
@@ -212,35 +223,25 @@ final class RealtimeSessionController: SessionObserver {
         Task { await close(reason: "sign-out") }
     }
 
-    /// The desired set: the open room, then Mine up to `maxRoomSubscriptions`, each at the newest epoch known.
-    func desiredRooms() -> [String: Int] {
-        var desired: [String: Int] = [:]
-        if let openRoom {
-            desired[openRoom.groupID] = knownEpochs[openRoom.groupID] ?? openRoom.epoch
-        }
-        for room in wantedRooms.prefix(AppConfig.Realtime.maxRoomSubscriptions) where desired[room.groupID] == nil {
-            desired[room.groupID] = knownEpochs[room.groupID] ?? room.epoch
-        }
-        return desired
-    }
-
     func noteEpoch(_ epoch: Int, for groupID: String) {
         knownEpochs[groupID] = max(epoch, knownEpochs[groupID] ?? 0)
     }
 
     private func resetSessionState() {
+        heardRooms = [:]
         knownEpochs = [:]
         locallyEndedRoomIDs = []
         lastOpenRoomID = nil
         lastExpiry = nil
+        connectedAt = nil
         backoff.reset()
         reconnectsWithoutToken = 0
         reportedExpiredSession = false
     }
 
-    private func makeConsumerStream(groupID: String) -> AsyncStream<RealtimeEnvelope> {
+    private func makeConsumerStream(groupID: String) -> AsyncStream<RoomNews> {
         let id = UUID()
-        let (stream, continuation) = AsyncStream<RealtimeEnvelope>.makeStream()
+        let (stream, continuation) = AsyncStream<RoomNews>.makeStream()
         consumers[id] = Consumer(groupID: groupID, continuation: continuation)
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor [weak self] in self?.consumers[id] = nil }

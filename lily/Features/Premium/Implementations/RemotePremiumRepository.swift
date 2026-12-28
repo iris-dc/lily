@@ -7,10 +7,14 @@ final class RemotePremiumRepository: PremiumRepository {
         self.client = client
     }
 
-    /// A backend that does not serve the route yet has no Premium to report.
+    /// A backend that does not serve the route has no answer for the caller: the state stays unknown, so
+    /// nothing is offered that it could not activate.
     func state() async throws -> PremiumState {
         let request = APIRequest<PremiumState>.get(AppConfig.API.Paths.premium)
-        return try await client.sendIfServed(request, failingWith: .premium(.unavailable)) ?? .none
+        guard let state = try await client.sendIfServed(request, failingWith: .premium(.unavailable)) else {
+            throw AppError.premium(.unavailable)
+        }
+        return state
     }
 
     func claim(signedTransaction: String) async throws -> PremiumState {

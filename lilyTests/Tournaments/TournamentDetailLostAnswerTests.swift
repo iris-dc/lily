@@ -104,17 +104,52 @@ struct TournamentDetailLostAnswerTests {
                 "the screen keeps what it had")
     }
 
-    @Test func aRefusalIsReportedWithoutAReadBack() async throws {
+    /// A refusal is the backend's word that nothing changed and that the detail on screen was stale (the other
+    /// side or the organiser wrote first): it is read back, so the sheet offers what the backend would take by
+    /// the time the popup says why not.
+    @Test func aRefusalAStaleDetailEarnedShowsTheFreshOneBeforeItIsReported() async throws {
         let (viewModel, mine) = try await startedLeague()
         let fetches = harness.repository.fetchedIDs.count
+        let handedOn = harness.sink.tournaments.count
+        let stored = try #require(harness.repository.details["t"])
+        harness.repository.details["t"] = stored.replacing(match: mine.reporting(3, 1, by: "seed-marta", at: .now))
         harness.repository.actionError = AppError.matchNotReady
+        #expect(viewModel.actions(for: mine).canReport, "the premise: the stale sheet offers the report")
 
         #expect(await viewModel.report(mine, scoreA: 3, scoreB: 1) == false)
 
-        #expect(harness.repository.fetchedIDs.count == fetches)
+        #expect(harness.repository.fetchedIDs.count == fetches + 1)
         #expect(harness.presentedError == .matchNotReady)
         let refused = harness.logs(.warning).mentioning("Report result for tournament t failed", "\(AppError.matchNotReady)")
         #expect(refused.count == 1)
+        let shown = try #require(viewModel.detail?.match(id: mine.id))
+        #expect(shown.status != .pending && harness.sink.tournaments.count == handedOn + 1, "the screen and the lists agree")
+    }
+
+    /// The refusal no fresh detail explains goes to the popup as it is: the backend asked for another try, which
+    /// the gate has made.
+    @Test(arguments: [AppError.tryAgain])
+    func aRefusalNoDetailExplainsIsReportedWithoutAReadBack(_ refusal: AppError) async throws {
+        let (viewModel, mine) = try await startedLeague()
+        let fetches = harness.repository.fetchedIDs.count
+        harness.repository.actionError = refusal
+
+        #expect(await viewModel.report(mine, scoreA: 3, scoreB: 1) == false)
+
+        #expect(harness.repository.fetchedIDs.count == fetches && harness.presentedError == refusal)
+    }
+
+    /// A refusal whose read-back fails is reported as it was, over the detail the screen had.
+    @Test func aRefusalWhoseReadBackFailsIsReportedAsItWas() async throws {
+        let (viewModel, mine) = try await startedLeague()
+        harness.repository.actionError = AppError.matchNotReady
+        harness.repository.detailError = AppError.network
+
+        #expect(await viewModel.report(mine, scoreA: 3, scoreB: 1) == false)
+
+        #expect(harness.presentedError == .matchNotReady, "the write's error, not the read's")
+        #expect(harness.logs(.warning).mentioning("Could not read tournament t back", "\(AppError.matchNotReady)").count == 1)
+        #expect(viewModel.detail?.match(id: mine.id)?.status == .pending)
     }
 
     /// The route's fallback stands for a 5xx, after which the backend may have committed too.

@@ -8,7 +8,7 @@ extension CoachPhotosModel {
         guard !isDraining else { return }
         isDraining = true
         defer { isDraining = false }
-        while let next = pending.first(where: { $0.state == .uploading(0) }) {
+        while let next = pending.first(where: { $0.state == .queued }) {
             await send(next.id)
         }
     }
@@ -40,8 +40,22 @@ extension CoachPhotosModel {
             }
             logger.log(PhotoFailure.isExpected(error) ? .warning : .error, .coaches, "Coach photo upload failed: \(error)")
             errorCenter.report(error)
-            // A picture the device cannot read has nothing to try again with.
-            if case AppError.photo(.notAPicture) = error { discard(id) } else { set(.failed, for: id) }
+            giveUpOrOfferAnotherTry(id, after: error)
+        }
+    }
+
+    /// What becomes of a tile whose picture never went up. One the device cannot read has nothing to try again
+    /// with; where the coach can hold no more, or takes no photos, the ticket's refusal ends the queue as the
+    /// add's does. Any other failure leaves the tile offering another try.
+    private func giveUpOrOfferAnotherTry(_ id: UUID, after error: any Error) {
+        switch error as? AppError {
+        case .photo(.notAPicture):
+            discard(id)
+        case .photo(.limitReached), .photo(.disabled):
+            discard(id)
+            endQueue()
+        default:
+            set(.failed, for: id)
         }
     }
 
@@ -57,11 +71,16 @@ extension CoachPhotosModel {
     }
 
     /// What becomes of a tile whose add was refused; the store told why. Where the coach can hold no more, or
-    /// takes no photos, another try has nothing to gain and the tile goes. Where the answer never came the
+    /// takes no photos, another try has nothing to gain and the tile goes, and with it every picture still
+    /// waiting its turn. A picture the backend calls no picture goes alone: the same two files would be uploaded
+    /// whole to earn the same answer, as with one the device itself cannot read. Where the answer never came the
     /// upload stands, and another try sends the add alone; anything else spent it, so another try uploads anew.
     func settle(_ id: UUID, after refusal: AppError) {
         switch refusal {
         case .photo(.limitReached), .photo(.disabled):
+            discard(id)
+            endQueue()
+        case .photo(.notAPicture):
             discard(id)
         case .network, .photo(.updateFailed), .photo(.uploadFailed), .rateLimited, .tryAgain, .tryAgainLater:
             set(.failed, for: id)
@@ -69,6 +88,15 @@ extension CoachPhotosModel {
             uploaded[id] = nil
             set(.failed, for: id)
         }
+    }
+
+    /// The refusal holds for every picture still waiting its turn: each would be prepared and uploaded whole to
+    /// earn the same answer and the same popup, so they go untold. The one refused was told.
+    private func endQueue() {
+        let waiting = pending.filter { $0.state == .queued }.map(\.id)
+        guard !waiting.isEmpty else { return }
+        logger.warning(.coaches, "Coach photos take no more pictures; \(waiting.count) still queued given up")
+        waiting.forEach(discard)
     }
 
     /// A share of the upload; one that lands after the upload ended changes nothing.
@@ -94,7 +122,7 @@ extension CoachPhotosModel {
         prepared[id] = files
         picked[id] = nil
         if let index = pending.firstIndex(where: { $0.id == id }) {
-            pending[index].preview = UIImage(contentsOfFile: files.thumbnailURL.path())
+            pending[index].preview = UIImage(contentsOfFile: files.thumbnailURL.diskPath)
         }
         return files
     }

@@ -25,9 +25,10 @@ report sheet).
 - `SharedGroupRow(group: GroupSummary)` `[lily/Features/People/Views/SharedGroupRow.swift:SharedGroupRow]`:
   `GroupRowContent(name:visibility:caption:hasUnread: false)` in a `NavigationLink(value: group.ref)`; identifier
   `AccessibilityIdentifiers.groupRow(group.id)` (`group-row-<id>`).
-- `SharedEventRow(event: EventSummary, marksEnded: Bool = false)`
+- `SharedEventRow(event: EventSummary, historyAt: Date? = nil)`
   `[lily/Features/People/Views/SharedHistoryRows.swift:SharedEventRow]`:
-  `GroupRowContent(name: title, visibility: nil, caption: marksEnded ? event.endedCaption : event.caption,
+  `GroupRowContent(name: title, visibility: nil, caption: event.historyCaption(at:) for a history row read at
+  `historyAt` and `event.caption` for any other,
   hasUnread: false, avatarSymbol: event.type.symbolName, markTint: .sport)` (the game's sport as a filled mark since
   2026-11-06), one accessibility element (`children: .combine`) with identifier
   `AccessibilityIdentifiers.sharedEventRow(event.id)` (`shared-event-row-<id>`); no link of its own — Activity wraps
@@ -170,6 +171,11 @@ report sheet).
   `[lily/Features/People/Views/UserProfileView.swift:menuItem]`,
   `[lily/Features/People/Views/UserProfileView.swift:body]`.
 
+- **2026-12-26.** `UserProfileView`'s bar menu is shown where `viewModel.canReport`: Report person (`profile-report`),
+  Report photo where `canReportPhoto` (`profile-report-photo`), a destructive Block where `canBlock`
+  (`profile-block`), which the centered alert confirms; the report sheet is titled for what is reported
+  [`lily/Features/People/Views/UserProfileView.swift:UserProfileView`].
+
 ## Side Effects
 
 - `.task { await viewModel.load() }` `[lily/Features/People/Views/UserProfileView.swift:body]`; the Message
@@ -225,3 +231,13 @@ report sheet).
   test: a profile without a photo having no menu, the caller's own profile, a guest, the report raised from a
   profile pushed inside the profile sheet, and the reload once the sheet goes taking a gone photo's menu away
   (the walk only finds the menu still there after Done).
+
+- **2026-12-26**: `lilyUITests/LilyPeopleTests+Moderation.swift` (`testAPersonIsReportedAndBlockedFromTheirProfile`),
+  `lilyUITests/LilyProfileTests+Photo.swift` (`testAnotherPersonsPhotoIsReportedFromTheirProfile`, unchanged).
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Invariants: `UserProfileView` draws `SectionNote(text: AppBranding.People.gone)` ("This account is no longer
+  available.") for `.gone`, in the place of the retry state [`lily/Features/People/Views/UserProfileView.swift:UserProfileView`].
+- Interface, Side Effects: none changed.
+- Verification: not walkable in the mock world; read from the code.

@@ -11,7 +11,7 @@ final class FakeCognitoClient: CognitoClient, HoldsRequests {
     var signedIn = false
     var tokenResult: Result<String?, CognitoClientError> = .success("access-token")
     var freshTokenResult: Result<String?, CognitoClientError> = .success("fresh-access-token")
-    var user = CognitoUser(sub: "sub-1", username: "5c4d-uuid")
+    var user = CognitoUser(sub: "sub-1")
     var emailResult: Result<String?, CognitoClientError> = .success(TestFixtures.credentials.email)
     var signInResult: Result<CognitoSignInStep, CognitoClientError> = .success(.done)
     var signUpResult: Result<CognitoSignUpStep, CognitoClientError> = .success(.confirmationRequired)
@@ -25,6 +25,10 @@ final class FakeCognitoClient: CognitoClient, HoldsRequests {
     var onSignOut: @MainActor () -> Void = {}
     /// Runs inside `accessToken()` before it answers, so a test can act while the token is being checked.
     var onAccessToken: @MainActor () -> Void = {}
+    /// Runs inside `isSignedIn()` before it answers, so a test can act while the pool is first asked; with
+    /// `isSignedInError` the pool cannot say.
+    var onIsSignedIn: @MainActor () -> Void = {}
+    var isSignedInError: CognitoClientError?
     private(set) var signIns: [EmailCredentials] = []
     private(set) var signUps: [EmailCredentials] = []
     private(set) var languageCodes: [String] = []
@@ -37,7 +41,11 @@ final class FakeCognitoClient: CognitoClient, HoldsRequests {
     private(set) var freshTokenRequestCount = 0
     private(set) var calls: [String] = []
 
-    func isSignedIn() async throws -> Bool { signedIn }
+    func isSignedIn() async throws -> Bool {
+        onIsSignedIn()
+        if let isSignedInError { throw isSignedInError }
+        return signedIn
+    }
 
     func accessToken() async throws -> String? {
         onAccessToken()
@@ -117,30 +125,46 @@ final class FakeCognitoClient: CognitoClient, HoldsRequests {
 
 /// Answers a fixed token, or none, so the API client's header can be checked. Fresh tokens come from a script, one
 /// per request, and fall back to `token` once the script is used up, so a reconnect can be handed a chosen `exp`.
-/// `holdsRequests` parks every request until `releaseRequests()`, so a test can act while a token is being fetched.
+/// Where there is no token the answer is `withoutToken`: the pool has no session, unless a test says it could not
+/// be asked. `holdsRequests` parks every request until `releaseRequests()`, so a test can act while a token is
+/// being fetched.
 @MainActor
 final class FakeAuthTokenProvider: AuthTokenProvider, HoldsRequests {
     var token: String?
     var freshTokens: [String?] = []
+    var withoutToken = AccessToken.noSession
+    /// Runs inside `freshAccessToken()` before it answers, so a test can act while a token is being renewed.
+    var onFreshRequest: @MainActor () -> Void = {}
     let hold = RequestHold()
     private(set) var requestCount = 0
     private(set) var freshRequestCount = 0
+    /// How often a refreshed token was reported as refused by the backend.
+    private(set) var refusalReportCount = 0
 
     init(token: String? = nil) {
         self.token = token
     }
 
-    func accessToken() async -> String? {
+    func accessToken() async -> AccessToken {
         requestCount += 1
         await hold.wait()
-        return token
+        return answer(token)
     }
 
-    func freshAccessToken() async -> String? {
+    func freshAccessToken() async -> AccessToken {
         freshRequestCount += 1
+        onFreshRequest()
         await hold.wait()
-        guard !freshTokens.isEmpty else { return token }
-        return freshTokens.removeFirst()
+        guard !freshTokens.isEmpty else { return answer(token) }
+        return answer(freshTokens.removeFirst())
+    }
+
+    func reportTokenRefusedByBackend() {
+        refusalReportCount += 1
+    }
+
+    private func answer(_ token: String?) -> AccessToken {
+        token.map(AccessToken.token) ?? withoutToken
     }
 }
 
@@ -204,6 +228,20 @@ final class SpySessionObserver: SessionObserver {
     }
 }
 
+/// An install's note as a test sets it: one that ran before unless told otherwise, on a device that can be read.
+@MainActor
+final class FakeInstallRecord: InstallRecord {
+    var hasRun = true
+    /// False for a device not unlocked since it started: nothing is read, nothing is written.
+    var canBeRead = true
+
+    var isFirstRun: Bool { canBeRead && !hasRun }
+
+    func noteRun() {
+        if canBeRead { hasRun = true }
+    }
+}
+
 /// The controller over the real `CognitoAuthService` and a scripted pool, with the one store both read and
 /// write, as in the app: for what only shows when the service writes the store the controller reads, and for
 /// what must never reach the pool's client.
@@ -211,6 +249,7 @@ final class SpySessionObserver: SessionObserver {
 struct PoolSessionHarness: SessionStand {
     let client = FakeCognitoClient()
     let store = InMemorySessionStore()
+    let install = FakeInstallRecord()
     let logger = SpyLogger()
     let deadline = HeldSleep()
     let clock = DateClock()
@@ -223,6 +262,7 @@ struct PoolSessionHarness: SessionStand {
         let clock = clock
         service = CognitoAuthService(client: client,
                                      store: store,
+                                     install: install,
                                      languageCode: { "en" },
                                      logger: logger,
                                      now: { clock.now })

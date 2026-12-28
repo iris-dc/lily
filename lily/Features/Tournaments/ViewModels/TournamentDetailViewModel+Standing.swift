@@ -11,16 +11,25 @@ extension TournamentDetailViewModel {
         tournament.map { TournamentParticipation(tournament: $0, userID: identity.currentUserID, now: now()) } ?? .hidden
     }
 
-    /// Who may do what on this detail, from the tournament on screen (loaded, else the opener's copy) and the caller;
-    /// `.none` while neither is known.
+    /// Who may do what on this detail, from the tournament on screen (loaded, else the opener's copy), the caller
+    /// and where they stand to its chat; `.none` while neither is known.
     var permissions: TournamentPermissions {
         tournament.map {
             TournamentPermissions(tournament: $0,
                                   userID: identity.currentUserID,
                                   now: now(),
                                   chatEnabled: AppConfig.FeatureFlags.chat,
-                                  context: destination.context)
+                                  context: destination.context,
+                                  room: roomStanding)
         } ?? .none
+    }
+
+    /// How many are in, for the People card: the registered entries of the roster where the caller is shown one,
+    /// else the root's own count. A guest's detail is the root alone and the opener's copy has no roster yet, so
+    /// counting rows there would say nobody entered.
+    var enteredCount: Int {
+        guard let detail, permissions.showsEntries else { return tournament?.entryCount ?? 0 }
+        return detail.registeredEntries.count
     }
 
     /// What the map's panel offers for this tournament; nothing while it is unknown.

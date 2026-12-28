@@ -30,13 +30,31 @@ struct PremiumStoreSettleTests {
         #expect(store.state == .lapsed(at: PremiumSamples.now))
     }
 
-    /// The store account's subscription was bought for another iskra account: it is not this caller's to claim.
-    @Test func aPurchaseMadeForAnotherAccountIsLeftAlone() async {
+    /// The store account's subscription was bought for another iskra account, or names none: whose it is, is the
+    /// backend's to say, so each is handed over once a launch. What the backend refuses is asked no more, and
+    /// the refusal neither ends the run nor is told to anyone.
+    @Test func whatTheStoreHoldsForAnotherAccountOrNoneIsHandedOverAndTheBackendDecides() async {
         purchaser.held = [PremiumSamples.receipt(for: "someone-else"), PremiumSamples.receipt(id: 2, for: nil)]
+        repository.claimVerdicts = ["signed-1": .premium(.notYours)]
+
+        await store.settle()
+        await store.settle()
+
+        #expect(repository.stateCount == 1 && repository.claims == ["signed-1", "signed-2"])
+        #expect(purchaser.finished == [1, 2] && store.isPremium && !store.boughtHere)
+        #expect(logger.count(in: .premium, at: .warning, mentioning: "Purchase 1", "refused") == 1)
+        #expect(logger.count(in: .premium, at: .warning, mentioning: "not settled") == 0)
+    }
+
+    /// The caller's own purchase is asked about before any that may be somebody else's.
+    @Test func theCallersOwnPurchaseIsHandedOverFirst() async {
+        purchaser.held = [PremiumSamples.receipt(id: 7, for: "someone-else", expires: PremiumSamples.muchLater),
+                          PremiumSamples.receipt(id: 3)]
+        repository.claimVerdicts = ["signed-7": .premium(.notYours)]
 
         await store.settle()
 
-        #expect(repository.stateCount == 1 && repository.claims.isEmpty && purchaser.finished.isEmpty)
+        #expect(repository.claims == ["signed-3", "signed-7"])
     }
 
     @Test func aPurchaseTheBackendDoesNotReflectIsClaimed() async {
@@ -202,10 +220,23 @@ struct PremiumStoreSettleTests {
         #expect(store.isPremium)
     }
 
-    @Test func whatTheStoreSendsForAnotherAccountStaysOpen() async {
+    /// What the store sends for another account is the backend's to judge too; its refusal is logged, not told.
+    @Test func whatTheStoreSendsForAnotherAccountIsHandedOverAndItsRefusalIsQuiet() async {
+        repository.claimVerdicts = ["signed-3": .premium(.notYours)]
         store.listen()
 
         purchaser.send(PremiumSamples.receipt(id: 3, for: "someone-else"))
+        await settle(until: { purchaser.finished == [3] })
+
+        #expect(repository.claims == ["signed-3"] && !store.isPremium)
+        #expect(logger.count(in: .premium, at: .warning, mentioning: "Purchase 3", "refused") == 1)
+    }
+
+    @Test func whatTheStoreSendsWhileNobodyIsSignedInStaysOpen() async {
+        identity.currentUserID = nil
+        store.listen()
+
+        purchaser.send(PremiumSamples.receipt(id: 3))
         await settle(until: { logger.hasLine(in: .premium, at: .info, mentioning: "Purchase 3", "left open") })
 
         #expect(repository.claims.isEmpty && purchaser.finished.isEmpty)

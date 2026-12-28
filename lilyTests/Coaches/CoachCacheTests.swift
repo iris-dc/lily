@@ -32,7 +32,8 @@ struct CoachCacheTests {
                            errorCenter: errorCenter,
                            recorder: SpyInteractionRecorder(),
                            logger: logger,
-                           cache: cache)
+                           cache: cache,
+                           geocoder: MockGeocodingService())
     }
 
     private func makeList(_ harness: CoachListHarness, cache: any CoachCache) -> CoachListViewModel {
@@ -198,7 +199,7 @@ struct CoachCacheTests {
 
     /// A tombstoned coach is named as every surface names one.
     @Test func aBookingOfADeletedCoachIntroducesTheTombstone() {
-        let booking = Booking.fixture(coach: .fixture(displayName: "Player", deleted: true))
+        let booking = Booking.fixture(coach: .fixture(displayName: "Player")).withCoachGone()
         let destination = CoachDestination(booking: booking)
 
         #expect(destination.id == "coach-1" && destination.preview == nil)

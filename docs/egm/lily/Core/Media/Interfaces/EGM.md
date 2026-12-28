@@ -31,6 +31,9 @@ answered with. The protocols carry no isolation attribute, so in the app target 
   `func keep(_ uploaded: PreparedPhoto, as photo: RemotePhoto) async`
   [`lily/Core/Media/Interfaces/PhotoLoading.swift:PhotoLoading`].
 
+- **2026-12-25** (LF-06, LB2-04). `CameraAccess` with `permission: CameraPermission { get }` and
+  `request() async -> CameraPermission` (`lily/Core/Media/Interfaces/CameraAccess.swift:CameraAccess`).
+
 ## Invariants
 
 - `PhotoPreparing.prepare`: `crop` is the part to keep in the upright picture's unit square, `nil` keeping all of

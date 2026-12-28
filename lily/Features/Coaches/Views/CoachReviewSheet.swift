@@ -186,27 +186,12 @@ struct CoachReviewSheet: View {
     /// the words stand over the field instead.
     private var text: some View {
         @Bindable var viewModel = viewModel
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            if typeSize.isAccessibilitySize {
-                Text(Copy.textPlaceholder)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-                    .accessibilityHidden(true)
-            }
-            TextField(typeSize.isAccessibilitySize ? "" : Copy.textPlaceholder, text: $viewModel.text, axis: .vertical)
-                .focused($isTextFocused)
-                .textInputAutocapitalization(.sentences)
-                .lineLimit(DesignTokens.Layout.reviewTextLines)
-                .lilyMultilineField()
-                .accessibilityLabel(Copy.textPlaceholder)
-                .accessibilityIdentifier(AccessibilityIdentifiers.coachReviewText)
-            if viewModel.isTextTooLong {
-                ValidationHint(AppBranding.Forms.tooLong(limit: AppConfig.Coaches.reviewTextMaxLength))
-                    .font(.footnote)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-            }
-        }
+        return CaptionedTextArea(title: Copy.textPlaceholder,
+                                 text: $viewModel.text,
+                                 lines: DesignTokens.Layout.reviewTextLines,
+                                 identifier: AccessibilityIdentifiers.coachReviewText,
+                                 crossedLimit: viewModel.isTextTooLong ? AppConfig.Coaches.reviewTextMaxLength : nil,
+                                 focus: $isTextFocused)
     }
 
     /// `nil` keeps the button off while the text is over its limit; a second tap while the post is out is the
@@ -224,6 +209,7 @@ struct CoachReviewSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -241,3 +227,4 @@ struct CoachReviewSheet: View {
         }
     }
 }
+#endif

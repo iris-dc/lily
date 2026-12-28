@@ -45,6 +45,9 @@ a cover, and `CameraPage` pushes it. The features decide where the pages stand (
   page's), `let label: String` (VoiceOver's name for the photo), `let isShown: Bool` (whether it is the page on
   screen), `let onZoomed: (Bool) -> Void` [`lily/Core/Media/Views/PhotoViewerPage.swift:PhotoViewerPage`].
 
+- **2026-12-25** (LF-06, LB2-04). `CameraScreen(onPick:onCancel:)` and `EnvironmentValues.cameraAccess: (any
+  CameraAccess)?` (`lily/Core/Media/Views/CameraScreen.swift`).
+
 ## Invariants
 
 - `RemotePhotoView` fills the frame it is given and draws nothing of its own until it has the picture: what the
@@ -174,6 +177,12 @@ a cover, and `CameraPage` pushes it. The features decide where the pages stand (
   `photoCropArea`, `photoCropUse`, `photoViewer` (a container), `photoViewerClose`, `photoViewerMenu`,
   `photoViewerReport`, `photoViewerCount`.
 
+- **2026-12-25.** `CameraPicker` is made only by `CameraScreen`, and only while its gate stands on `.camera`;
+  `CameraPage` and the chat's cover both go through it. On `.refused` the screen draws a `ContentScreen` with
+  the mark `DesignTokens.Symbols.cameraRefused`, `AppBranding.Photos.cameraRefusedTitle` and `-Message`, "Open
+  Settings" (`UIApplication.openSettingsURLString`) and Cancel (`onCancel`, else `dismiss`); while `.asking`, and
+  before its task ran, it is black.
+
 ## Side Effects
 
 - `RemotePhotoView`: `loader.memoryImage(for:side:)` while drawing and one `loader.image(for:side:)` per address
@@ -216,3 +225,14 @@ a cover, and `CameraPage` pushes it. The features decide where the pages stand (
   preference on the double tap, a page that changed its size, and a page going back to its own size once it is
   no longer shown (the arithmetic under them is `PhotoZoomTests`'; the views are walked for the pinch, the
   held pages and the double tap alone).
+
+- **2026-12-25.** By picture only: the refused page, hosted (`docs/notes/photos.md`, this date). No walk reaches
+  it: a simulator has no camera, so every way to it is hidden there.
+
+- **2026-12-26 (review finding LF-07).** `PhotoLibraryPage.startReading()` reads through `PickReading.read`
+  (`lily/Core/Media/Services/PickReading.swift`): the order, the `unread` count and the nothing a cancelled read
+  answers are pinned by `lilyTests/Media/PickReadingTests`, so of the "Not exercised" list above the `unread` count
+  and the cancelled read are exercised now, below the view. The page itself is met by one walk without the
+  stand-in pick, `lilyUITests/LilyProfileTests+Library.swift:testTheLibraryIsAPageOverThePhotosPageAndBackReturnsToIt`
+  (the bar "Library" on the profile sheet's stack, nothing framed, Back to the photo's page, opened again); what is
+  picked inside the system's library is still reached by no test. Written and not run on this date.

@@ -16,6 +16,7 @@ struct EventPeopleViewModelTests {
         return EventPeopleViewModel(event: event,
                                     repository: repository,
                                     identity: FakeIdentityProvider(currentUserID: TestFixtures.user.id),
+                                    changes: ChangeTracker(),
                                     errorCenter: ErrorCenter(logger: logger),
                                     logger: logger)
     }

@@ -4,7 +4,7 @@ import SwiftUI
 /// bottom. Every scroll rule is `TranscriptScrollPolicy`'s, judged on each geometry report as a `Snapshot`. A tapped
 /// quote scrolls to the original (loading older pages when it lies before the history held) and washes it in the accent
 /// for a moment; pictures and videos open in `AttachmentViewerSheet` out of their tile, a file in QuickLook
-/// once it is on the device; a long press on another member's bubble also offers Report and Block. While the reader
+/// once it is on the device; a long press on another member's bubble also offers Block. While the reader
 /// follows the bottom (the policy's state, which only the reader's own scroll ends), every report that changes the
 /// content or the inset pins the end marker to the bottom; a reader of older messages is left where they are. A row
 /// that arrives (`TranscriptArrivals`) grows from no height to its own on the arrival clock (`ChatRowView`), so with
@@ -44,8 +44,6 @@ struct ChatTranscript: View {
     @State var firstPageReveal: FirstPageReveal
     /// The file open in QuickLook, as the preview copy the loader named.
     @State private var previewURL: URL?
-    /// The message whose report sheet is open.
-    @State private var reporting: ReportTarget?
     /// The row whose sender awaits the caller's word on a block.
     @State private var blocking: MessageRow?
     /// The public poll whose voters are on screen.
@@ -79,7 +77,6 @@ struct ChatTranscript: View {
                                     onTapQuote: reveal,
                                     onTapAttachment: openViewer,
                                     onOpenFile: { previewURL = $0 },
-                                    onReport: { reporting = $0 },
                                     onBlock: { blocking = $0 },
                                     onShowVoters: { votersOf = $0 },
                                     arrivedAt: arrived.start(of: row.id),
@@ -158,10 +155,6 @@ struct ChatTranscript: View {
         }
         .attachmentQuickLook($previewURL)
         .sheet(item: $votersOf) { PollVotersSheet(message: $0, viewModel: viewModel, errorCenter: dependencies.errorCenter) }
-        .sheet(item: $reporting) { target in
-            ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Moderation.reportMessage),
-                        errorCenter: dependencies.errorCenter)
-        }
         .alert(item: $blocking,
                title: { AppBranding.Moderation.blockConfirmationTitle(name: $0.senderName) },
                actions: { blocking in

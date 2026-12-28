@@ -3,7 +3,7 @@ import Foundation
 nonisolated extension AppBranding {
     /// The privacy policy as the app shows it (Settings → Privacy policy), one catalog key per heading and paragraph,
     /// so the screen is data-driven and the copy translates like everything else. It mirrors the page Laurel serves
-    /// at `AppConfig.Moderation.privacyURL` — the canonical address App Store Connect points at — section for section,
+    /// at `https://api.iskra.red/privacy` — the canonical address App Store Connect points at — section for section,
     /// fact for fact: a change to either side lands in both in the same change
     /// (`laurel/src/main/resources/pages/privacy.html`). The page's date line and its self-referencing footer stay on
     /// the page alone: the in-app screen carries the sections and nothing else.
@@ -46,10 +46,14 @@ nonisolated extension AppBranding {
                 Paragraph(body: localized("""
                     We do not sell your data, and the app contains no third-party advertising or tracking. We use \
                     two processors: Amazon Web Services, which hosts the service, and Apple, which delivers push \
-                    notifications and provides the app's maps — the map screens load Apple Maps, and when you set \
-                    an event's place, the place name you type is sent from your device to Apple's Maps service to \
-                    find it. What you post is visible to other users according to where you post it: a public group \
-                    or event is visible to anyone, a private group only to its members.
+                    notifications and provides the app's maps — the map screens load Apple Maps, and when you set a \
+                    place for an event, a group, a tournament or your coaching, what you type is sent from your \
+                    device to Apple's Maps service to find it, together with the area around the spot already set \
+                    or, if you gave the app location access, around your position, so that nearby places come first. \
+                    A spot you set on the map is sent as coordinates so it can be named, and a coach's page asks the \
+                    same service for the name of the town the coach works in. What you post is visible to other \
+                    users according to where you post it: a public group or event is visible to anyone, a private \
+                    group only to its members.
                     """))
             ])
         }

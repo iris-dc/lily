@@ -45,3 +45,34 @@ nonisolated struct LastDeviceRegistration: Codable, Equatable, Sendable {
             && now.timeIntervalSince(registeredAt) < interval
     }
 }
+
+/// A device still to be taken off an account that left this phone: its unregistration did not land (no
+/// connection, a session the pool gave up), so the backend still pushes that account's notifications to the
+/// token. Kept in `UserDefaults` through the sign-out. It names the account by a digest of its user id, never
+/// the id or an address, so only that account, signed in here again, is asked to pay it.
+nonisolated struct OwedDeviceRemoval: Codable, Equatable, Sendable {
+    let token: String
+    /// `String.sha256Hex` of the user id the device is registered under.
+    let account: String
+    let since: Date
+
+    init(token: String, userID: String, since: Date) {
+        self.token = token.lowercased()
+        account = Self.account(of: userID)
+        self.since = since
+    }
+
+    static func account(of userID: String) -> String {
+        userID.sha256Hex
+    }
+
+    /// Whether `userID`'s own session may pay it.
+    func isOwed(by userID: String) -> Bool {
+        account == Self.account(of: userID)
+    }
+
+    /// Whether it names the same device and account as `other`, whenever each came to be owed.
+    func isSameDebt(as other: OwedDeviceRemoval) -> Bool {
+        token == other.token && account == other.account
+    }
+}

@@ -65,19 +65,20 @@ struct CoachingDashboardInviteTests {
         #expect(viewModel.agenda.requests.isEmpty && harness.presentedError == nil)
     }
 
-    /// The word filter refused the message: the popup says why, nothing is approved, and the sheet stays for
-    /// another wording.
-    @Test func aRefusedMessageKeepsTheSheetForAnotherTry() async {
+    /// An approval refused for a reason that says nothing of the request (one write too many): the popup says
+    /// why, nothing is approved, and the sheet stays with the message for another try.
+    @Test func aRefusedApprovalKeepsTheSheetForAnotherTry() async {
         let piotr = harness.seed("piotr", "2026-12-08", "18:00")
         let viewModel = await makeViewModelAskingToApprove(piotr)
-        repository.writeError = AppError.contentRejected
+        let refusal = AppError.rateLimited(retryAfter: 60)
+        repository.writeError = refusal
 
         let refused = await viewModel.approve(piotr, message: Self.message)
-        #expect(!refused && viewModel.inviting == piotr && harness.presentedError == .contentRejected)
+        #expect(!refused && viewModel.inviting == piotr && harness.presentedError == refusal)
         #expect(viewModel.canAnswer(piotr) && viewModel.agenda.requests == [piotr])
 
         repository.writeError = nil
-        let landed = await viewModel.approve(piotr, message: "Kinder words")
+        let landed = await viewModel.approve(piotr, message: Self.message)
         #expect(landed && viewModel.inviting == nil && viewModel.agenda.requests.isEmpty)
     }
 

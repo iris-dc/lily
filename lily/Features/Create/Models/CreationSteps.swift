@@ -26,9 +26,8 @@ nonisolated enum CreationStep: Hashable, Sendable {
         case details
     }
 
-    /// The group flow's pages, one idea each. Visibility deliberately precedes Place (a recorded supersession,
-    /// 2026-11-11): the public-group place requirement is known before the Place page, whose issues stay conditional
-    /// on the choice.
+    /// The group flow's pages, one idea each. Visibility deliberately precedes Place: the public-group place
+    /// requirement is known before the Place page, whose issues stay conditional on the choice.
     enum GroupStep: CaseIterable, Hashable, Sendable {
         case name
         case description

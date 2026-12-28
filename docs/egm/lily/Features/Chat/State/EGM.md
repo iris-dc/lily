@@ -142,7 +142,7 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   polish below) runs the closure as a task held under the client message id for as
   long as it runs; `stopUpload(of:)`, `discardAll(in:)` and `sessionDidEnd()` cancel it, the last two before
   they delete the bubble's files; cancelled, it throws `CancellationError`, and it is cancelled with its
-  caller's task too [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox.upload`]. `UnsentFiles.sweep`
+  caller's task too [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox.run`]. `UnsentFiles.sweep`
   removes the folder with everything in it and makes it again; `sessionDidEnd()` sweeps; a sweep that fails
   logs a warning [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles.sweep`].
 
@@ -153,6 +153,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   ends as a cancellation [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox.run`]. `mockDirectory()` answers
   another folder under `tmp` on every call, named `AppConfig.Chat.Attachments.mockUnsentDirectoryPrefix` and a
   UUID [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles.mockDirectory`].
+- 2026-12-26. `UnreadCenter.apply(groups:openRoomID:)` never flags `openRoomID`, whatever the snapshot says
+  [`lily/Features/Chat/State/UnreadCenter.swift:UnreadCenter.apply`]. Verified by
+  `UnreadCenterTests.theMineLoadNeverFlagsTheRoomOnScreen`.
 
 ## Side Effects
 

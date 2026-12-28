@@ -6,9 +6,7 @@ extension LilySmokeTests {
     /// A launch that keeps what the last one stored: the same mocks, no reset.
     @MainActor
     private func relaunchKeepingTheStores() {
-        app.terminate()
-        app.launchArguments = Self.launchArguments.filter { $0 != "-reset-session" }
-        app.launch()
+        relaunch(withArguments: Self.launchArguments.filter { $0 != "-reset-session" })
         XCTAssertTrue(app.navigationBars["Explore"].waitForExistence(timeout: 10), "the guest session is kept too")
     }
 

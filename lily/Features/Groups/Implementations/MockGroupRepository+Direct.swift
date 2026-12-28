@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The people side of the group mock: who a user id names, and the direct conversation with them. Direct conversations
 /// are private two-member groups of kind `direct` named after the person, under
 /// `MockGroupFixtures.directConversationID(for:)`, so the chat, Mine and the rooms treat them like any group; the
@@ -50,3 +51,4 @@ extension MockGroupRepository {
         logger.info(.groups, "Mock conversation \(id) back in Mine")
     }
 }
+#endif

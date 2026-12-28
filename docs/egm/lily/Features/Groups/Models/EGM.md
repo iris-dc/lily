@@ -98,31 +98,54 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   { group }` [`lily/Features/Groups/Models/GroupInfoDestination.swift`:`GroupInfoDestination`]; the payload-less
   `DiscoverGroupsDestination` [`lily/Features/Groups/Models/DiscoverGroupsDestination.swift`:`DiscoverGroupsDestination`].
 - Invites: `InviteCandidate { userId, displayName, via: InviteCandidateSource, viaName, isInvited }` with `id == userId`,
-  `caption`, `markingInvited()`; `InviteCandidateSource: WireNamedKind` (`group`, `event`, `unknown(String)`; `known`,
+  `caption` ("In <group>", "Played <game>", "Played in <tournament>", the name alone for an unknown source),
+  `markingInvited()`; `InviteCandidateSource: WireNamedKind` (`group`, `event`, `tournament`: a player the
+  tournament's organiser took out, offered to the organiser alone; `unknown(String)`; `known`,
   `wireName`) [`lily/Features/Groups/Models/InviteCandidate.swift`:`InviteCandidate`]; `SentInvite { id, groupId?, tournamentId?, eventId? (2026-11-15),
   inviteeUserId, inviteeName, status: InviteStatus, createdAt, expiresAt }`
   [`lily/Features/Groups/Models/SentInvite.swift`:`SentInvite`]; `InviteTarget` (`group(id:)`, `tournament(id:)`, `event(id:)` (2026-11-15);
   `id`, `logName`, `logCategory`) [`lily/Features/Groups/Models/InviteTarget.swift`:`InviteTarget`].
-- People sheets (2026-12-01, extracted from `InvitePeopleViewModel` so the invite sheet and a group chat's picker
-  share them): `CandidateListContent: Equatable, Sendable` (`loading`, `failed`, `nobody`, `noMatches`, `people`;
-  `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`; since 2026-12-10 `phase: LoadPhase`,
-  [Changes](../../../Core/Changes/EGM.md)) and `[InviteCandidate].matching(_ query: String) ->
+- People sheets (shared by the invite sheet and a group chat's picker): `CandidateListContent: Equatable,
+  Sendable` (`loading`, `failed`, `nobody`, `noMatches`, `people`, and `closed(ErrorMessage)`, the target's own
+  word that it takes no invites from the caller; `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`; `phase:
+  LoadPhase`, [Changes](../../../Core/Changes/EGM.md)) and `[InviteCandidate].matching(_ query: String) ->
   [InviteCandidate]` [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`,
   `CandidateListContent.phase`].
 - Moderation: `ReportReason: String` (`spam`, `harassment`, `inappropriate`, `other`; `displayName`); `ReportTarget
-  { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` and, since 2026-12-07, `review` (a
-  coach's review; no `user`: the app files no user report;
-  Laurel's `USER` stays unused), `logCategory` and the factories `message(id:groupID:)`, `group(id:)`,
-  `tournament(id:)` and `review(_: CoachReview)` (2026-12-07); since 2026-12-22 `Kind` also has `coachPhoto`
-  (raw value `coach_photo`) with the factory `coachPhoto(_: CoachPhoto, of coachID: String)`, and, since the
-  same day's follow-up, `avatar` (a person's profile photo, raw value `avatar`) with the factory
-  `avatar(of userID: String)`; `groupID` stays
+  { kind: Kind, id, groupID? }` with `Kind` = `group`, `tournament`, `review` (a coach's review), `user` (a
+  person), `coachPhoto` (raw value `coach_photo`) and `avatar` (a person's profile photo), `logCategory` and the
+  factories `group(id:)`, `tournament(id:)`, `review(_: CoachReview)`, `user(_ userID: String)`,
+  `coachPhoto(_: CoachPhoto, of coachID: String)` and `avatar(of userID: String)`. A chat message is no target:
+  `Kind` has no case for one and no screen reports one; `groupID` stays
   optional for the wire's optional `groupId`; `ReportReceipt { id, createdAt }`;
   `BlockedUsers { blockedUserIds }` [`lily/Features/Groups/Models/Report.swift`:`ReportTarget`]
   [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`, `ReportTarget.avatar(of:)`].
 - Cross-feature values: `EventGroupRef { id, name, visibility, isDeleted }` with `isLinkable`, `isPrivate`
   [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef`]; `Counterpart { userId, displayName }` (since 2026-12-22 also `var avatar: RemotePhoto?`) with
   `profile(context:) -> UserProfileDestination` [`lily/Features/Groups/Models/Counterpart.swift`:`Counterpart`].
+- Since 2026-12-25: `PendingInvite` (`id`, `groupId`, `inviteeUserId`, `inviteeName`, `inviterUserId`, `inviterName?`,
+  `createdAt`, `expiresAt`; `captions(formattingDatesWith:)`)
+  [`lily/Features/Groups/Models/PendingInvite.swift:PendingInvite`]; `GroupAccess.canManageInvites`
+  [`lily/Features/Groups/Models/GroupAccess.swift:GroupAccess.canManageInvites`];
+  `GroupConfirmation.message(in:)` [`lily/Features/Groups/Models/GroupConfirmation.swift:GroupConfirmation.message`].
+
+- **2026-12-25** (review findings LF-01, XB-01, LF-02, XA-01, XB-02). `DeletionClaim` (`nonisolated enum: Equatable,
+  Sendable`, cases `claimed`, `alreadyDeleted`; `lily/Features/Groups/Models/DeletionPlan.swift:DeletionClaim`): what
+  the backend said to `DELETE /api/me`. `DeletionSettle.leavesClaimUnknown(_: AppError) -> Bool`
+  (`DeletionPlan.swift:DeletionSettle.leavesClaimUnknown`). `DeletionPlan.bookingsCancelled: Int` (a `var`
+  with the default 0, so the memberwise initialiser takes it last and optionally) and a hand-written
+  `init(from:)` (`DeletionPlan.swift:DeletionPlan.init(from:)`). This supersedes "exactly five advisory counts".
+- **2026-12-26.** `[lily/Features/Groups/Models/SportGroup.swift:SportGroup.ownerName]` is `private(set) var`;
+  `[lily/Features/Groups/Models/SportGroup.swift:SportGroup.keepingOwnerName]`: `func keepingOwnerName(of shown:
+  SportGroup) -> SportGroup`.
+
+- **2026-12-26** (step Y7, the second track; LD-03). `ReportTarget.Kind.user` and `ReportTarget.user(_ userID:)`: a
+  person, named by their id alone, the backend's `USER` target, which the backend takes from a reporter who
+  shares a room or a game with the person and answers `USER_NOT_FOUND` to anybody else
+  [`lily/Features/Groups/Models/Report.swift:ReportTarget.user(_:)`].
+
+- **2026-12-26, later (part 11, track t2; LD-07).** `GroupScope.typeName: String?`, the type a typed Discover
+  scope names, for the statistics line [`lily/Features/Groups/Models/GroupScope.swift:GroupScope.typeName`].
 
 ## Invariants
 
@@ -197,8 +220,9 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   those whose `displayName` `localizedStandardContains` it (case and diacritics aside)
   [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.init`].
 - `CandidateListContent.phase` is the load without what it answered: `.loading` is `.waiting`, `.failed` is
-  `.failed`, and `.nobody`, `.noMatches` and `.people` are all `.arrived` (it is never `.gone`), so the sheet's
-  fade never runs on a typed name (`CandidateListContentTests`)
+  `.failed`, `.closed` is `.gone`, and `.nobody`, `.noMatches` and `.people` are all `.arrived`, so the sheet's
+  fade never runs on a typed name. The initialiser never answers `.closed`: the sheet that was refused builds it
+  with the refusal's words (`CandidateListContentTests`)
   [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.phase`].
 - `GroupDetailSection.available`: `events` always, `tournaments` while `tournamentsEnabled` (default
   `AppConfig.FeatureFlags.tournaments`) and the group is public or the caller is in it; who may see the roster stays
@@ -213,10 +237,10 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   "In <viaName>" for `group`, "Played <viaName>" for `event` and the `viaName` alone for an unknown source
   [`lily/Features/Groups/Models/InviteCandidate.swift`:`InviteCandidate.caption`]. `MemberRole` and `GroupVisibility`
   decode strictly: an unknown value fails the payload, by design.
-- `ReportTarget.group`/`.tournament` carry their own id as `groupID`, `.message` carries its room, `.review` none
-  (there is no `.user` target);
-  `logCategory` is `.tournaments` for a tournament, since 2026-12-07 `.coaches` for a review, and `.groups` for a
-  message and a group (an exhaustive switch over `Kind`); `InviteTarget.logCategory` follows its own target the
+- `ReportTarget.group`/`.tournament` carry their own id as `groupID`; `.review`, `.coachPhoto`, `.avatar` and
+  `.user` carry none;
+  `logCategory` is `.tournaments` for a tournament, `.coaches` for a review and a coach's photo, and `.groups` for
+  a group, a person and a profile photo (an exhaustive switch over `Kind`); `InviteTarget.logCategory` follows its own target the
   same way (`.groups`, `.tournaments`, `.events`)
   [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.logCategory`]
   [`lily/Features/Groups/Models/InviteTarget.swift`:`InviteTarget.logCategory`].
@@ -248,6 +272,23 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `GroupConfirmation.id` is the value itself [`lily/Features/Groups/Models/GroupConfirmation.swift`:`GroupConfirmation.id`];
   `InviteCandidate.isInvited` is `private(set)` and only `markingInvited()` sets it
   [`lily/Features/Groups/Models/InviteCandidate.swift`:`InviteCandidate.markingInvited`].
+- 2026-12-25: `canManageInvites` is true for a member whose role is admin or owner, false for everyone else.
+  `GroupConfirmation.message(in:)` is `AppBranding.Groups.leavePrivateMessage` for `.leave` of a private
+  community and `nil` otherwise. `PendingInvite.captions` is a line for the sender and a line for the last day, the last day alone
+  once the sender's name is absent.
+
+- **2026-12-25.** `DeletionPlan` decodes six counts; a missing `bookingsCancelled` is 0, a missing one of the five
+  older keys fails the decode (`DeletionPlan.swift:DeletionPlan.init(from:)`).
+- **2026-12-25.** `DeletionSettle.leavesClaimUnknown` is true exactly for `.network` and `.accountDeletionFailed`.
+  `DeletionSettle.isLanded` is unchanged and is asked only once the job is claimed: on the poll's read and on the
+  preview's load, never of the delete request's own failure.
+- **2026-12-26.** `markingDeleted(at:)` blanks the owner's name, as Laurel's delete answers `ownerName: ""`;
+  `keepingOwnerName(of:)` answers the group with the name `shown` held when its own is empty. `GroupConfirmation`'s
+  leave of a group names its tournaments beside its events.
+- **2026-12-26 (part 11).** `Account.termsVersion` is `Int?`, read with `decodeIfPresent`: a `GET /api/me` without the
+  terms fields decodes [`lily/Features/Groups/Models/Account.swift:Account`]. `DeletionPlan.packsClosed`
+  (`decodeIfPresent ?? 0`) is the seventh advisory count: packs of sessions, asked for or sold, that the
+  deletion takes back, declines or closes [`lily/Features/Groups/Models/DeletionPlan.swift:DeletionPlan`].
 
 ## Side Effects
 
@@ -286,3 +327,18 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
 - A profile photo's report target (2026-12-22, the follow-up): `lilyTests/Media/PhotoReportTests.swift`,
   `PhotoReportTests.theReportNamesThePersonAndNoRoom` (`targetType` is `avatar`, `targetId` the user id, no
   `groupId`, and `logCategory` is `.groups`).
+- 2026-12-25: `PendingInvitesTests` (the contract's shape, the caption, `canManageInvites`), `GroupConfirmationTests`.
+
+
+- **2026-12-25.** `DeletionPlanTests` (`anAnswerWithoutTheCoachingCountDecodesAsNone`,
+  `anAnswerWithoutAnOlderCountDoesNotDecode`), `DeleteAccountRequestTests
+  .onlyALostConnectionAndTheRoutesFallbackLeaveTheClaimUnknown`.
+- **2026-12-26** (compiled, not run). `DeletedGroupOwnerNameTests` (4); `GroupConfirmationTests`.
+- **2026-12-26**: `lilyTests/Groups/MockMeAndModerationRepositoryTests.swift` (`aPersonIsReportedByAnyoneButThemselves`).
+- 2026-12-26 (part 11): `AccountCodingTests.anAccountWithoutTheTermsFieldsDecodes`, `DeletionPlanTests.anAnswerWithoutThePacksCountDecodesAsNone`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `Account.init(from:)` reads `isOperator` with `decodeIfPresent`, `false` when the answer names none
+  [`lily/Features/Groups/Models/Account.swift:Account.isOperator`]. Tests (unrun):
+  `AccountCodingTests.anAccountWithoutTheIgnoredFieldsDecodes`.

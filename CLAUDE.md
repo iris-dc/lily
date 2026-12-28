@@ -15,4 +15,7 @@ The guide above and `docs/notes/` hold everything about the project; this file i
   downscaled copy (`sips -Z 800 shot.png --out /tmp/small.png`). A `PreToolUse` hook in `~/.claude/settings.json`
   refuses images over 1000 px.
 - **The user's project files outside the repository.** Plans and wire contracts shared with Laurel and rose:
-  `~/.claude/projects/-Users-makshr-lily/groups-plan/`; review reports: `~/.claude/projects/-Users-makshr-lily/reviews/`.
+  `~/.claude/projects/<project>/groups-plan/`; review reports: `~/.claude/projects/<project>/reviews/`.
+  `<project>` is Claude Code's folder for the main checkout: its absolute path with every `/` written as `-`. No
+  tracked file spells it out, nor any other path under the home folder, because both hold the login name of whoever
+  wrote them: write `~/…`, the sibling checkouts as `../laurel` and `../rose`, and `<project>`; `ci.sh lint` refuses the rest.

@@ -58,11 +58,14 @@ extension View {
             .background(ink.background, in: .rect(cornerRadius: DesignTokens.Radius.bubble))
     }
 
-    /// A row of the transcript: the content may take `bubbleMaxWidthFraction` of the list and hugs its side.
+    /// A row of the transcript: the content may take `bubbleMaxWidthFraction` of the list and hugs its side. Lifted
+    /// under its menu the row keeps its square corners: the system's rounded ones cut what stands in one, the last
+    /// character of the line under the bubble.
     func bubbleRow(side: Alignment) -> some View {
         frame(maxWidth: .infinity, alignment: side)
             .transcriptFraction(DesignTokens.Layout.bubbleMaxWidthFraction, alignment: side)
             .frame(maxWidth: .infinity, alignment: side)
+            .contentShape(.contextMenuPreview, .rect)
     }
 }
 

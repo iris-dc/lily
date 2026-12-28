@@ -96,11 +96,13 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   deleted with slice 3, 2026-11-11; the visibility section, `GroupVisibilityChoice`, `allowsVisibilityChoice` and the
   `createGroupVisibility` identifier deleted 2026-11-11 — the visibility is fixed once created and the wizard's
   visibility page owns the create pick as cards, so the form never offers it).
-- `InvitePeopleSheet(viewModel:, errorCenter:)` (Done is `lilyToolbarTextButton()`; its body is a
-  `CandidateListView` with one `InviteCandidateRow` per candidate since 2026-12-01) and
-  `InviteCandidateRow(candidate:, onInvite:)` (identifiers `inviteCandidate(id)`, `inviteSend(id)`; `isSending` and
-  the spinner it drew left 2026-11-29)
-  [`lily/Features/Groups/Views/InvitePeopleSheet.swift`:`InvitePeopleSheet`]
+- `InvitePeopleSheet(viewModel:, errorCenter:)`: `InvitePeoplePage(viewModel:, closesWithDone: true)` at the root
+  of a stack of its own. `InvitePeoplePage(viewModel:, closesWithDone: Bool = false)` is the page itself (a
+  `CandidateListView` with one `InviteCandidateRow` per candidate; it holds the view model and loads it): at a
+  sheet's root it carries Done (`lilyToolbarTextButton()`), pushed on a stack the bar's back button is the way
+  out. `InviteCandidateRow(candidate:, onInvite:)` (identifiers `inviteCandidate(id)`, `inviteSend(id)`;
+  `isSending` and the spinner it drew left 2026-11-29)
+  [`lily/Features/Groups/Views/InvitePeopleSheet.swift`:`InvitePeopleSheet`, `InvitePeoplePage`]
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
 - `CandidateListView<Row: View>(content: CandidateListContent, candidates: [InviteCandidate], query:
   Binding<String>, showsSearch: Bool, emptyTitle: String, onRetry: () -> Void, row: (InviteCandidate) -> Row)`
@@ -145,6 +147,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `EventTypeChips` under a `CaptionedControl` [`lily/Features/Groups/Views/GroupDraftForm.swift:GroupDraftForm.typeChoice`]. Discover's
   type filter (`TypeFilterButton`, Core) draws its panel as type bubbles and opens on the chosen sport
   (`docs/egm/lily/Core/UI/Components/EGM.md`).
+- Since 2026-12-25: `PendingInvitesView`, `PendingInviteRow`, `PendingInvitesDestination`
+  [`lily/Features/Groups/Views/PendingInvitesView.swift`]; `GroupDetailMenu.onPendingInvites`
+  [`lily/Features/Groups/Views/GroupDetailMenu.swift:GroupDetailMenu`].
 
 ## Invariants
 
@@ -261,15 +266,15 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   while the invite is on its way — no spinner and no in-flight disable since 2026-11-29 (`isInvited || isSending`
   with a `BusyLabel` spinner before); `InvitePeopleViewModel.invite` ignores the second tap
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
-- `CandidateListView` switches on `CandidateListContent`: `.loading` an invisible `LoadingSpace` filling the sheet
-  (a `ProgressView` until 2026-12-10), `.failed` the failed state
-  with Try again running `onRetry`, `.nobody` an `EmptyStateView` under the caller's `emptyTitle` (the invite
+- `CandidateListView` switches on `CandidateListContent`: `.loading` an invisible `LoadingSpace` filling the sheet,
+  `.failed` the failed state with Try again running `onRetry`, `.closed` an `EmptyStateView` with the invite glyph
+  under the refusal's own title and sentence and no retry, `.nobody` an `EmptyStateView` under the caller's `emptyTitle` (the invite
   sheet's "Nobody to invite yet", the picker's "Nobody to add yet") over the shared
   `AppBranding.Groups.Invite.emptyMessage`, `.noMatches` the nobody-found state, `.people` a `ScrollView` of rows
   each followed by `AvatarRowDivider()`, with `scrollDismissesKeyboard(.interactively)`; the search field shows only
   while `showsSearch`; it wears no `readableColumn()` of its own, the hosting sheet does. The whole body, search
-  field and list, wears `arrivalFade(on: content.phase)` (2026-12-10): the answer fades in as one, and because
-  the phase is the load's (`.waiting`, `.failed`, `.arrived`) and not the content's, a typed name that turns the
+  field and list, wears `arrivalFade(on: content.phase)`: the answer fades in as one, and because
+  the phase is the load's (`.waiting`, `.failed`, `.gone`, `.arrived`) and not the content's, a typed name that turns the
   rows into "no matches" and back swaps nothing and the field keeps its focus
   [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`],
   [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.phase`].
@@ -278,8 +283,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   rows fade into that room; the fade sits inside the identified container and inside
   `.task(id: ObjectIdentifier(viewModel))`, whose load a swap of identity would otherwise restart
   [`lily/Features/Groups/Views/MembersList.swift`:`MembersList`, `awaitsRoster`].
-- Sheets are forms: `InvitePeopleSheet` and `ReportSheet` root in `NavigationStack { ContentScreen }` and mount their
-  own popup; `InvitePeopleSheet` through `.lilyFormSheet()` and `.errorPopup(errorCenter)`, `ReportSheet` through
+- Sheets are forms: `InvitePeopleSheet` (around `InvitePeoplePage`) and `ReportSheet` root in a `NavigationStack`
+  over a `ContentScreen` and mount their own popup; `InvitePeopleSheet` through `.lilyFormSheet()` and `.errorPopup(errorCenter)`, `ReportSheet` through
   `.lilyFormSheet(errorCenter:lockedWhile: viewModel.isSubmitting)` after detents `.medium`/`.large` (the grabber, the
   dismissal lock while submitting and the popup in one modifier); its Cancel reads `AppBranding.Forms.cancel` and is
   disabled while submitting, its Send is a `DraftSubmitButton(isEnabled: viewModel.canSubmit ||
@@ -307,6 +312,22 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   panel ends above the tab bar (`DropdownPanelRoom`, `docs/egm/lily/Core/UI/Layout/EGM.md`)
   [`lily/Features/Groups/Views/DiscoverGroupsView.swift:DiscoverGroupsView`]. The group form's folded picker is four across on a
   phone and keeps the chosen sport in sight while a search is typed; nothing in `GroupDraftForm` changed for it.
+- 2026-12-25: the menu shows "Pending invites" (`group-pending-invites`) only for `GroupAccess.canManageInvites`; the
+  detail pushes the page by item on the stack it is on. The page keeps `LoadingSpace` while the list is awaited,
+  an empty state when nothing is pending, a retry state after a failed first load, else one `ConversationRow` a
+  person with a glass "Withdraw" (`pending-invite-withdraw-<user>`) that asks in a centered destructive alert;
+  the page hides the tab bar on compact. The leave's alert shows `GroupConfirmation.message(in:)` under its
+  title [`lily/Features/Groups/Views/GroupDetailView.swift:GroupDetailView`].
+
+- **2026-12-25** (review finding XA-02). `DiscoverGroupList` draws the empty state for `nothingMatched` and for
+  `foundNothingSoFar`, the second with the action "Keep looking"; under cards it draws the same words as a text
+  button (`groups-look-further`) while `canLookFurther`; both call `loadMore()`
+  (`lily/Features/Groups/Views/DiscoverGroupList.swift:DiscoverGroupList.states`, `.lookFurtherButton`). Not
+  under a UI walk: the mock answers one page.
+- 2026-12-26. `GroupDetailView`'s task on Mine's versions awaits `viewModel.followStore()`; the pull awaits
+  `viewModel.refresh()` first and reloads nothing for a group found gone
+  [`lily/Features/Groups/Views/GroupDetailView.swift:GroupDetailView`]. Verified by the walk
+  `LilyGroupsTests.testLeavingFromTheChatsInfoShowsNoRefusal`.
 
 ## Side Effects
 
@@ -366,3 +387,5 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   a person's photo over their initials. View code with no unit test: what the rows are handed is pinned by
   `lilyTests/Media/PhotoWireTests`, and the circles are seen as rendered in the group and chat walks of the mock
   world. No test asserts a photo on these screens.
+- 2026-12-25: the walks `LilyGroupsTests.testAnOwnerSeesAndWithdrawsAPendingInvite` and
+  `LilyRosterTests.testLeavingAPrivateGroupSaysWhatGoesWithItAndClosesItsDetail`.

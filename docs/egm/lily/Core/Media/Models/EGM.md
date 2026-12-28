@@ -44,6 +44,10 @@ except `PreparedPhoto.discard()`, which removes the two files it names.
   `init(page: CGSize, aspect: CGFloat)`) and `struct Limits: Equatable, Sendable` (`let most: CGFloat`,
   `let rest: CGFloat`) [`lily/Core/Media/Models/PhotoZoom.swift:PhotoZoom`, `PhotoZoom.Stage`, `PhotoZoom.Limits`].
 
+- **2026-12-25** (LF-06, LB2-04). `CameraPermission` (`notDetermined`, `denied`, `authorized`) and `CameraStanding`
+  (`asking`, `camera`, `refused`; `init(_: CameraPermission)`), both `nonisolated enum: Equatable, Sendable`
+  (`lily/Core/Media/Models/CameraPermission.swift`).
+
 ## Invariants
 
 - A stored photo is two addresses and nothing else: the photo and its small copy. Both keys are required on the

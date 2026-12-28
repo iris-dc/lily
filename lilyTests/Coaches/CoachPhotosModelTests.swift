@@ -44,6 +44,30 @@ struct CoachPhotosModelTests {
         #expect(harness.errorCenter.current == nil)
     }
 
+    /// The tile that adds opens the library's or the camera's page; in a run without system pickers the
+    /// stand-in picture is taken at once in the library's place, and the camera's page still opens.
+    @Test func aTapOnTheAddingTileOpensItsPageOrTakesTheStandIn() async {
+        let model = await makeModel()
+        var opened: [CoachPhotoStep] = []
+        model.pick(from: .library) { opened.append($0) }
+        model.pick(from: .camera) { opened.append($0) }
+        #expect(opened == [.library, .camera] && model.pending.isEmpty)
+
+        var photos = PhotoDependencies.fake(preparer: preparer, uploader: uploader, loader: loader)
+        photos.standInPick = { [picture] in picture }
+        let standingIn = CoachPhotosModel(store: model.store,
+                                          writer: model.writer,
+                                          photos: photos,
+                                          errorCenter: harness.errorCenter,
+                                          logger: harness.logger)
+        standingIn.pick(from: .library) { opened.append($0) }
+        standingIn.pick(from: .camera) { opened.append($0) }
+        await settle(until: { standingIn.stored.count == 1 })
+
+        #expect(opened == [.library, .camera, .camera], "the library's page is not opened for a stand-in")
+        #expect(uploader.uploads == ["upload-1"] && standingIn.pending.isEmpty)
+    }
+
     @Test func picturesGoUpOneAtATimeInTheOrderPicked() async {
         let model = await makeModel(photos: ["a"])
 

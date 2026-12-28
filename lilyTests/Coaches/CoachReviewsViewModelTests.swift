@@ -62,6 +62,50 @@ struct CoachReviewsViewModelTests {
         #expect(!viewModel.canLoadMore && repository.reviewCursors.isEmpty)
     }
 
+    /// The backend leaves out a person's earlier reviews after reading them, so a page may bring nothing and
+    /// still name a next one: the ask goes on, since no card would appear to ask again.
+    @Test func aPageThatBringsNothingAndNamesANextIsFollowed() async {
+        repository.reviewPages = [Page(items: [], nextCursor: "after-gap"), Page(items: Self.reviews("c"), nextCursor: nil)]
+        let viewModel = makeViewModel(loaded: Self.reviews("a", "b"), nextCursor: "after-b")
+
+        await viewModel.loadMore()
+
+        #expect(repository.reviewCursors == ["after-b", "after-gap"])
+        #expect(viewModel.reviews.map(\.id) == ["a", "b", "c"] && !viewModel.canLoadMore)
+    }
+
+    @Test func aShortPageWithANextIsKeptAndTheNextIsLeftToTheLastCard() async {
+        repository.reviewPages = [Page(items: Self.reviews("c"), nextCursor: "after-c")]
+        let viewModel = makeViewModel(loaded: Self.reviews("a", "b"), nextCursor: "after-b")
+
+        await viewModel.loadMore()
+
+        #expect(repository.reviewCursors == ["after-b"] && viewModel.reviews.map(\.id) == ["a", "b", "c"])
+        #expect(viewModel.canLoadMore)
+    }
+
+    /// The ask is bounded: after `reviewPagesPerAsk` pages of nothing it stops, the next still named.
+    @Test func pagesOfNothingAreFollowedOnlySoFar() async {
+        let limit = AppConfig.Coaches.reviewPagesPerAsk
+        repository.reviewPages = (1...limit + 1).map { Page(items: [], nextCursor: "gap-\($0)") }
+        let viewModel = makeViewModel(loaded: Self.reviews("a"), nextCursor: "after-a")
+
+        await viewModel.loadMore()
+
+        #expect(repository.reviewCursors.count == limit && viewModel.canLoadMore && viewModel.reviews.map(\.id) == ["a"])
+    }
+
+    /// A list that opens with nothing and a next page has no card to ask from: it asks itself, once it shows.
+    @Test func aListThatOpensEmptyWithANextAsksForIt() async {
+        repository.reviewPages = [Page(items: Self.reviews("a"), nextCursor: nil)]
+        let viewModel = makeViewModel(loaded: [], nextCursor: "after-nothing")
+
+        await viewModel.fillIfEmpty()
+        await viewModel.fillIfEmpty()
+
+        #expect(repository.reviewCursors == ["after-nothing"] && viewModel.reviews.map(\.id) == ["a"])
+    }
+
     /// Pull-to-refresh starts over from the first page.
     @Test func aRefreshStartsOver() async {
         repository.reviewPages = [Page(items: Self.reviews("new", "a"), nextCursor: "after-a")]
@@ -130,9 +174,9 @@ struct CoachReviewsViewModelTests {
 
     @Test func aReviewIsReportedByAnyoneSignedInButItsAuthor() {
         let viewModel = makeViewModel(loaded: [], nextCursor: nil)
-        #expect(viewModel.canReport(.fixture(id: "r1", authorId: "u-piotr")))
-        #expect(!viewModel.canReport(.fixture(id: "r2", authorId: TestFixtures.user.id)))
+        #expect(viewModel.canReport(.fixture(id: "r1")) && viewModel.canReport(.fixture(id: "r1", mine: false)))
+        #expect(!viewModel.canReport(.fixture(id: "r2", mine: true)))
         identity.currentUserID = nil
-        #expect(!viewModel.canReport(.fixture(id: "r1", authorId: "u-piotr")))
+        #expect(!viewModel.canReport(.fixture(id: "r1")) && !viewModel.canReport(.fixture(id: "r2", mine: true)))
     }
 }

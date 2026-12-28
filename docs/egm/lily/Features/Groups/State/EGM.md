@@ -39,6 +39,8 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
   logger: any Logging)`; state `private(set) var blockedUserIDs: Set<String>`; methods `loadIfNeeded() async`,
   `reload() async`, `block(userID:) async throws`, `sessionDidEnd()`
   [`lily/Features/Groups/State/BlockListStore.swift`:`BlockListStore.block`].
+- Since 2026-12-25: `MyGroupsStore.onLeft: ((SportGroup) -> Void)?`, set by the composition root
+  [`lily/Features/Groups/State/MyGroupsStore.swift:MyGroupsStore.onLeft`].
 
 ## Invariants
 
@@ -97,6 +99,8 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
   [`lily/Features/Groups/State/MyGroupsStore.swift`:`MyGroupsStore.clear`]
   [`lily/Features/Groups/State/MeStore.swift`:`MeStore.clear`]
   [`lily/Features/Groups/State/BlockListStore.swift`:`BlockListStore.clear`].
+- 2026-12-25: `remove(id:)` calls `onLeft` once with the group as Mine held it, and only when Mine held it; the hook is
+  not observed and holds no view.
 
 ## Side Effects
 
@@ -133,3 +137,27 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
 - `MeStore.photosEnabled` (2026-12-22) has no test of its own in `MeStoreTests`: the account's field is pinned by
   `lilyTests/Media/PhotoWireTests.theAccountSaysWhetherPhotosAreTaken`, and that it is off before the account is
   known follows from the one-line default.
+- 2026-12-25: `GamesFollowMembershipsTests.mineTellsWhatLeftIt`.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `BlockListStore.onBlocked: ((String) -> Void)?`, called after a block landed
+  [`lily/Features/Groups/State/BlockListStore.swift:BlockListStore.onBlocked`]; `MyGroupsStore.init` takes
+  `sleep: @escaping Sleep = systemSleep` last [`lily/Features/Groups/State/MyGroupsStore.swift:MyGroupsStore`].
+- Invariants: a chat line (`noteMessage`) no longer writes Mine's snapshot at once: the write waits
+  `AppConfig.Lists.snapshotQuiet` of quiet, so a burst writes once; every other change of the list writes at
+  once and cancels the pending write.
+- Side Effects: `GroupDependencies` wires `onBlocked` to drop the blocked person's inbox cards and reload Mine.
+- Verification: `lilyTests/Groups/MyGroupsStoreSnapshotTests.swift`, `BlockListStoreTests.swift` (+1),
+  `lilyTests/App/AppDependenciesPeopleTests.swift` (written, not run).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- Interface: `MyGroupsStore.unlisted` (`private(set)`: the rooms the store held that an answer of Mine no longer
+  lists), `heldRooms` (`groups + unlisted`) and `heldRoom(id:)`
+  [`lily/Features/Groups/State/MyGroupsStore.swift:MyGroupsStore.heldRoom(id:)`].
+- Invariants: `applyMine` keeps in `unlisted` every room it held that the answer lacks and takes out of it every
+  room the answer lists; `add`, `remove(id:)` and `clear()` take a room out too. `groups`, the snapshot, the
+  unread set and what `onLeft` is told are as before: an unlisted room stands in no list, it is only still
+  drawable by the screen that already shows it.
+- Verification: `lilyTests/Groups/MyGroupsStoreUnlistedTests.swift` (5; written, not run).

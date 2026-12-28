@@ -167,6 +167,12 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   nil, isSetOnMap: Bool = false)` [`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel`]: it draws the words of
   `PlaceMapRowText` ([Models](../Models/EGM.md)) and decides none itself. `WizardPlaceMapRow` is unchanged.
 
+- **2026-12-25** (review finding LC-05). `WizardMapPage(draft: Binding<Draft>, placeChosen: Bool)`
+  (`lily/Features/Create/Views/CreationWizardView.swift:WizardMapPage`): the picker confirms on Done while
+  `placeChosen` is false. The creation flows pass the draft's `placeChosen`
+  (`CreationWizardView.swift:CreationWizardView.mapPage`), the coach flow `CoachAreaDraft.isChosen`
+  (`lily/Features/Coaches/Views/CoachWizardView.swift:CoachWizardView.pushedPage`).
+
 ## Invariants
 
 - One-way kind, trivially: the kind's first step is the stack root (2026-11-11), so back stops there and no kind
@@ -295,3 +301,16 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   The rule itself: `EventTypeChipSubsetTests.aListDrawnWholeIsSearchedByTheSameRule` and
   `theAnyEntryStandsWhileAnythingAnswersTheQuery` (`lilyTests/Events`). No walk searches the group's or the
   tournament's type step.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `WizardPlacePage<Draft: PlacePickingDraft>` (the place step of the three flows: the name field with
+  its suggestions, the detail line, "Pick on the map"; the caller hands over its identifiers and, for a group,
+  whether the name is marked optional) [`lily/Features/Create/Views/WizardPlacePage.swift:WizardPlacePage`] and
+  `WizardHostingGroupPage` (the hosting-group step of a game and a tournament)
+  [`lily/Features/Create/Views/WizardHostingGroupPage.swift:WizardHostingGroupPage`]. `EventPlacePage`,
+  `TournamentPlacePage`, `GroupPlacePage`, `EventGroupPage` and `TournamentGroupPage` are thin callers.
+- Invariants: the bodies were moved, not redrawn: the same views in the same order with the same modifiers and
+  the callers' own accessibility identifiers.
+- Side Effects: none.
+- Verification: the wizards' walks (`LilyCreateWizardTests`; not run in this step).

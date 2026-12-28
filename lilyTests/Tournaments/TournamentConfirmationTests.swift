@@ -17,4 +17,32 @@ struct TournamentConfirmationTests {
         #expect(removal.title(name: "Kickers Cup") == "Remove Görli Giants from the tournament?")
         #expect(TournamentConfirmation.removeEntry(entry).buttonTitle == "Remove entry")
     }
+
+    /// The chat of a started tournament: both questions name the chat, never the tournament, and say what stays.
+    @Test func theChatsConfirmationsSayWhatStays() {
+        let leave = TournamentConfirmation.leaveRoom
+        #expect(leave.title(name: "Tuesday Table Tennis") == "Leave this tournament's chat?")
+        #expect(leave.message(entries: "x") == "You stay in the tournament and keep your matches. You can rejoin the chat later.")
+        #expect(leave.buttonTitle == "Leave chat" && leave.isDestructive)
+
+        let removal = TournamentConfirmation.removeFromRoom(EntryMember(userId: "u-2", displayName: "Dev"))
+        #expect(removal.title(name: "Kickers Cup") == "Remove Dev from the chat?")
+        #expect(removal.message(entries: "x")
+            == "They stay in the tournament and keep their matches, but can't come back to the chat until you let them.")
+        #expect(removal.buttonTitle == "Remove from chat" && removal.isDestructive)
+        #expect(AppBranding.Tournaments.Room.rejoin == "Rejoin chat")
+    }
+
+    /// The undo of that removal: it names the player, says that nobody is put back or told, and is no
+    /// destructive act.
+    @Test func lettingAPlayerBackSaysThatTheyRejoinThemselvesAndAreNotTold() {
+        let removed = RoomRemoval(userId: "u-2", displayName: "Dev", leftAt: Date(timeIntervalSince1970: 1_799_000_000))
+        let undo = TournamentConfirmation.letBackIntoRoom(removed)
+        #expect(undo.title(name: "Kickers Cup") == "Let Dev back into the chat?")
+        #expect(undo.message(entries: "x")
+            == "They can rejoin the chat themselves. The app doesn't tell them, so let them know.")
+        #expect(undo.buttonTitle == "Let back" && !undo.isDestructive)
+        #expect(AppBranding.Tournaments.Room.letBackIntoChat == "Let back into chat")
+        #expect(AppBranding.Tournaments.Room.removals == "Removed from chat")
+    }
 }

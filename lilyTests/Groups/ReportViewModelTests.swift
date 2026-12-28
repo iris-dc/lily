@@ -37,23 +37,9 @@ struct ReportViewModelTests {
         #expect(harness.logs().isEmpty, "a tournament's report is logged under the tournaments")
     }
 
-    @Test func reportingAMessageSendsItsIdAndGroup() async {
-        let viewModel = makeViewModel(target: .message(id: "m1", groupID: "g1"), title: AppBranding.Moderation.reportMessage)
-        #expect(viewModel.title == "Report message")
-        viewModel.reason = .inappropriate
-
-        await viewModel.submit()
-
-        let report = moderation.reports.first
-        #expect(report?.targetType == .message && report?.targetId == "m1" && report?.groupId == "g1")
-        #expect(harness.logs(.info).contains { $0.hasPrefix("Report ") && $0.hasSuffix(" filed on message m1") })
-        #expect(harness.tournamentLogs().isEmpty, "a message's report is logged under the groups")
-    }
-
     @Test func theLogCategoryFollowsTheTarget() {
         #expect(ReportTarget.tournament(id: "t").logCategory == .tournaments)
         #expect(ReportTarget.group(id: "g").logCategory == .groups)
-        #expect(ReportTarget.message(id: "m", groupID: "g").logCategory == .groups)
         #expect(InviteTarget.tournament(id: "t").logCategory == .tournaments)
         #expect(InviteTarget.group(id: "g").logCategory == .groups)
     }
@@ -106,6 +92,21 @@ struct ReportViewModelTests {
         #expect(harness.tournamentLogs().isEmpty && harness.logs().isEmpty)
     }
 
+    /// A person the reporter shares nothing with any more: the popup says so, and the log holds a warning, since
+    /// the sheet was offered on what the screen knew.
+    @Test func aPersonOutOfReachIsSaidSoAndLoggedAsARefusal() async {
+        let viewModel = makeViewModel(target: .user("u-2"), title: AppBranding.Moderation.reportPerson)
+        viewModel.reason = .harassment
+        moderation.error = AppError.overtaken(.personOutOfReach)
+
+        await viewModel.submit()
+
+        #expect(harness.presentedError == .overtaken(.personOutOfReach) && !viewModel.isSubmitted)
+        #expect(harness.logs(.warning).mentioning("Report on user u-2").count == 1 && harness.logs(.error).isEmpty)
+        let words = ErrorMessageMapper.message(for: .overtaken(.personOutOfReach))
+        #expect(words.title == "You can't reach this person" && words != ErrorMessageMapper.message(for: .userNotFound))
+    }
+
     @Test func aFailureAndATermsRefusalReachThePopup() async {
         let viewModel = makeViewModel()
         viewModel.reason = .other
@@ -115,9 +116,5 @@ struct ReportViewModelTests {
         #expect(harness.presentedError == .reportFailed && !viewModel.isSubmitted)
         #expect(harness.tournamentLogs(.error).count == 1)
         #expect(harness.tournamentLogs(.error).mentioning("tournament t1", "\(AppError.reportFailed)").count == 1)
-
-        moderation.error = AppError.termsRequired
-        await viewModel.submit()
-        #expect(harness.presentedError == .termsRequired)
     }
 }

@@ -34,9 +34,11 @@ struct DisplayNameScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         DisplayNameScreen(viewModel: dependencies.makeDisplayNameViewModel())
     }
 }
+#endif

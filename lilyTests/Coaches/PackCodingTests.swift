@@ -55,7 +55,7 @@ struct PackCodingTests {
         let pack = try ContractSamples.decode(SessionPack.self, from: ContractSamples.pendingPack)
 
         #expect(pack.id == "9ac4e700-0000-4000-8000-000000000002" && pack.coachId == "sub-9" && pack.bookerId == "sub-1")
-        #expect(pack.coachName == "Aylin Demir" && pack.bookerName == "Piotr" && !pack.isCoachDeleted && !pack.isBookerDeleted)
+        #expect(pack.coachName == "Aylin Demir" && pack.bookerName == "Piotr" && !pack.isBookerDeleted)
         #expect(pack.offer == PackOffer(id: "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e", name: "Running form check", minutes: 60))
         #expect(pack.sessions == 5 && pack.price == Price(amount: 135, currencyCode: "EUR"))
         #expect(pack.terms == OfferPack.fixture(sessions: 5, euros: 135))
@@ -71,7 +71,7 @@ struct PackCodingTests {
 
         let closed = try ContractSamples.decode(SessionPack.self, from: ContractSamples.closedPack)
         #expect(closed.status == .closed && closed.closedBy == .coach && closed.remaining == 0 && !closed.canBook)
-        #expect(closed.isCoachDeleted && closed.isBookerDeleted)
+        #expect(closed.isBookerDeleted)
         #expect(closed.closedAt == APIJSONCoding.parseInstant("2026-11-30T18:00:00Z") && closed.endedAt == closed.closedAt)
     }
 

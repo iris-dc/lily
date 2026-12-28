@@ -7,8 +7,10 @@ import Foundation
 /// means the create landed and nothing is shown, `notFound` means it did not, anyone else's or a failed lookup keeps the
 /// failure. A `*_ID_REUSED` (`.createIdReused`: our earlier create landed with other details and its answer was lost)
 /// sends the draft as an update under the same id, so the one stored item carries every field the PUT carries (a caller
-/// logs what its PUT cannot). Every kept failure goes to `report`, logged at warning when `isExpected` names it a
-/// product state the screen shows, else at error; a cancellation (the sheet was dismissed) stays quiet.
+/// logs what its PUT cannot). The same update follows a lookup that finds ours after an earlier attempt went out with
+/// other details and nobody learned what became of it (`details`): the item found may be that attempt's. Every kept
+/// failure goes to `report`, logged at warning when `isExpected` names it a product state the screen shows, else at
+/// error; a cancellation (the sheet was dismissed) stays quiet.
 struct CreateFlow<Created: Identifiable> where Created.ID == String {
     /// The thing in log lines, lower-case ("event").
     let noun: String
@@ -22,13 +24,25 @@ struct CreateFlow<Created: Identifiable> where Created.ID == String {
     let notFound: AppError
     let lookup: (String) async throws -> Created
     let isOurs: (Created) -> Bool
+    /// What the attempts whose outcome stayed unknown sent, for the life of the form that holds this flow.
+    private let unsettled = UnsettledAttempts()
 
-    /// Answers what was created, updated, sent or found landed, or `nil` after a reported failure or a cancellation.
-    /// `describe` gives the success line its tail ("(8 spots) in group g"), ids only.
+    /// A submit by a caller that settles an edited draft itself: no attempt's details are compared.
     func submit(clientID: String,
                 describing describe: (Created) -> String,
                 send: () async throws -> Created,
                 update: () async throws -> Created) async -> Created? {
+        await submit(clientID: clientID, details: SameDetails(), describing: describe, send: send, update: update)
+    }
+
+    /// Answers what was created, updated, sent or found landed, or `nil` after a reported failure or a cancellation.
+    /// `details` is what this attempt sends, as the backend would compare it (the draft); `describe` gives the
+    /// success line its tail ("(8 spots) in group g"), ids only.
+    func submit<Details: Equatable>(clientID: String,
+                                    details: Details,
+                                    describing describe: (Created) -> String,
+                                    send: () async throws -> Created,
+                                    update: () async throws -> Created) async -> Created? {
         do {
             let created = try await attemptTwice("Create", clientID, send)
             logger.info(category, "\(noun.capitalized) created \(created.id) \(describe(created))")
@@ -38,14 +52,21 @@ struct CreateFlow<Created: Identifiable> where Created.ID == String {
         } catch {
             guard !AppError.isCancellation(error) else { return nil }
             let message = "Create failed for \(noun) \(clientID): \(error)"
-            if let refusal = error as? AppError, isExpected(refusal) {
+            if let refusal = error as? AppError, isExpected(refusal) || refusal.isRefusalOfAnyWrite {
                 logger.warning(category, message)
             } else {
                 logger.error(category, message)
             }
-            if let landed = await stored(clientID, despite: error) {
+            switch await standing(of: clientID, despite: error) {
+            case .landed(let landed):
+                // What was found may be an earlier attempt's, stored with what that one sent.
+                if unsettled.holdsOther(than: details) { return await updated(clientID, update) }
                 logger.info(category, "Create landed for \(noun) \(landed.id) despite \(error)")
                 return landed
+            case .unknown:
+                unsettled.note(details)
+            case .notLanded:
+                break
             }
             report(error)
             return nil
@@ -77,20 +98,45 @@ struct CreateFlow<Created: Identifiable> where Created.ID == String {
                                         attempt)
     }
 
-    /// What the backend holds under `clientID` when the failure leaves the outcome unknown and it is the caller's.
-    private func stored(_ clientID: String, despite error: any Error) async -> Created? {
-        guard let appError = error as? AppError, leavesOutcomeUnknown(appError) else { return nil }
+    /// What became of a create that failed: landed (the backend holds the caller's item under `clientID`), not
+    /// landed (a refusal, nothing under the id, or somebody else's item there), or still unknown (the lookup
+    /// failed too).
+    private enum Standing {
+        case landed(Created), notLanded, unknown
+    }
+
+    private func standing(of clientID: String, despite error: any Error) async -> Standing {
+        guard let appError = error as? AppError, leavesOutcomeUnknown(appError) else { return .notLanded }
         do {
             let stored = try await lookup(clientID)
-            return isOurs(stored) ? stored : nil
+            return isOurs(stored) ? .landed(stored) : .notLanded
         } catch let lookupError as AppError where lookupError == notFound {
             logger.debug(category, "No \(noun) of ours under \(clientID); the create did not land")
-            return nil
+            return .notLanded
         } catch {
             if !AppError.isCancellation(error) {
                 logger.warning(category, "Could not check whether \(noun) \(clientID) landed after \(appError)")
             }
-            return nil
+            return .unknown
         }
     }
 }
+
+/// What a form's attempts sent while nobody learned what became of them, each kept as the question "is this what
+/// it sent?", so the flow needs to know nothing of a draft but that it compares.
+final class UnsettledAttempts {
+    private var sent: [(Any) -> Bool] = []
+
+    func note<Details: Equatable>(_ details: Details) {
+        guard !sent.contains(where: { $0(details) }) else { return }
+        sent.append { ($0 as? Details) == details }
+    }
+
+    /// Whether an attempt went out with anything else than `details`.
+    func holdsOther<Details: Equatable>(than details: Details) -> Bool {
+        sent.contains { !$0(details) }
+    }
+}
+
+/// The details of a caller that names none: every attempt's are the same.
+private struct SameDetails: Equatable {}

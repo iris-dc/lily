@@ -16,7 +16,7 @@ extension MyCoachStore {
                                           leavesOutcomeUnknown: { $0 == .network || $0 == .coachUpdateFailed },
                                           refetch: { [repository] in try await repository.coach() },
                                           apply: { fresh = $0 })
-        let gate = writeGate(expecting: { $0 == .contentRejected || $0 == .coachNotFound })
+        let gate = writeGate(expecting: { $0 == .coachNotFound })
         let landed = await gate.run(what,
                                     settling: { error in
                                         let settlement = await readBack.settle(what, despite: error) { own in

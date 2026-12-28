@@ -114,6 +114,7 @@ private struct SwipeHint: View {
     }
 }
 
+#if DEBUG
 #Preview("Slide") {
     ZStack {
         AuroraBackground(intensity: DesignTokens.Aurora.landingIntensity)
@@ -123,3 +124,4 @@ private struct SwipeHint: View {
                        showsSwipeHint: false)
     }
 }
+#endif

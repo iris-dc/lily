@@ -2,7 +2,7 @@ import XCTest
 
 /// Approving a request as the mock coach: the invitation that goes with the approval, from the Coaching pane and
 /// from a session's page. The mock coach keeps a usual text (`MockCoachFixtures.callerInvitation`) and coaches at
-/// Tennisplätze Monbijoupark. A test in an extension is discovered only when `@objc`.
+/// Tennisplätze Monbijoupark.
 extension LilyCoachingTests {
     private static let usualText = "We meet at the clubhouse door. Bring water and flat shoes."
 

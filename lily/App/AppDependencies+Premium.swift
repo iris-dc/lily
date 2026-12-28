@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// A Premium scene a mock walk starts in (`-mock-premium <scene>`).
 enum MockPremiumScene: String {
     /// A registration is followed by the welcome offer, as a real one is.
@@ -9,6 +10,7 @@ enum MockPremiumScene: String {
     /// The caller's free trial has ended.
     case lapsed
 }
+#endif
 
 /// Premium's two boundaries, which come as a pair like the rest of the data layer: the backend with the App Store,
 /// or both in memory. A mock run raises no offer by itself, so no other walk meets one: its scene says which.
@@ -25,6 +27,7 @@ struct PremiumWiring {
                       purchaser: StoreKitPremiumPurchaser(logger: logger))
     }
 
+    #if DEBUG
     static func mock(identity: any IdentityProvider, logger: any Logging, scene: MockPremiumScene? = nil) -> PremiumWiring {
         if let scene { logger.info(.premium, "Launch argument requested the mock Premium scene \(scene.rawValue)") }
         let lastBeforeMilestone = (AppConfig.Premium.milestones.first ?? 1) - 1
@@ -35,6 +38,7 @@ struct PremiumWiring {
                              offersWelcome: scene == .welcome,
                              startingGames: scene == .milestone ? lastBeforeMilestone : 0)
     }
+    #endif
 }
 
 /// The caller's Premium, built once for the app's lifetime: the store listens to the App Store throughout.
@@ -78,13 +82,6 @@ extension AppDependencies {
     /// The offer's page for where it was asked from.
     func makePaywallViewModel(for offer: PremiumOffer) -> PaywallViewModel {
         PaywallViewModel(offer: offer, store: premium.store, errorCenter: errorCenter, logger: logger)
-    }
-
-    /// What the delete-account page offers a member: the store's page, where the subscription that outlives the
-    /// account is cancelled; `nil` for anyone else, who gets no note.
-    var premiumDeletionNote: (() async -> Void)? {
-        guard AppConfig.FeatureFlags.premium, premium.store.isPremium else { return nil }
-        return { [weak self] in await self?.managePremium() }
     }
 
     /// The store's subscriptions page; one that cannot open is said, not a tap that did nothing.

@@ -4,13 +4,16 @@ import UniformTypeIdentifiers
 /// The full object of an attachment as a named file, for QuickLook and the player: the cache keeps bytes under the
 /// attachment id alone, and both QuickLook and `AVPlayer` decide what they are looking at from the name and extension.
 /// The copy is made off the main actor (the fallback to a hard link writes up to 40 MB), and a copy the file system
-/// refuses is logged here, where the id and the error meet; the cards and the player stay silent.
+/// refuses is logged here, where the id and the error meet, by the error's domain and code alone: its
+/// description names the sender's file.
 extension AttachmentLoader {
     /// A file named after the attachment (its sender's name for it, else the id with the content type's extension)
     /// holding the full object, downloaded first when the cache has no copy, with `progress` along the way. A copy the
-    /// file system refuses is `.attachmentUnavailable`; the download itself stays cached.
+    /// file system refuses is `.attachmentUnavailable`; the download itself stays cached. A caller cancelled while
+    /// the bytes came gets no copy made: nobody would show it, and nobody else would remove it.
     func previewFile(for attachment: Attachment, in message: ChatMessage, progress: ProgressHandler? = nil) async throws -> URL {
         let cached = try await file(for: attachment, variant: .full, in: message, progress: progress)
+        try Task.checkCancellation()
         let name = PreviewFiles.name(for: attachment)
         let id = attachment.id
         let directory = previewDirectory
@@ -19,7 +22,8 @@ extension AttachmentLoader {
                 try PreviewFiles.named(name, for: id, linking: cached, in: directory)
             }.value
         } catch {
-            logger.error(.chat, "Preview copy failed for attachment \(id): \(error)")
+            let failure = error as NSError
+            logger.error(.chat, "Preview copy failed for attachment \(id): \(failure.domain) \(failure.code)")
             throw AppError.attachmentUnavailable
         }
     }
@@ -35,9 +39,10 @@ nonisolated enum PreviewFiles {
     /// The sender's name for the file when it carries an extension; else the name (or the id) with the extension the
     /// content type is known by, so a video sent from the camera roll opens as `<id>.mp4`. The name becomes a path
     /// component here, so only its last component is used and `.`/`..` fall back to the id (the backend strips
-    /// separators already; the mock passes the sender's own name through).
+    /// separators already; the mock passes the sender's own name through). The id is a path component too, here
+    /// and as the copy's folder: one that is not plainly an id stands as its digest (`String.asFileName`).
     static func name(for attachment: Attachment) -> String {
-        let name = safeName(attachment.fileName) ?? attachment.id
+        let name = safeName(attachment.fileName) ?? attachment.id.asFileName
         guard URL(fileURLWithPath: name).pathExtension.isEmpty,
               let extensionName = UTType(mimeType: attachment.contentType)?.preferredFilenameExtension else {
             return name
@@ -56,7 +61,7 @@ nonisolated enum PreviewFiles {
                       for id: String,
                       linking source: URL,
                       in directory: URL) throws -> URL {
-        let folder = directory.appending(path: id)
+        let folder = directory.appending(path: id.asFileName)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: name)
         try? FileManager.default.removeItem(at: url)
@@ -66,6 +71,12 @@ nonisolated enum PreviewFiles {
             try FileManager.default.copyItem(at: source, to: url)
         }
         return url
+    }
+
+    /// The preview copy nobody shows any more once the sheet's file went from `previous` to `current`: the one
+    /// that closed, or the one another file took the place of. `nil` while the same file stays or none was shown.
+    static func replaced(_ previous: URL?, by current: URL?) -> URL? {
+        previous == current ? nil : previous
     }
 
     /// The preview's folder, once QuickLook is done with it.

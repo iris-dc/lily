@@ -23,7 +23,6 @@ struct MySessionsView: View {
     @State private var viewModel: MySessionsViewModel
     @State private var packs: MyPacksViewModel
     @Environment(\.motion) private var motion
-    @Environment(\.scenePhase) private var scenePhase
     /// Asks the page to move in the frame an opened section's cards start moving in.
     @State private var frameAfter = FrameAfter()
     private let dependencies: AppDependencies
@@ -40,9 +39,7 @@ struct MySessionsView: View {
     private var paneState: ListState { packs.paneState(over: viewModel.state) }
 
     private var packsKey: PacksKey {
-        PacksKey(userID: dependencies.sessionController.state.user?.id,
-                 version: dependencies.coachChanges.version,
-                 isActive: scenePhase == .active)
+        PacksKey(userID: dependencies.sessionController.state.user?.id, version: dependencies.coachChanges.version)
     }
 
     var body: some View {
@@ -57,10 +54,7 @@ struct MySessionsView: View {
             content
                 .arrivalFade(on: paneState)
                 .packQuestion(of: packs)
-                .task(id: packsKey) {
-                    guard packsKey.isActive else { return }
-                    await loadPacks()
-                }
+                .taskWhileActive(for: packsKey) { await loadPacks() }
         }
     }
 
@@ -143,16 +137,7 @@ struct MySessionsView: View {
         .cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards + viewModel.foldedCards(in: agenda))
         // Offered again whenever the cards change; only a coach the session does not hold is asked for.
         .onChange(of: agenda, initial: true) { viewModel.preloadCoaches() }
-        .alert(item: $viewModel.confirmation,
-               title: { SessionCancelQuestion(for: $0).title },
-               actions: { booking in
-                   let question = SessionCancelQuestion(for: booking)
-                   Button(question.confirmTitle, role: .destructive) {
-                       Task { await viewModel.cancel(booking) }
-                   }
-                   Button(question.keepTitle, role: .cancel) {}
-               },
-               message: { Text(SessionCancelQuestion(for: $0).message) })
+        .asks($viewModel.confirmation, in: { SessionCancelQuestion(for: $0) }, confirm: { await viewModel.cancel($0) })
     }
 
     /// An opened section's first card, brought whole into view by the least the page can move, and not at all
@@ -209,7 +194,8 @@ struct MySessionsView: View {
     @ViewBuilder
     private func actions(for booking: Booking) -> some View {
         let now = viewModel.moment
-        if booking.isOver(now: now) {
+        switch booking.cardFoot(now: now) {
+        case .over(let canRate):
             SessionActionRow {
                 // Side by side while both fit whole; the second goes under the first before either breaks.
                 FlowLayout(spacing: DesignTokens.Spacing.sm, rowSpacing: DesignTokens.Spacing.sm) {
@@ -217,7 +203,7 @@ struct MySessionsView: View {
                     if booking.notes != nil { SessionNotesMark(bookingID: booking.id) }
                 }
             } action: {
-                if booking.canReview {
+                if canRate {
                     Button {
                         dependencies.reviewPrompt.open(booking)
                     } label: {
@@ -227,13 +213,13 @@ struct MySessionsView: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.sessionRate(booking.id))
                 }
             }
-        } else if booking.status == .approved {
+        case .confirmed(let canCancel):
             SessionActionRow {
                 SessionMark(booking: booking, now: now)
             } action: {
-                if booking.canCancel(now: now) { cancelButton(Copy.cancelSession, booking) }
+                if canCancel { cancelButton(Copy.cancelSession, booking) }
             }
-        } else {
+        case .request:
             SessionActionRow {
                 EmptyView()
             } action: {
@@ -269,6 +255,7 @@ struct MySessionsView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -280,11 +267,12 @@ struct MySessionsView: View {
         .task { await dependencies.myBookings.reload() }
     }
 }
+#endif
 
 /// What one read of the caller's packs on My sessions is for: a new caller, a change to anything of coaches or
-/// the app coming back to the pane starts another, and the store reads only what is stale by its own rules.
+/// the app coming back to the pane (`taskWhileActive`) starts another, and the store reads only what is stale
+/// by its own rules.
 private struct PacksKey: Hashable {
     let userID: String?
     let version: Int
-    let isActive: Bool
 }

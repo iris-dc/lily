@@ -80,7 +80,7 @@ extension MockTournamentRefusalsTests {
             ("removeEntry", { try await repository.removeEntry(id: cupID, entryID: giants.id) }),
             ("leave", { _ = try await repository.leave(id: cupID, entryID: giants.id, userID: giants.captainUserId) }),
             ("report", { _ = try await repository.report(id: tennis, matchID: open, scoreA: 3, scoreB: 1) }),
-            ("confirm", { _ = try await repository.confirm(id: tennis, matchID: reported) }),
+            ("confirm", { _ = try await repository.confirm(id: tennis, matchID: reported, scoreA: 3, scoreB: 2) }),
             ("dispute", { _ = try await repository.dispute(id: tennis, matchID: reported) }),
             ("walkover", { _ = try await repository.walkover(id: tennis, matchID: open, winnerEntryID: "any") }),
             ("schedule", { _ = try await repository.schedule(id: tennis, matchID: open, MatchSchedule()) }),

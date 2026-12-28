@@ -1,0 +1,39 @@
+name: Package updates
+
+# Fails when a Swift package the app is built from has a newer release than Package.resolved pins; what counts as
+# newer is in scripts/package-updates.py. Dependabot cannot watch these: its swift ecosystem needs a Package.swift,
+# which the project does not have. A scheduled run uses this file as it is on the default branch, and GitHub mails
+# its failure to whoever last changed the schedule below.
+on:
+  schedule:
+    # 05:17 UTC on the 3rd of every month: off the hour and off the 1st, when scheduled runs queue longest.
+    - cron: "17 5 3 * *"
+  # By hand, to read the list again after an update.
+  workflow_dispatch:
+
+# The job reads the repository and nothing else. No secret is used, and the checkout leaves no token in git's
+# configuration for the listings that follow.
+permissions:
+  contents: read
+
+concurrency:
+  group: package-updates
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    name: Newer package releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Python and git are the runner image's own. Both scripts import the standard library alone, so isolated mode
+      # costs nothing and keeps a planted module out.
+      - name: The watcher's own tests
+        run: python3 -I scripts/test_package_updates.py
+
+      - name: Compare Package.resolved with each package's newest release
+        run: python3 -I scripts/package-updates.py

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The starts a booking could move to in the mock, by the rules its new time is judged by (`propose`): the
 /// coach's hours for the booking's own length, whether or not the coach still takes new requests, since a coach
 /// who paused keeps the sessions they have. A start is free when it lies ahead, inside the horizon, and nobody
@@ -34,3 +35,4 @@ extension MockCoachRepository {
         return calendar
     }
 }
+#endif

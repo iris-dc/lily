@@ -56,12 +56,7 @@ struct GroupChatInviteLinkSheet: View {
         if let request = viewModel.shareRequest {
             loaded(request)
         } else if viewModel.loadFailed {
-            let failure = ErrorMessageMapper.message(for: .inviteLinkUnavailable)
-            EmptyStateView.loadFailed(title: failure.title,
-                                      message: failure.body,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await viewModel.load() }
-            }
+            EmptyStateView.inviteLinkFailed { await viewModel.load() }
         } else {
             LoadingSpace()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -96,9 +91,11 @@ struct GroupChatInviteLinkSheet: View {
                                                               copy: AccessibilityIdentifiers.inviteLinkCopy)
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     GroupChatInviteLinkSheet(viewModel: dependencies.makeGroupChatInviteLinkViewModel(
         for: MockGroupChatFixtures.fridayPadel(now: .now)),
                              errorCenter: dependencies.errorCenter)
 }
+#endif

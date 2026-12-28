@@ -5,7 +5,8 @@ import Testing
 @MainActor
 struct GroupChatInfoViewModelTests {
     private let harness = GroupHarness()
-    private let rooms = SpyRoomEnding()
+    /// The detail ends the room and this screen asks whether it was ended: one record for both.
+    private var rooms: SpyRoomEnding { harness.rooms }
 
     private func makeViewModel(_ chat: SportGroup, context: GroupDetailContext = .fromChat) async -> GroupChatInfoViewModel {
         harness.repository.result = .success([chat])
@@ -110,11 +111,11 @@ struct GroupChatInfoViewModelTests {
     /// screen closes too.
     @Test func aChatEndedFromAnotherScreenClosesThisOneOnTheNextRefresh() async {
         let viewModel = await makeViewModel(.groupChatFixture(id: "c", role: .member), context: .standalone)
-        viewModel.refreshFromStore()
+        await viewModel.followStore()
         #expect(!viewModel.hasEnded)
 
         rooms.endRoomLocally("c", reason: "left elsewhere")
-        viewModel.refreshFromStore()
+        await viewModel.followStore()
 
         #expect(viewModel.hasEnded)
     }

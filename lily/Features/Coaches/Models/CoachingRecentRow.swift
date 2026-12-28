@@ -24,11 +24,4 @@ nonisolated struct CoachingRecentRow: Identifiable, Equatable, Sendable {
     func facts(_ format: SessionTimeFormat, relativeTo moment: Date) -> String {
         AppBranding.Groups.caption([booking.offer.name, format.day(booking.startsAt, relativeTo: moment)])
     }
-
-    /// What the row says of the notes, which it reads aloud after its facts: their mark, the invitation to write
-    /// them, or nothing where there are none and none may be written.
-    var notesLine: String? {
-        if hasNotes { return AppBranding.Coaches.Notes.cardMark }
-        return invitesNotes ? AppBranding.Coaches.Notes.write : nil
-    }
 }

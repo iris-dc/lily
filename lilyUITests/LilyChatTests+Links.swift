@@ -1,6 +1,6 @@
 import XCTest
 
-/// Links in a message's words. A test declared in an extension is discovered by XCTest only when it is `@objc`.
+/// Links in a message's words.
 extension LilyChatTests {
     /// A web address in a message is a link in its bubble. It is not tapped here: that would leave for the browser.
     @objc @MainActor

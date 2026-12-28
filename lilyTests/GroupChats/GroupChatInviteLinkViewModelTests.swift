@@ -178,13 +178,16 @@ struct GroupChatInviteLinkViewModelTests {
     }
 
     /// Copy puts the whole link on the pasteboard and says so on the button until the timer runs out; a second copy
-    /// starts the moment again.
+    /// starts the moment again. The link lets its holder in, so it is copied as a secret: for this device alone,
+    /// and off the clipboard again after a while.
     @Test func copyPutsTheLinkOnThePasteboardAndConfirmsInPlace() async {
         let viewModel = await loaded()
 
         let copy = Task { await viewModel.copy() }
         await settle(until: { sleep.held.count == 1 })
         #expect(viewModel.justCopied && harness.pasteboard.copied == [first.absoluteString])
+        #expect(harness.pasteboard.secrets.map(\.text) == [first.absoluteString])
+        #expect(harness.pasteboard.secrets.map(\.lifetime) == [AppConfig.InviteLinks.copyLifetime])
         #expect(sleep.requested == [AppConfig.AssociatedLinks.copiedDuration] && harness.presentedError == nil)
 
         let again = Task { await viewModel.copy() }

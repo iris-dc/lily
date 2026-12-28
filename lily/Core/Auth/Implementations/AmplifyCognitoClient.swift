@@ -42,8 +42,7 @@ final class AmplifyCognitoClient: CognitoClient {
     func currentUser() async throws -> CognitoUser {
         try await ready()
         return try await mapped {
-            let user = try await Amplify.Auth.getCurrentUser()
-            return CognitoUser(sub: user.userId, username: user.username)
+            return CognitoUser(sub: try await Amplify.Auth.getCurrentUser().userId)
         }
     }
 
@@ -183,28 +182,49 @@ final class AmplifyCognitoClient: CognitoClient {
 
 /// Amplify's errors as the app's: the one table between the two, kept reachable so each of its rows is tested.
 nonisolated extension CognitoClientError {
-    /// What no row names becomes `.other` with Amplify's description of it, the one line the log gets about why.
+    /// What no row names becomes `.other` with its kind, the one line the log gets about why: Amplify's case
+    /// and what rides along, the pool's condition or an error's type. Never the description: for a service
+    /// error it is the pool's own message, which quotes the value it refused, and the user name is the email.
     init(amplify error: any Error) {
         guard let authError = error as? AuthError else {
             self = error is URLError ? .network : .other(String(describing: type(of: error)))
             return
         }
         switch authError {
+        // An account switched off is refused as "not authorized" like a wrong password: the pool's words tell them apart.
+        case .notAuthorized(let words, _, _) where words.contains(AppConfig.Cognito.disabledAccountMark):
+            self = .userDisabled
         case .notAuthorized: self = .notAuthorized
         case .sessionExpired, .signedOut: self = .sessionExpired
         // A request the pool's web ACL refused has no error of its own: Amplify's suggestion is what names it.
         case .service(_, let suggestion, _) where suggestion.contains(AppConfig.Cognito.webACLRefusalMark):
             self = .limitExceeded
         case .service, .unknown, .validation, .configuration, .invalidState:
-            self = Self(underlying: authError.underlyingError, description: authError.errorDescription)
+            self = Self(underlying: authError.underlyingError, kind: Self.kind(of: authError))
         }
     }
 
-    private init(underlying: (any Error)?, description: String) {
-        if let cognitoError = underlying as? AWSCognitoAuthError, let named = Self.named(cognitoError) {
-            self = named
+    private init(underlying: (any Error)?, kind: String) {
+        if let cognitoError = underlying as? AWSCognitoAuthError {
+            self = Self.named(cognitoError) ?? .other("\(kind): \(cognitoError)")
+        } else if underlying is URLError {
+            self = .network
         } else {
-            self = underlying is URLError ? .network : .other(description)
+            self = .other(underlying.map { "\(kind): \(type(of: $0))" } ?? kind)
+        }
+    }
+
+    /// Amplify's case by name, with nothing of what it carries.
+    private static func kind(of error: AuthError) -> String {
+        switch error {
+        case .configuration: "configuration"
+        case .service: "service"
+        case .unknown: "unknown"
+        case .validation: "validation"
+        case .notAuthorized: "notAuthorized"
+        case .invalidState: "invalidState"
+        case .signedOut: "signedOut"
+        case .sessionExpired: "sessionExpired"
         }
     }
 

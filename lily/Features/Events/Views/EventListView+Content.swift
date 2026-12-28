@@ -75,7 +75,7 @@ extension EventListView {
         if case .wizard(let seed) = sheet {
             wizardModel = dependencies.makeCreationWizardModel(
                 seed: seed,
-                // A created game lands in this list at once and opens on its own detail (the owner's fourth round);
+                // A created game lands in this list at once and opens on its own detail;
                 // a new group or tournament lives on Home, so the founder is taken there (the carousels learn of it
                 // through the store and `tournamentChanges`).
                 onCreatedEvent: { [dependencies, viewModel] event in

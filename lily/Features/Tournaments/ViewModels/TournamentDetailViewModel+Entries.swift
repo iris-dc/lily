@@ -4,7 +4,8 @@ import Foundation
 /// (`load(reportingFailures: false)`): the backend's count and the caller's entry are the authority. The backend moves
 /// the caller's room in the same transaction, so Mine is reloaded and the Chats tab lists or drops the room at once. A
 /// write whose answer was lost, and a refusal a stale detail earned, read the detail back (`LostAnswer`) so the control
-/// and the popup agree with the backend; a landed write reports nothing.
+/// and the popup agree with the backend; a landed write reports nothing. A read-back the backend answers with a 404
+/// marks the tournament gone (`detailReadBack`).
 extension TournamentDetailViewModel {
     /// Whether the caller may join this team: they may still enter and the team has a seat. A full tournament is no bar:
     /// joining a team adds no entry, and the backend's `joinTeamRoot` checks registration and not-entered only.
@@ -22,7 +23,7 @@ extension TournamentDetailViewModel {
     /// when the system prompt comes up.
     @discardableResult
     func createTeam(named name: String, onEntered: () -> Void = {}) async -> Bool {
-        let trimmed = name.trimmed
+        let trimmed = name.asName
         return await enter("Create team", onEntered: onEntered) { [self] in
             try await repository.join(id: destination.id, teamName: trimmed)
         }
@@ -64,24 +65,25 @@ extension TournamentDetailViewModel {
     }
 
     /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.
-    /// Landed means a member of that name beyond the ones already there: bare containment would read a namesake who
-    /// was on the roster before the write as success after a refusal the race earned.
+    /// `clientMemberID` is the id the sheet chose for this player: the backend stores them under it, so the gate's
+    /// repeat and a second tap after a lost answer add nobody twice, and landed means the team holds that id.
     @discardableResult
-    func addPlayer(named name: String, to entry: TournamentEntry, onAdded: () -> Void = {}) async -> Bool {
-        let trimmed = name.trimmed
-        let namesakes = entry.members.count { $0.displayName == trimmed }
+    func addPlayer(named name: String,
+                   to entry: TournamentEntry,
+                   clientMemberID: String,
+                   onAdded: () -> Void = {}) async -> Bool {
+        let trimmed = name.asName
+        let memberID = EntryMember.manualID(forClientMemberID: clientMemberID)
         let added = await settleEntry("Add player",
                                       writing: { [self] in
                                           _ = try await repository.addMember(id: destination.id,
                                                                              entryID: entry.id,
-                                                                             name: trimmed)
+                                                                             name: trimmed,
+                                                                             clientMemberID: clientMemberID)
                                           logger.info(.tournaments,
                                                       "Tournament \(destination.id): player added to entry \(entry.id)")
                                       },
-                                      landedWhen: { fresh in
-                                          guard let members = fresh.entry(id: entry.id)?.members else { return false }
-                                          return members.count { $0.displayName == trimmed } > namesakes
-                                      })
+                                      landedWhen: { $0.entry(id: entry.id)?.contains(userID: memberID) == true })
         if added { onAdded() }
         return added
     }
@@ -140,6 +142,21 @@ extension TournamentDetailViewModel {
         return true
     }
 
+    /// One write that answers the whole detail and moves the tournament itself (Start, Cancel), through the gate
+    /// and settled as an entry write is: the answer replaces the detail, a lost one or a refusal a stale detail
+    /// earned is read back, and `intent` reads the fresh detail for what the write wanted.
+    @discardableResult
+    func settleWhole(_ action: String,
+                     writing write: () async throws -> TournamentDetail,
+                     landedWhen intent: (TournamentDetail) -> Bool) async -> Bool {
+        let what = "\(action) for tournament \(destination.id)"
+        return await perform(action,
+                             settling: { [self] error in
+                                 await entryReadBack.settle(what, despite: error) { intent($0) }.isLanded
+                             },
+                             { [self] in accept(try await write()) })
+    }
+
     /// One entry write through the gate: the detail is fetched again after an answer, and read back after a lost one
     /// or a refusal; `intent` reads the fresh detail for what the write wanted. Answers whether the write landed.
     @discardableResult
@@ -158,13 +175,13 @@ extension TournamentDetailViewModel {
     }
 
     /// The detail is the authority on entries, so it is read back and shown after a lost answer and after the refusals a
-    /// stale detail earns, except the ones no fresh detail explains (`.termsRequired`, a second try-again).
-    private var entryReadBack: LostAnswer<TournamentDetail> {
+    /// stale detail earns, except the one no fresh detail explains (a second try-again). Read by the `+Room` file too.
+    var entryReadBack: LostAnswer<TournamentDetail> {
         LostAnswer(category: .tournaments,
                    logger: logger,
                    leavesOutcomeUnknown: { $0.leavesTournamentWriteOutcomeUnknown },
-                   isWorthAnotherLook: { $0.isTournamentRefusal && $0 != .termsRequired && !$0.asksForAnotherTry },
-                   refetch: { [self] in try await repository.tournament(id: destination.id) },
+                   isWorthAnotherLook: { $0.isWorthAFreshDetail },
+                   refetch: { [self] in try await detailReadBack() },
                    apply: { [self] in accept($0) })
     }
 }

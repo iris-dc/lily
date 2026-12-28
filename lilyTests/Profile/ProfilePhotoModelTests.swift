@@ -65,6 +65,20 @@ struct ProfilePhotoModelTests {
         #expect(logger.count(in: .auth, at: .error, mentioning: "Profile photo update failed") == 1)
     }
 
+    /// The backend refuses the ticket before a byte moves: nothing goes up or becomes the photo, the popup says
+    /// why and the page is free again.
+    @Test func aRefusedTicketUploadsNothingAndIsReported() async {
+        repository.ticketResult = .failure(AppError.photo(.tooLarge))
+        model.pick(Data([1]))
+
+        await model.use(crop: crop)
+
+        #expect(repository.ticketRequests.count == 1 && uploader.uploads.isEmpty && repository.avatarUploadIDs.isEmpty)
+        #expect(model.photo == nil && loader.kept.isEmpty)
+        #expect(errorCenter.current?.error == .photo(.tooLarge))
+        #expect(model.phase == .idle && !model.isBusy && model.picked == nil)
+    }
+
     @Test func aPickThatIsNoPictureIsReported() async {
         preparer.result = .failure(AppError.photo(.notAPicture))
         model.pick(Data([1]))

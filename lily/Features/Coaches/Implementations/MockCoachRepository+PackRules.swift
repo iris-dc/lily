@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// What the mock's pack rows read as and what they hold, by the backend's rules. A pack's count is taken from
 /// its bookings on every read: confirmed ones, whenever they are, and requests not yet started, so a session
 /// cancelled before its start is back at once. A pack whose every session is a confirmed booking that has
@@ -112,3 +113,4 @@ extension MockCoachRepository {
         return storedBookings.values.count { $0.packId == packID && $0.status == .approved && $0.hasStarted(now: moment) }
     }
 }
+#endif

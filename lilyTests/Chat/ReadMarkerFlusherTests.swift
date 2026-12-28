@@ -153,18 +153,105 @@ struct ReadMarkerFlusherTests {
         #expect(epochs == [3])
     }
 
-    /// After a clear the backend holds no marker for the caller, so the first line read after it goes out at once.
-    @Test func resetMakesTheNextReadFlushAtOnce() async {
+    /// A row came into the open room that nobody noted (a catch-up brought it): leaving sends it, and the dot a
+    /// list read lit for it meanwhile goes with the flush, not with the next list read.
+    @Test func leavingClearsTheDotForWhatWasShown() async {
         seedRoom(with: "m1")
         await flusher.opened()
-
-        flusher.reset()
-
-        #expect(flusher.lastFlushedID == nil && flusher.lastFlushAt == nil)
         insert("m2")
+        let snapshot = [SportGroup.fixture(id: "g", lastMessageId: "m2", role: .member, hasUnread: true)]
+        unread.apply(groups: snapshot)
+        #expect(unread.hasUnread(groupID: "g"))
+
+        await flusher.flush()
+
+        #expect(chat.readMarks.map(\.messageID) == ["m1", "m2"] && !unread.hasUnread(groupID: "g"))
+        unread.apply(groups: snapshot)
+        #expect(!unread.hasUnread(groupID: "g"), "a snapshot older than the flush brings no dot back")
+    }
+
+    @Test func anOwnMessageOnScreenKeepsThePace() async {
+        seedRoom(with: "m1")
+        await flusher.opened()
+        insert("m2")
+
+        await flusher.ownMessageStored("m2", onScreen: true)
+
+        await settle(until: { sleep.held == [.seconds(interval)] })
+        #expect(chat.readMarks.map(\.messageID) == ["m1"])
+    }
+
+    @Test func anOwnMessageStoredAfterTheScreenLeftIsFlushedAtOnce() async {
+        seedRoom(with: "m1")
+        await flusher.opened()
+        insert("m2")
+
+        await flusher.ownMessageStored("m2", onScreen: false)
+
+        #expect(chat.readMarks.map(\.messageID) == ["m1", "m2"] && sleep.requested.isEmpty)
+    }
+
+    @Test func anOwnMessageStoredAfterAnUnseenLineLeavesTheMarker() async {
+        seedRoom(with: "m1")
+        await flusher.opened()
+        insert("m2")
+        unread.markUnread(groupID: "g", messageID: "m2")
+        insert("m3")
+
+        await flusher.ownMessageStored("m3", onScreen: false)
+
+        #expect(chat.readMarks.map(\.messageID) == ["m1"] && unread.hasUnread(groupID: "g"))
+        #expect(logger.messages(in: .chat, at: .debug).filter { $0.contains("Read marker kept for group g") }.count == 1)
+    }
+
+    /// The backend moved the marker onto the caller's message with the send: nothing is left to tell it.
+    @Test func aSendThatMovedTheMarkerLeavesNothingToFlush() async {
+        seedRoom(with: "m1")
+        await flusher.opened()
+        insert("m2")
+
+        flusher.sendMovedMarker(to: "m2")
+        await flusher.ownMessageStored("m2", onScreen: false)
+        await flusher.flush()
         flusher.noteRead()
-        await settle(until: { chat.readMarks.map(\.messageID) == ["m1", "m2"] })
-        #expect(sleep.requested.isEmpty)
+
+        #expect(chat.readMarks.map(\.messageID) == ["m1"] && sleep.requested.isEmpty)
+        #expect(flusher.lastFlushedID == "m2")
+        #expect(logger.messages(in: .chat, at: .debug).filter { $0.contains("moved with the send of message m2") }.count == 1)
+    }
+
+    /// A line that arrived after the caller's message is told as ever, and the marker never steps back.
+    @Test func aLineAfterTheSendThatMovedTheMarkerIsStillFlushed() async {
+        seedRoom(with: "m1")
+        insert("m2")
+        insert("m3")
+        await flusher.opened()
+
+        flusher.sendMovedMarker(to: "m2")
+        #expect(flusher.lastFlushedID == "m3", "the marker only moves forward")
+        insert("m4")
+        await flusher.flush()
+
+        #expect(chat.readMarks.map(\.messageID) == ["m3", "m4"])
+    }
+
+    /// A flush that fails after a send moved the marker past its id gives back its own id, not the send's.
+    @Test func aFlushThatFailsAfterASendMovedTheMarkerTakesNothingBack() async {
+        seedRoom(with: "m1")
+        chat.markerHold.isEnabled = true
+        chat.readMarkerError = AppError.network
+        let flush = Task { await flusher.flush() }
+        await settle(until: { chat.markerHold.isHolding })
+        insert("m2")
+
+        flusher.sendMovedMarker(to: "m2")
+        chat.markerHold.release()
+        await flush.value
+
+        #expect(flusher.lastFlushedID == "m2")
+        chat.readMarkerError = nil
+        await flusher.flush()
+        #expect(chat.readMarks.map(\.messageID) == ["m1"], "the send's message is never sent as a marker")
     }
 
     private func seedRoom(with id: String) {

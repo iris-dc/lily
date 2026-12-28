@@ -86,8 +86,8 @@ struct ProfilePhotoScreen: View {
 private struct ProfilePhotoPages: ViewModifier {
     let model: ProfilePhotoModel
     @Binding var path: NavigationPath
-    /// How deep the photo's page stands on the stack, so the pages over it can be taken off down to it.
-    @State private var pageDepth = 0
+    /// Where the photo's page stands on the stack, so the pages over it can be taken off down to it.
+    @State private var place = PhotoPagePath()
 
     func body(content: Content) -> some View {
         content.navigationDestination(for: ProfilePhotoStep.self, destination: page)
@@ -97,10 +97,8 @@ private struct ProfilePhotoPages: ViewModifier {
     private func page(_ step: ProfilePhotoStep) -> some View {
         switch step {
         case .page:
-            // The depth is taken as a page is opened from the photo's: an appearance is also what a swipe back
-            // that was called off looks like.
             ProfilePhotoScreen(model: model) { step in
-                pageDepth = path.count
+                place.pageOpens(at: path.count)
                 path.append(step)
             }
         case .library:
@@ -130,15 +128,14 @@ private struct ProfilePhotoPages: ViewModifier {
     /// The picked picture takes the place of the page it was picked on, so Back from the framing page is the
     /// photo's page and not an empty camera.
     private func frame(_ data: Data?) {
-        // Only from the library or the camera while it still stands over the photo's page.
-        guard let data, path.count > pageDepth else { return }
+        guard let data, place.takesPicture(at: path.count) else { return }
         model.pick(data)
         returnToPage()
         path.append(ProfilePhotoStep.crop)
     }
 
     private func returnToPage() {
-        let extra = path.count - pageDepth
+        let extra = place.pagesOver(at: path.count)
         if extra > 0 { path.removeLast(extra) }
     }
 }

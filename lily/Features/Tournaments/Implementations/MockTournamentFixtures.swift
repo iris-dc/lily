@@ -9,14 +9,12 @@ import Foundation
 /// invited into and not in; Ines's public "Moabit Badminton Open" (`+BadmintonOpen`), just announced with nobody
 /// entered yet; and Aiko's "Tempelhof Sevens" (`+TempelhofSevens`), in which the caller captains a team of six. The
 /// caller is `callerMarker` in every stored row; the repository swaps in whoever is signed in when it answers.
+/// The Kickers Cup is also the bracket in the landing's miniature (`IntroFixtures`), so the cup, its teams and what
+/// builds them are in every configuration; the other tournaments and everything about them are a debug build's.
 nonisolated enum MockTournamentFixtures {
     static let kickersCupID = "mock-tournament-kickers-cup"
-    static let tableTennisID = "mock-tournament-table-tennis"
-    /// Every fixture tournament, in the order `make(now:)` returns them.
-    static var ids: [String] { [kickersCupID, tableTennisID, padelOpenID, badmintonOpenID, tempelhofSevensID] }
     /// Stands for the caller wherever a fixture names them; `MockTournamentRepository.resolved` replaces it.
     static let callerMarker = "mock-caller"
-    static let tableTennisOrganizer = "Marta"
 
     /// The teams of the Kickers Cup in registration order: the captain first, then the teammates in.
     static let kickersTeams: [(name: String, players: [String])] = [
@@ -25,14 +23,26 @@ nonisolated enum MockTournamentFixtures {
         ("Late Tackles", ["Luca", "Ines"]),
         ("Hasenheide United", ["Priya"]),
     ]
-    /// The players of Tuesday Table Tennis in registration order; the caller is `callerMarker`.
-    static let tableTennisPlayers = ["Marta", "Jonas", callerMarker, "Ayşe", "Dev", "Noor"]
     /// A result the organiser recorded: the match and both scores.
     struct Result {
         let matchID: String
         let scoreA: Int
         let scoreB: Int
     }
+
+    private static let kickersStartsInDays = 9.0
+    private static let kickersDeadlineInDays = 7.0
+    private static let kickersCreatedDaysAgo = 12.0
+    private static let entryIDPrefix = "01J9ENTRY"
+    private static let entryIDDigits = 14
+
+    #if DEBUG
+    static let tableTennisID = "mock-tournament-table-tennis"
+    /// Every fixture tournament, in the order `make(now:)` returns them.
+    static var ids: [String] { [kickersCupID, tableTennisID, padelOpenID, badmintonOpenID, tempelhofSevensID] }
+    static let tableTennisOrganizer = "Marta"
+    /// The players of Tuesday Table Tennis in registration order; the caller is `callerMarker`.
+    static let tableTennisPlayers = ["Marta", "Jonas", callerMarker, "Ayşe", "Dev", "Noor"]
 
     /// A score one side reported, by the reporter's name.
     struct Report {
@@ -57,15 +67,10 @@ nonisolated enum MockTournamentFixtures {
     static let tableTennisLocation = EventLocation(name: "Prenzlauer Berg Sports Hall",
                                                    coordinate: coordinate(offset: (0.9, 0.2)))
 
-    private static let kickersStartsInDays = 9.0
-    private static let kickersDeadlineInDays = 7.0
-    private static let kickersCreatedDaysAgo = 12.0
     private static let tableTennisStartedDaysAgo = 2.0
     private static let tableTennisReportedDaysAgo = 1.0
     private static let tableTennisCreatedDaysAgo = 16.0
     static let tableTennisLastMessageHoursAgo = 3.0
-    private static let entryIDPrefix = "01J9ENTRY"
-    private static let entryIDDigits = 14
 
     static func make(now: Date) -> [TournamentDetail] {
         [kickersCup(now: now), tableTennis(now: now), padelOpen(now: now), badmintonOpen(now: now),
@@ -102,6 +107,14 @@ nonisolated enum MockTournamentFixtures {
                                 standings: detail.standings)
     }
 
+    /// The room's size: the organiser counts as a member when they do not play, every player with an account counts
+    /// once, and a player added by hand never does (no account, no room row).
+    static func playerCount(of detail: TournamentDetail) -> Int {
+        let players = detail.entries.reduce(0) { $0 + $1.members.count { !$0.isManual } }
+        return detail.entry(containing: detail.tournament.organizerUserId) == nil ? players + 1 : players
+    }
+    #endif
+
     /// Sortable like a ULID, in registration order within a tournament.
     static func entryID(tournamentID: String, index: Int) -> String {
         let code = switch tournamentID {
@@ -111,13 +124,6 @@ nonisolated enum MockTournamentFixtures {
         default: "TT"
         }
         return entryIDPrefix + code + String(format: "%0\(entryIDDigits)d", index)
-    }
-
-    /// The room's size: the organiser counts as a member when they do not play, every player with an account counts
-    /// once, and a player added by hand never does (no account, no room row).
-    static func playerCount(of detail: TournamentDetail) -> Int {
-        let players = detail.entries.reduce(0) { $0 + $1.members.count { !$0.isManual } }
-        return detail.entry(containing: detail.tournament.organizerUserId) == nil ? players + 1 : players
     }
 
     /// The cup as the mock holds it, organised by the caller; the intro's miniature names a person instead.
@@ -157,6 +163,11 @@ nonisolated enum MockTournamentFixtures {
         return TournamentDetail(tournament: tournament, entries: entries)
     }
 
+    static func coordinate(offset: (lat: Double, lon: Double)) -> Coordinate {
+        .aroundMockCenter(lat: offset.lat, lon: offset.lon)
+    }
+
+    #if DEBUG
     private static func tableTennis(now: Date) -> TournamentDetail {
         let createdAt = now.addingTimeInterval(-tableTennisCreatedDaysAgo * .day)
         let startedAt = now.addingTimeInterval(-tableTennisStartedDaysAgo * .day)
@@ -220,8 +231,5 @@ nonisolated enum MockTournamentFixtures {
         }
         return matches
     }
-
-    static func coordinate(offset: (lat: Double, lon: Double)) -> Coordinate {
-        .aroundMockCenter(lat: offset.lat, lon: offset.lon)
-    }
+    #endif
 }

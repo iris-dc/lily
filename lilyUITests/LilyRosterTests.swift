@@ -6,6 +6,9 @@ import XCTest
 /// caller is a plain member of Kreuzberg Kickers and the owner of Sunday Padel Crew (Tom admin, Ines and Luca members,
 /// Priya banned, 6 members); ids mirror `MockGroupFixtures`, identifiers `AccessibilityIdentifiers(+Groups|Moderation)`.
 final class LilyRosterTests: LilyUITestCase {
+    /// `MockInboxFixtures.inviteID`: Noor's invite into Climbing Buddies.
+    private static let climbingInviteID = "01J8MOCKNB0000000000000004"
+
     /// A public group's detail stays after the leave, offering Join; Home and Chats drop the group at once, because
     /// the detail's write to Mine is what both draw.
     @MainActor
@@ -26,6 +29,43 @@ final class LilyRosterTests: LilyUITestCase {
         XCTAssertTrue(app.buttons[MockIDs.kickersRow].waitForNonExistence(timeout: 10), "Home drops the group without a refresh")
         openChatsTab()
         XCTAssertTrue(app.buttons[MockIDs.kickersRow].waitForNonExistence(timeout: 10), "its room leaves Chats with it")
+    }
+
+    /// Climbing Buddies is private and entered by Noor's invite. Leaving it says what goes with it (its events
+    /// follow the membership), and once the caller is out the detail has nothing left to show and closes.
+    @MainActor
+    func testLeavingAPrivateGroupSaysWhatGoesWithItAndClosesItsDetail() {
+        tapSignInWithApple()
+        openInbox()
+        let accept = app.buttons["inbox-accept-\(Self.climbingInviteID)"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10), "Noor's invite into Climbing Buddies waits in the inbox")
+        tapAfterScrolling(accept, direction: .down)
+        XCTAssertTrue(app.navigationBars["Climbing Buddies"].waitForExistence(timeout: 10), "the accept opens its chat")
+        // The chat and the inbox under it hide the tab bar: back to the Chats root, where it stands.
+        let chats = app.navigationBars["Chats"]
+        for _ in 0..<3 where !chats.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+            _ = chats.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(chats.exists, "back on the Chats root")
+
+        openFromHome(app.buttons[MockIDs.climbingRow], segment: "Groups")
+        let more = app.buttons["group-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        let leave = app.buttons["group-leave"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5), "a member may leave")
+        XCTAssertFalse(app.buttons["group-pending-invites"].exists, "a plain member manages no invites")
+        leave.tap()
+        let question = app.alerts.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "leaving asks first")
+        let whatGoes = "You'll leave its events and tournaments, and the ones you host or run in it will be cancelled."
+        XCTAssertTrue(question.staticTexts[whatGoes].exists, "the question says what goes with a private group")
+        confirm("Leave group")
+
+        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 10),
+                      "a private group's detail closes behind the caller")
+        XCTAssertTrue(app.buttons[MockIDs.climbingRow].waitForNonExistence(timeout: 10), "Home drops the group")
     }
 
     @MainActor

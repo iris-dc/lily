@@ -205,8 +205,10 @@ extension CoachRuleEditorPage {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         CoachRuleEditorPage(draft: HoursRuleDraft(), isNew: true, standsInWizard: false, save: { _ in true }, delete: { true })
     }
 }
+#endif

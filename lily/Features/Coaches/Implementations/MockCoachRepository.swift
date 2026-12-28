@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The coaches world in memory, for previews, UI tests and `-mock-events` runs: one instance behind the four
 /// boundaries (`CoachRepository` here, `MyCoachRepository` in `+MyCoach`, `BookingRepository` in `+Bookings`,
 /// `PackRepository` in `+Packs`, with what its rows read as in `+PackRules`), so a request holds its time on the
@@ -9,7 +10,7 @@ import Foundation
 /// proposed new time with the half hours it holds and the starts a booking may move to, the coach's notes on a
 /// finished session, an offer's packs and the packs people hold).
 /// The caller is `MockCoachFixtures.callerMarker` in every stored row and whoever `identity` names on the way out,
-/// so one set of fixtures serves any mock sign-in. The word filter and blocks are not mirrored.
+/// so one set of fixtures serves any mock sign-in. Blocks are not mirrored, nor the reserved names and the link rule.
 final class MockCoachRepository: CoachRepository {
     /// Stored state is internal, not private, so the `+MyCoach` and `+Bookings` files can reach it. Coaches are
     /// stored with their general hours; the caller's own, when there is one, under the marker.
@@ -27,6 +28,12 @@ final class MockCoachRepository: CoachRepository {
     /// The last new time of a booking that was taken and the side that took it, by booking id: how a repeated
     /// accept is told from an accept with nothing to accept, or of another proposal.
     var acceptedProposals: [String: AcceptedProposal] = [:]
+    /// When each side proposed a new time for a booking, by booking id and side (`proposalKey`), whatever became
+    /// of the proposal: what the day's cap counts.
+    var proposalTimes: [String: [Date]] = [:]
+    /// The caller's earlier reviews of a coach that a later one of theirs replaced, by review id: kept so the
+    /// session stays reviewed and a repeat of its review answers what was written, counted and listed no more.
+    var supersededReviews: [String: CoachReview] = [:]
     /// The start a booking was first asked for, by booking id, once its session moved: what a replay of its
     /// request is held against.
     var requestedStarts: [String: Date] = [:]
@@ -106,9 +113,8 @@ final class MockCoachRepository: CoachRepository {
         let page = all.dropFirst(start).prefix(AppConfig.Coaches.reviewsPageSize)
         let hasMore = start + page.count < all.count
         logger.debug(.coaches, "Mock reviews of coach \(coachID) served: \(page.count) from \(start)")
-        let caller = identity.currentUserID
-        return Page(items: page.map { $0.replacingAuthor(MockCoachFixtures.callerMarker, with: caller) },
-                    nextCursor: hasMore ? page.last?.id : nil)
+        let signedIn = identity.currentUserID != nil
+        return Page(items: page.map { $0.read(signedIn: signedIn) }, nextCursor: hasMore ? page.last?.id : nil)
     }
 
     /// Every session asked between the caller and one other person, on either side, oldest first: what their
@@ -185,3 +191,4 @@ final class MockCoachRepository: CoachRepository {
         return answered
     }
 }
+#endif

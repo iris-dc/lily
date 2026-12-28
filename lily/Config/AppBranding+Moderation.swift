@@ -4,7 +4,8 @@ nonisolated extension AppBranding {
     /// Copy of reporting and blocking, plus the two legal documents' names (the Settings rows, the legal screens and
     /// the sign-up footnote share them).
     enum Moderation {
-        static var reportMessage: String { localized("Report message") }
+        /// The menu item on a profile and on an invite's card, and the report sheet's title for a person.
+        static var reportPerson: String { localized("Report person") }
         static var block: String { localized("Block") }
         /// The confirmation before a block: "Block Marta?" over the line that says what a block does.
         static func blockConfirmationTitle(name: String) -> String { localized("Block \(name)?") }

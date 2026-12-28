@@ -11,9 +11,12 @@ struct HomeTab: View {
             HomeView(dependencies: dependencies)
         }
         .animatesTabBar(depth: navigation.homePath.count)
+        .pushesByValue(onto: $navigation.homePath)
     }
 }
 
+#if DEBUG
 #Preview {
     HomeTab(dependencies: .makeMock())
 }
+#endif

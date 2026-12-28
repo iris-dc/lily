@@ -9,6 +9,14 @@ struct CandidateListContentTests {
         #expect(CandidateListContent.failed.phase == .failed)
     }
 
+    /// A target that takes no invites is no failed read: its words stand in place of the list.
+    @Test func aClosedTargetIsGoneNotFailed() {
+        let words = ErrorMessageMapper.message(for: .eventInviteLimit)
+
+        #expect(CandidateListContent.closed(words).phase == .gone)
+        #expect(CandidateListContent.closed(words) != .failed)
+    }
+
     /// A typed name turns the rows into "no matches" and back; the phase stays, so the search field above the list
     /// is not swapped out from under the keyboard.
     @Test func everyAnswerIsOnePhase() {

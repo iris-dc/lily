@@ -164,6 +164,7 @@ struct PlaceSuggestionRows: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var name = ""
     @Previewable @State var suggestions: [PlaceSuggestion] = []
@@ -185,3 +186,4 @@ struct PlaceSuggestionRows: View {
         }
     }
 }
+#endif

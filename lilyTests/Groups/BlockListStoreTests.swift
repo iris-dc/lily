@@ -161,6 +161,21 @@ struct BlockListStoreTests {
         #expect(logger.messages(in: .groups, at: .debug).contains { $0.contains("cancelled") })
     }
 
+    /// Whoever holds a blocked person's things (the caller's chats, the inbox) is told once the block landed,
+    /// wherever it was made; a refused block tells nobody.
+    @Test func aLandedBlockTellsWhoWasBlocked() async throws {
+        let store = makeStore()
+        let told = Recorded<String>()
+        store.onBlocked = { told.record($0) }
+
+        try await store.block(userID: "u-2")
+        #expect(told.values == ["u-2"] && store.blockedUserIDs == ["u-2"])
+
+        repository.error = AppError.blockLimitReached
+        await #expect(throws: AppError.blockLimitReached) { try await store.block(userID: "u-3") }
+        #expect(told.values == ["u-2"])
+    }
+
     /// A sign-out and sign-in while the previous user's request is still out: the new user's load waits it out instead
     /// of joining it, so the previous user's list is dropped and theirs is what the store holds.
     @Test func aReloadForANewUserWaitsOutThePreviousUsersRun() async {

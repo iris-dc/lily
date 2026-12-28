@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// A new time for a booking and the coach's notes in the mock, by the backend's rules and in its order. A guest
 /// is refused first. Then, for a new time: who the caller is to the booking (a stranger, the side the write is
 /// not for), how the booking stands (over, started, a proposal waiting already), what makes the start no new
@@ -8,8 +9,14 @@ import Foundation
 /// sends it; then the caller, then how the booking stands. A proposal is one at a time and holds its half hours
 /// on the coach's calendar while it stands (`calendar(of:leavingOut:)`); an accepted one moves the session and
 /// approves a request; a declined or withdrawn one leaves the booking where it was; an answer may name the
-/// proposal it is for. The word filter and blocks are not mirrored.
+/// proposal it is for. One side proposes at most `AppConfig.Coaches.maxProposalsPerDay` new times for one booking
+/// within a day, whatever became of them (a withdrawal makes no room): the next is refused as rate limited, with
+/// the wait until the oldest counted one is a day old. Blocks are not mirrored.
 extension MockCoachRepository {
+    static func proposalKey(_ bookingID: String, _ role: BookingRole) -> String {
+        "\(bookingID)#\(role.wireName)"
+    }
+
     /// Either side of a confirmed session and the coach of a request, before the start and one at a time. The
     /// start must be one of the coach's for the booking's own length that nobody else holds: it owes no lead,
     /// and a coach who paused still moves the sessions they have.
@@ -23,7 +30,13 @@ extension MockCoachRepository {
               startsAt <= moment.addingTimeInterval(AppConfig.Coaches.bookingHorizon) else {
             throw AppError.bookingActionFailed
         }
+        // The day's cap is judged before the calendar is read: nothing is held or told to the other side.
+        let key = Self.proposalKey(id, role)
+        if let wait = Self.waitForADaysCap(of: AppConfig.Coaches.maxProposalsPerDay, made: proposalTimes[key] ?? [], at: moment) {
+            throw AppError.rateLimited(retryAfter: wait)
+        }
         try requireOpen(startsAt, for: booking)
+        proposalTimes[key, default: []].append(moment)
         let length = TimeInterval(booking.offer.minutes) * .minute
         let proposed = booking.proposing(BookingProposal(id: CoachOffer.newID(),
                                                          startsAt: startsAt,
@@ -194,3 +207,4 @@ nonisolated struct AcceptedProposal: Hashable, Sendable {
     let id: String
     let by: BookingRole
 }
+#endif

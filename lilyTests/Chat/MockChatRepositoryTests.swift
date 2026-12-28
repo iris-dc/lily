@@ -90,7 +90,11 @@ struct MockChatRepositoryTests {
         draft.text = "hi"
         var received: [RealtimeEnvelope] = []
         let stream = transport.subscribe(to: .room(groupID: kickers, epoch: 1))
-        let reader = Task { for try await envelope in stream { received.append(envelope) } }
+        let reader = Task {
+            for try await delivery in stream {
+                if case .envelope(let envelope) = delivery { received.append(envelope) }
+            }
+        }
 
         let sent = try await repository.send(groupID: kickers, draft)
         let replay = try await repository.send(groupID: kickers, draft)

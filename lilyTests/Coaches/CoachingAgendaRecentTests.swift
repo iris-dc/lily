@@ -81,10 +81,9 @@ struct CoachingAgendaRecentTests {
         let rows = layOut([written, orphaned, bare]).recent
         try #require(rows.map(\.id) == ["bare", "orphaned", "written"])
 
-        #expect(rows[0].invitesNotes && !rows[0].hasNotes && rows[0].notesLine == AppBranding.Coaches.Notes.write)
-        #expect(!rows[1].invitesNotes && !rows[1].hasNotes && rows[1].notesLine == nil,
-                "nothing more is taken about someone who left")
-        #expect(rows[2].hasNotes && !rows[2].invitesNotes && rows[2].notesLine == AppBranding.Coaches.Notes.cardMark)
+        #expect(rows[0].invitesNotes && !rows[0].hasNotes)
+        #expect(!rows[1].invitesNotes && !rows[1].hasNotes, "nothing more is taken about someone who left")
+        #expect(rows[2].hasNotes && !rows[2].invitesNotes)
         #expect(rows[0].facts(format, relativeTo: Self.now) == AppBranding.Groups.caption(["Private lesson", "Yesterday"]))
         #expect(rows[2].facts(format, relativeTo: Self.now) == AppBranding.Groups.caption(["Private lesson", "Tue 1 Dec"]))
     }

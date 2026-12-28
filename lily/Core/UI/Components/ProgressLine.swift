@@ -7,7 +7,7 @@ struct ProgressLine: View {
     let progress: Double
     let label: String
 
-    private var share: Double { min(max(progress, 0), 1) }
+    private var share: Double { CapacityFill.share(progress) }
 
     var body: some View {
         Capsule()

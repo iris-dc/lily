@@ -75,23 +75,14 @@ struct ApproveInviteSheet: View {
     /// The field's name stands over it, since the field opens filled in and a placeholder would never show.
     private var invitation: some View {
         @Bindable var viewModel = viewModel
+        // The note stands under the field's own block, in that block's spacing.
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            Text(fieldTitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, DesignTokens.Spacing.xs)
-                .accessibilityHidden(true)
-            TextField("", text: $viewModel.invitation.text, axis: .vertical)
-                .textInputAutocapitalization(.sentences)
-                .lineLimit(DesignTokens.Layout.approveInviteLines)
-                .lilyMultilineField()
-                .accessibilityLabel(fieldTitle)
-                .accessibilityIdentifier(AccessibilityIdentifiers.approveInviteText)
-            if viewModel.invitation.isTooLong {
-                ValidationHint(AppBranding.Forms.tooLong(limit: AppConfig.Coaches.invitationLimit))
-                    .font(.footnote)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-            }
+            CaptionedTextArea(title: fieldTitle,
+                              text: $viewModel.invitation.text,
+                              lines: DesignTokens.Layout.approveInviteLines,
+                              identifier: AccessibilityIdentifiers.approveInviteText,
+                              crossedLimit: viewModel.invitation.isTooLong ? AppConfig.Coaches.invitationLimit : nil,
+                              caption: .over)
             Text(Copy.confirmationNote(hasVenue: booking.venue != nil))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -130,6 +121,7 @@ struct ApproveInviteSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
@@ -147,3 +139,4 @@ struct ApproveInviteSheet: View {
         }
     }
 }
+#endif

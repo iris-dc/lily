@@ -12,8 +12,7 @@ enum CoachingRecentIDs {
     static let notesWrite = "session-notes-write"
 }
 
-/// The coach's way to a session that is over, against the mock coach's world. A test in an extension is
-/// discovered only when `@objc`.
+/// The coach's way to a session that is over, against the mock coach's world.
 extension LilyCoachingTests {
     /// The pane ends with "Recent sessions": the two lessons Piotr had, the later one first, each naming him and
     /// the lesson and saying that its notes can be written. A row opens the session's own page, which offers

@@ -89,7 +89,8 @@ struct CreateFlowTests {
         #expect(created == nil)
         #expect(box.lookups == 0)
         #expect(box.reported == [.contentRejected])
-        #expect(logger.messages(in: .events, at: .error).count == 1)
+        #expect(logger.messages(in: .events, at: .warning).count == 1, "a refused text is a state the form shows")
+        #expect(logger.messages(in: .events, at: .error).isEmpty)
     }
 
     @Test func cancellationStaysQuiet() async {

@@ -66,7 +66,7 @@ extension LilyTournamentTests {
 
     /// Walks the tournament wizard from its Name step to Details: the name, the Type and Format cards (which
     /// auto-advance), Next past Schedule, the Hosting group choice (present from Explore), the place picked from
-    /// its suggestion (typed text alone is no place since round 5), then Entries and Who can join on their defaults.
+    /// its suggestion (typed text alone is no place), then Entries and Who can join on their defaults.
     @MainActor
     func walkTournamentWizard(name: String, place: String) {
         waitForWizardStep("Tournament name")

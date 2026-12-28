@@ -14,7 +14,7 @@ final class PremiumWelcome: WelcomeOffering, SessionObserver {
 
     private let store: PremiumStore
     private let identity: any IdentityProvider
-    private let snapshots: any ListSnapshotStore
+    private let pending: PendingEntryFlag
     private let logger: any Logging
     private let isEnabled: Bool
 
@@ -25,10 +25,10 @@ final class PremiumWelcome: WelcomeOffering, SessionObserver {
          isEnabled: Bool = AppConfig.FeatureFlags.premium) {
         self.store = store
         self.identity = identity
-        self.snapshots = snapshots
+        pending = PendingEntryFlag(list: AppConfig.Lists.premiumWelcomeSnapshot, snapshots: snapshots)
         self.logger = logger
         self.isEnabled = isEnabled
-        guard isEnabled, let userID = identity.currentUserID, isPending(userID) else { return }
+        guard isEnabled, let userID = identity.currentUserID, pending.isPending(userID) else { return }
         isOffering = true
         logger.info(.premium, "Welcome offer not shown yet to user \(userID), registered on this device; offering at launch")
     }
@@ -40,16 +40,16 @@ final class PremiumWelcome: WelcomeOffering, SessionObserver {
     func dropIfMember() {
         guard store.isPremium, let userID = identity.currentUserID else { return }
         let staysForItsWelcome = isOffering && store.boughtHere
-        guard isOffering && !staysForItsWelcome || isPending(userID) else { return }
+        guard isOffering && !staysForItsWelcome || pending.isPending(userID) else { return }
         if !staysForItsWelcome { isOffering = false }
-        setPending(false, for: userID)
+        pending.set(false, for: userID)
         let scope = staysForItsWelcome ? " for later launches" : ""
         logger.info(.premium, "User \(userID) is a member; the welcome offer is dropped\(scope)")
     }
 
     func sessionDidSignIn(overShell: Bool, isNewAccount: Bool) {
         guard isEnabled, isNewAccount, let userID = identity.currentUserID else { return }
-        setPending(true, for: userID)
+        pending.set(true, for: userID)
         guard !overShell else {
             logger.info(.premium, "User \(userID) registered inside the app; the next launch makes the welcome offer")
             return
@@ -63,24 +63,12 @@ final class PremiumWelcome: WelcomeOffering, SessionObserver {
         guard isOffering else { return }
         isOffering = false
         if let userID = identity.currentUserID {
-            setPending(false, for: userID)
+            pending.set(false, for: userID)
         }
         logger.info(.premium, "Welcome offer closed")
     }
 
     func sessionDidEnd() {
         isOffering = false
-    }
-
-    private func isPending(_ userID: String) -> Bool {
-        snapshots.load(Bool.self, for: key(for: userID)) ?? false
-    }
-
-    private func setPending(_ isPending: Bool, for userID: String) {
-        snapshots.save(isPending, for: key(for: userID))
-    }
-
-    private func key(for userID: String) -> ListSnapshotKey {
-        ListSnapshotKey(list: AppConfig.Lists.premiumWelcomeSnapshot, userID: userID)
     }
 }

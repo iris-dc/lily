@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rooms of the fixture events as the group mock lists them, and the rosters behind them; a file of its own so the
 /// fixture enum stays under the type-body limit (the tournament fixtures' pattern).
 nonisolated extension MockEventFixtures {
@@ -85,3 +86,4 @@ nonisolated extension MockEventFixtures {
         GroupMembership(role: .member, joinedAt: now.addingTimeInterval(-roomJoinAge), lastReadMessageId: lastRead)
     }
 }
+#endif

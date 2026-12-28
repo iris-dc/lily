@@ -1,7 +1,8 @@
 import Foundation
 
 /// The bytes of a stored attachment for the transcript, the viewer, the player and the file cards: the cache when it
-/// has them (keyed by id, so a link's expiry never costs a download), else one download through a session of its own,
+/// has them (keyed by id, so a link's expiry never costs a download), else one download through a session of its own
+/// (`makeSession()`: nothing it downloads is kept anywhere but in that cache, which the session's end sweeps),
 /// with the link refreshed first when it is about to expire (`urlRefreshMargin`) and once more after a 403 (presigned
 /// links die with the backend's credentials, which can be sooner than the stated expiry). Two views asking for the
 /// same file share one download; a caller that wants to show the download's progress passes `progress`
@@ -22,7 +23,7 @@ final class AttachmentLoader {
 
     init(repository: any ChatRepository,
          cache: any AttachmentCache,
-         session: URLSession = URLSession(configuration: .default),
+         session: URLSession = AttachmentLoader.makeSession(),
          logger: any Logging,
          previewDirectory: URL = PreviewFiles.directory,
          now: @escaping () -> Date = { .now }) {
@@ -32,6 +33,16 @@ final class AttachmentLoader {
         self.logger = logger
         self.previewDirectory = previewDirectory
         self.now = now
+    }
+
+    /// A session of its own for the downloads: no cookies, no credentials and no URL cache. The links are
+    /// presigned and their answers carry no caching rule, so a default session would keep a second copy of a
+    /// private picture in the shared URL cache, where no sign-out finds it; the disk cache keeps the bytes.
+    static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
     }
 
     /// The share of a download received so far, on the main actor; one once the bytes are on disk.

@@ -1,7 +1,6 @@
 import XCTest
 
-/// Attachment helpers of `LilyChatTests`, split out to keep the class under SwiftLint's type-body limit. Helpers only:
-/// XCTest does not discover a test declared in an extension unless it is `@objc`.
+/// Attachment helpers of `LilyChatTests`, split out to keep the class under SwiftLint's type-body limit. Helpers only.
 extension LilyChatTests {
     enum Swipe {
         case left

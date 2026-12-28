@@ -71,6 +71,7 @@ private struct PreviewControls: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let open: () -> Void = {}
     ContentScreen {
@@ -91,3 +92,4 @@ private struct PreviewControls: View {
         .padding()
     }
 }
+#endif

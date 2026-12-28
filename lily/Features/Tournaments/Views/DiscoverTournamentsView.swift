@@ -76,8 +76,10 @@ struct DiscoverTournamentsView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         DiscoverTournamentsView(dependencies: .makeMock())
     }
 }
+#endif

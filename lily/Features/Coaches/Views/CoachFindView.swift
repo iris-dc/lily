@@ -123,6 +123,7 @@ struct CoachFindView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -138,3 +139,4 @@ struct CoachFindView: View {
         .task { await dependencies.lists.coaches.load() }
     }
 }
+#endif

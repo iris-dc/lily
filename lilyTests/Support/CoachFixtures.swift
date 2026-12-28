@@ -21,7 +21,6 @@ extension Coach {
     /// Tennis Club Tiergarten unless another venue, or none, is given.
     static func fixture(id: String = "coach-1",
                         displayName: String = "Marta Kowalska",
-                        deleted: Bool? = nil,
                         headline: String = "Former WTA-ranked player, all levels",
                         types: [EventType] = [.tennis],
                         venueName: String? = "Tennis Club Tiergarten",
@@ -36,7 +35,6 @@ extension Coach {
                         weeklyHours: [WeeklyHours]? = nil) -> Coach {
         Coach(id: id,
               displayName: displayName,
-              deleted: deleted,
               headline: headline,
               about: "Sessions are built around one thing you want to fix.",
               types: types,
@@ -100,20 +98,20 @@ extension Booking {
 extension CoachReview {
     static func fixture(id: String = "01J9REVIEW0000000000000001",
                         coachId: String = "coach-1",
-                        authorId: String = "u-2",
                         authorName: String = "Piotr",
                         stars: Int = 5,
                         tags: [ReviewTag] = [.punctual],
-                        text: String? = "Clear and patient.") -> CoachReview {
+                        text: String? = "Clear and patient.",
+                        mine: Bool? = nil) -> CoachReview {
         CoachReview(id: id,
                     coachId: coachId,
-                    authorId: authorId,
                     authorName: authorName,
                     stars: stars,
                     tags: tags,
                     text: text,
                     offerName: "Private lesson",
-                    createdAt: Date(timeIntervalSince1970: 1_800_100_000))
+                    createdAt: Date(timeIntervalSince1970: 1_800_100_000),
+                    mine: mine)
     }
 }
 
@@ -278,15 +276,15 @@ extension ContractSamples {
     "days":[{"date":"2026-12-07","hours":[{"from":"08:00","to":"09:30"}],"overridden":true},\#
     {"date":"2026-12-08","hours":[],"overridden":false}],"bookings":[]}
     """#
-    /// A review with tags and a text (`ReviewControllerIt.REVIEW_JSON`).
+    /// A review with tags and a text, as anyone but its author reads it (`ReviewControllerIt.REVIEW_JSON`).
     static let coachReview = #"""
-    {"id":"01ARYZ6S41TSV4RRFFQ69G5FAV","coachId":"sub-9","authorId":"sub-1","authorName":"Piotr","stars":5,\#
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FAV","coachId":"sub-9","authorId":"","authorName":"Piotr","stars":5,\#
     "tags":["clear_explanations","punctual"],"text":"Fixed my serve toss in one session. Clear and patient.",\#
     "offerName":"Private lesson","createdAt":"2026-12-02T18:30:00Z"}
     """#
     /// A review of stars alone by a deleted author (`ReviewControllerIt.BARE_REVIEW_JSON`).
     static let bareCoachReview = #"""
-    {"id":"01ARYZ6S41TSV4RRFFQ69G5FAT","coachId":"sub-9","authorId":"sub-7","authorName":"Player",\#
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FAT","coachId":"sub-9","authorId":"","authorName":"Player",\#
     "authorDeleted":true,"stars":3,"tags":[],"offerName":"Trial","createdAt":"2026-11-20T09:00:00Z"}
     """#
     /// `GET /api/coaches/{coachId}/reviews` with more to come: the cursor is opaque (`ReviewControllerIt.PAGE_JSON`).

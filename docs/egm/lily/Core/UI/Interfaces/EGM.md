@@ -63,6 +63,9 @@ Since 2026-12-13 the folder holds two more protocols, for the system's share she
     once every presentation still on its way in or out has ended, and tells `done` once, at the end, whether
     the system has it up.
 
+- **2026-12-25** (LG1-06, LH-03). `ScreenReading` with `isRunning: Bool { get }` and `announce(_ text: String)`
+  (`lily/Core/UI/Interfaces/ScreenReading.swift:ScreenReading`).
+
 ## Invariants
 
 - `prepare()` is declared both as a protocol requirement and as an extension default, so a conformer's own `prepare()`

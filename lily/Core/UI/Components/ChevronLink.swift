@@ -20,6 +20,7 @@ struct ChevronLink<Value: Hashable, Label: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -29,3 +30,4 @@ struct ChevronLink<Value: Hashable, Label: View>: View {
         }
     }
 }
+#endif

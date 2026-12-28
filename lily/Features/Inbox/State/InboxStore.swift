@@ -14,6 +14,13 @@ final class InboxStore: SessionObserver {
     private(set) var isLoadingOlder = false
     /// The newest item the caller has seen, as the backend holds it or as `markRead()` just moved it.
     private(set) var lastReadID: String?
+    /// The newest item the backend is known to hold as read: its own marker on a page, or a marker it answered.
+    /// `lastReadID` runs ahead of it while a marker is out or was lost, and the next visit sends it again.
+    @ObservationIgnored private var confirmedReadID: String?
+    /// The marker on its way, so a second visit while it is out sends no second one.
+    @ObservationIgnored private var sendingReadID: String?
+    /// The invites whose accept the backend refused as no longer valid (`noteRefused`).
+    private var refusedInviteIDs: Set<String> = []
     private let loader: StoreLoader
     /// The id to page before for the earlier page, when the last page named one.
     private var olderCursor: String?
@@ -88,6 +95,7 @@ final class InboxStore: SessionObserver {
         hasOlder = page.hasMore
         olderCursor = page.nextBefore
         lastReadID = Self.newer(lastReadID, page.lastReadId)
+        confirmedReadID = Self.newer(confirmedReadID, page.lastReadId)
         logger.info(.inbox, "Loaded \(items.count) inbox items")
     }
 
@@ -123,6 +131,27 @@ final class InboxStore: SessionObserver {
         }
     }
 
+    /// The caller blocked `userID`: what came from them (their invites, the notices of a booking or a pack with
+    /// them) leaves the inbox at once, as the backend leaves it out of the next page.
+    func dropItems(of userID: String) {
+        let kept = items.filter { $0.counterpartUserID != userID }
+        guard kept.count != items.count else { return }
+        logger.info(.inbox, "Dropped \(items.count - kept.count) items of a blocked person from the inbox")
+        items = kept
+    }
+
+    /// The backend refused the accept of an invite as no longer valid although its dates still stand: its sender
+    /// lost the right to invite, an admin withdrew it, or the host took the caller out of the game. The card reads
+    /// expired from now on (`isRefused`), whatever a later page says of the item, until the session ends.
+    func noteRefused(_ itemID: String) {
+        refusedInviteIDs.insert(itemID)
+        logger.info(.inbox, "Invite \(itemID) is no longer valid; its card reads expired")
+    }
+
+    func isRefused(_ itemID: String) -> Bool {
+        refusedInviteIDs.contains(itemID)
+    }
+
     /// A live `inbox_item`: replaces the item when held (a status the backend moved), inserts it in id order otherwise.
     func apply(_ item: InboxItem) {
         if let index = items.firstIndex(where: { $0.id == item.id }) {
@@ -141,15 +170,21 @@ final class InboxStore: SessionObserver {
         items[index] = item
     }
 
-    /// The caller has seen the inbox: the dot goes at once, and the backend hears once per newer newest id. A refused
-    /// PUT is a warning, never a popup; the marker is sent again when a newer item arrives.
+    /// The caller has seen the inbox: the dot goes at once, and the backend hears once per newest id it has not
+    /// confirmed. A refused PUT is a warning, never a popup, and a cancelled one is silent; either leaves the
+    /// marker unconfirmed, so the next visit sends it again and the badge does not come back on the next launch
+    /// or on another device.
     func markRead() async {
-        guard let newest, let userID = identity.currentUserID, newest.id > (lastReadID ?? "") else { return }
-        lastReadID = newest.id
+        guard let newest, let userID = identity.currentUserID else { return }
+        lastReadID = Self.newer(lastReadID, newest.id)
+        guard newest.id > (confirmedReadID ?? ""), sendingReadID != newest.id else { return }
+        sendingReadID = newest.id
+        defer { if sendingReadID == newest.id { sendingReadID = nil } }
         do {
             let marker = try await repository.markRead(itemID: newest.id)
             guard identity.isStillCaller(userID, orDrop: "Inbox read marker", logger: logger) else { return }
             lastReadID = Self.newer(lastReadID, marker)
+            confirmedReadID = Self.newer(confirmedReadID, marker)
             logger.debug(.inbox, "Inbox read marker moved to \(newest.id)")
         } catch {
             guard !AppError.isCancellation(error) else { return }
@@ -164,9 +199,12 @@ final class InboxStore: SessionObserver {
 
     private func clear() {
         items = []
+        refusedInviteIDs = []
         hasOlder = false
         olderCursor = nil
         lastReadID = nil
+        confirmedReadID = nil
+        sendingReadID = nil
         loader.reset()
     }
 

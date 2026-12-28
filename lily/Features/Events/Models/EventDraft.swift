@@ -89,15 +89,18 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
     struct Rules: Equatable, Sendable {
         let minimumLeadTime: TimeInterval
         let minimumCapacity: Int
+        /// The finish an edited game is stored with: sent back unchanged it is no new instant, however far back.
+        var storedFinish: Date?
 
         static let creation = Rules(minimumLeadTime: AppConfig.Events.Creation.minimumLeadTime,
                                     minimumCapacity: AppConfig.Events.Creation.capacityRange.lowerBound)
 
         /// The floor is the people in, unclamped: a cap of 200 under 250 people is `.capacityBelowParticipants`, the
         /// backend's `CAPACITY_FLOOR`.
-        static func editing(participantCount: Int) -> Rules {
+        static func editing(participantCount: Int, storedFinish: Date? = nil) -> Rules {
             Rules(minimumLeadTime: AppConfig.Events.Editing.startMargin,
-                  minimumCapacity: max(AppConfig.Events.Creation.capacityRange.lowerBound, participantCount))
+                  minimumCapacity: max(AppConfig.Events.Creation.capacityRange.lowerBound, participantCount),
+                  storedFinish: storedFinish)
         }
 
         /// The capacities the form's stepper offers under these rules: from the floor up for a cap, the backend's whole
@@ -118,12 +121,15 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         case startsAtTooSoon
         /// A finish time at or before the start; only a set one is judged.
         case endsBeforeStart
+        /// A finish the host set further back than the backend takes a new instant; the stored one is none. Only
+        /// the edit of a game that began holds a start that far back.
+        case endsTooFarBack
         /// The start, or a set finish, later than the backend takes an instant (`AppConfig.TimeWindow`).
         case tooFarAhead
         /// Neither a place name nor a spot; either is enough, the geocoder fills the other on submit.
         case placeMissing
         /// A typed name that was never chosen: no tapped suggestion still naming the field and no spot set on the
-        /// map. Free text alone creates nothing (round 5).
+        /// map. Free text alone creates nothing.
         case placeNotChosen
         case locationNameTooLong
         case capacityOutOfRange
@@ -140,12 +146,12 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
     /// The capacity as the wire and the stored event carry it: none without a limit.
     var capacityIfLimited: Int? { playerLimit.hasCapacity ? capacity : nil }
     var allowsExtraParticipants: Bool { playerLimit.allowsExtraParticipants }
-    var trimmedTitle: String { title.trimmed }
+    var trimmedTitle: String { title.asName }
     /// The Where section as the shared rule judges it and the wire carries it: the composed name (the address plus
     /// the detail line) at the spot picked.
     var place: PlaceDraft { PlaceDraft(name: composedLocationName, coordinate: coordinate) }
     /// The typed address alone; the wire carries `composedLocationName`.
-    var trimmedLocationName: String { locationName.trimmed }
+    var trimmedLocationName: String { locationName.asName }
     /// `nil` when the host wrote nothing, so the payload omits the field.
     var trimmedDescription: String? { description.nonBlankTrimmed }
     var trimmedLookingFor: String? { lookingFor.nonBlankTrimmed }
@@ -161,27 +167,6 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         return mine == other
     }
 
-    /// The earliest start the form accepts, relative to `now`.
-    static func earliestStart(now: Date, rules: Rules = .creation) -> Date {
-        now.addingTimeInterval(rules.minimumLeadTime)
-    }
-
-    /// The latest start or finish the form accepts, relative to `now`, a create's and an edit's alike: the backend
-    /// keeps no stored time of a game out of its window.
-    static func latestTime(now: Date) -> Date {
-        InstantWindow.forms.latest(now: now)
-    }
-
-    /// What the finish picker offers: from the start to `latest`, and the start alone once it lies past that.
-    func finishRange(upTo latest: Date) -> ClosedRange<Date> {
-        startsAt...max(startsAt, latest)
-    }
-
-    /// Where the finish lands when one is added: the usual length after the start, never past what its picker offers.
-    func proposedFinish(upTo latest: Date) -> Date {
-        min(startsAt.addingTimeInterval(AppConfig.Events.Creation.proposedDuration), finishRange(upTo: latest).upperBound)
-    }
-
     /// Everything that keeps the draft from being sent, in form order; empty means it can go.
     func issues(now: Date, rules: Rules = .creation) -> [Issue] {
         var issues = gameIssues(now: now, rules: rules)
@@ -189,15 +174,13 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         return issues + detailIssues()
     }
 
-    /// The Game and Where sections: title, start, place and spot.
+    /// The Game and Where sections: title, start and finish (the `+Schedule` file), place and spot.
     private func gameIssues(now: Date, rules: Rules) -> [Issue] {
         var issues: [Issue] = []
         let limits = AppConfig.Events.Creation.self
         if trimmedTitle.isEmpty { issues.append(.titleMissing) }
         if trimmedTitle.wireLength > limits.titleMaxLength { issues.append(.titleTooLong) }
-        if startsAt < Self.earliestStart(now: now, rules: rules) { issues.append(.startsAtTooSoon) }
-        if let endsAt, endsAt <= startsAt { issues.append(.endsBeforeStart) }
-        if max(startsAt, endsAt ?? startsAt) > Self.latestTime(now: now) { issues.append(.tooFarAhead) }
+        issues += scheduleIssues(now: now, rules: rules)
         issues += place.issues(maxLength: limits.locationNameMaxLength, requiring: .nameOrSpot).map(Issue.init)
         if let choice = placeChoiceIssue { issues.append(choice) }
         if !detailLeavesRoomForTheAddress { issues.append(.locationNameTooLong) }
@@ -205,7 +188,7 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
     }
 
     /// `.placeMissing` is the nothing-at-all case; this is the typed-or-proposed-but-never-chosen one: the user must
-    /// tap a suggestion or set the spot on the map before the place can count (round 5).
+    /// tap a suggestion or set the spot on the map before the place can count.
     private var placeChoiceIssue: Issue? {
         guard !placeChosen, !trimmedLocationName.isEmpty || coordinate != nil else { return nil }
         return .placeNotChosen

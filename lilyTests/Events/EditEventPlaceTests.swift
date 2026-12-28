@@ -29,7 +29,7 @@ struct EditEventPlaceTests {
         #expect(viewModel.draft.spotPickedOnMap && viewModel.draft.suggestedName == nil)
     }
 
-    /// Suggestions favour the draft's spot, else the game's stored one; a cleared spot is geocoded near it too.
+    /// Suggestions favour the draft's spot, else the game's stored one.
     @Test func lookupsAreBiasedToTheStoredSpot() async {
         let moved = Coordinate(latitude: 54.352, longitude: 18.6466)
         viewModel.draft.pickSpot(moved)
@@ -37,11 +37,18 @@ struct EditEventPlaceTests {
         viewModel.draft.coordinate = nil
         _ = await viewModel.placeSuggestions(for: "Park")
         #expect(geocoder.suggestionBiases == [moved, event.location.coordinate])
+    }
 
-        viewModel.draft.locationName = "Mauerpark"
-        geocoder.coordinateResult = moved
+    /// A name cleared on the form is written again from the stored spot on save, so the game never goes out
+    /// without one.
+    @Test func aClearedNameIsTakenFromTheSpotOnSave() async {
+        viewModel.draft.locationName = ""
+        geocoder.nameResult = "Mauerpark"
+
         await viewModel.submit()
-        #expect(geocoder.geocodedBiases == [event.location.coordinate])
+
+        #expect(geocoder.reversedCoordinates == [event.location.coordinate])
+        #expect(repository.updatedDrafts.first?.draft.trimmedLocationName == "Mauerpark")
     }
 
     /// A suggestion picked and then undone by hand leaves the draft as stored but for the bookkeeping: nothing to save.

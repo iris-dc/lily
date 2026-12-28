@@ -11,7 +11,6 @@ struct SessionPageHeader: View {
     let role: BookingRole
     /// The moment the day and the standing are worded against.
     let moment: Date
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let format = SessionTimeFormat()
@@ -64,11 +63,7 @@ struct SessionPageHeader: View {
     /// The initials beside the name, with a chevron after it as the link's cue; the initials stand over the name
     /// at the accessibility type sizes, where a column beside would leave it no width.
     private func personLabel(_ other: SessionCounterpart, caption: String?) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
-        return layout {
-            AvatarCircle(initials: other.name.initials, size: DesignTokens.Layout.avatarMedium)
+        InitialsBeside(name: other.name, alignment: .center) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
                     Text(other.name)

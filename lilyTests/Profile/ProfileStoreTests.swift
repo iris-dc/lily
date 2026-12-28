@@ -160,12 +160,12 @@ struct ProfileStoreTests {
         #expect(logger.count(in: .auth, at: .warning, mentioning: "Could not check whether the rename landed") == 1)
     }
 
-    /// A refusal (a blocked word, the terms gate) says the name was not stored: nothing to read back.
+    /// A refusal (a reserved name, the terms gate) says the name was not stored: nothing to read back.
     @Test func aRefusalIsNotReadBack() async {
         let store = makeStore()
         repository.updateResult = .failure(AppError.contentRejected)
 
-        await #expect(throws: AppError.contentRejected) { try await store.rename(to: "Something rude") }
+        await #expect(throws: AppError.contentRejected) { try await store.rename(to: "support") }
 
         #expect(repository.profileCallCount == 0)
     }

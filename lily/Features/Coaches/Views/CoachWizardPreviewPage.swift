@@ -96,6 +96,7 @@ struct CoachPreviewPage: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ContentScreen {
@@ -104,3 +105,4 @@ struct CoachPreviewPage: View {
         }
     }
 }
+#endif

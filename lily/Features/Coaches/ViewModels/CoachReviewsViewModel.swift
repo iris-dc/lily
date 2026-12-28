@@ -39,10 +39,8 @@ final class CoachReviewsViewModel {
         version = changes.version
     }
 
-    /// A review may be reported by anyone signed in but its author.
     func canReport(_ review: CoachReview) -> Bool {
-        guard let userID = identity.currentUserID else { return false }
-        return review.authorId != userID
+        review.canBeReported(by: identity.currentUserID)
     }
 
     /// Run on every appearance and every change to anything of coaches: the list starts over only when something
@@ -55,22 +53,36 @@ final class CoachReviewsViewModel {
     /// One request at a time, and none once the last page is in.
     var canLoadMore: Bool { nextCursor != nil && !isLoadingMore }
 
-    /// The next page, appended without repeating a review two pages both carry.
+    /// The next page, appended without repeating a review two pages both carry. A page may bring fewer reviews
+    /// than a page holds, or none, and still name a next one (the backend leaves out a person's earlier reviews
+    /// of the coach after reading them): the ask goes on while a page added nothing and there is a next,
+    /// `AppConfig.Coaches.reviewPagesPerAsk` pages at most, since no card would appear to ask again.
     func loadMore() async {
-        guard let cursor = nextCursor, canLoadMore else { return }
+        guard nextCursor != nil, canLoadMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
         let asked = generation
         do {
-            let page = try await repository.reviews(coachID: coach.id, cursor: cursor)
-            guard asked == generation else { return }
-            let known = Set(reviews.map(\.id))
-            reviews += page.items.filter { !known.contains($0.id) }
-            nextCursor = page.nextCursor
-            logger.debug(.coaches, "Reviews page appended for coach \(coach.id): \(page.items.count) reviews")
+            for _ in 0..<AppConfig.Coaches.reviewPagesPerAsk {
+                guard let cursor = nextCursor else { break }
+                let page = try await repository.reviews(coachID: coach.id, cursor: cursor)
+                guard asked == generation else { return }
+                let known = Set(reviews.map(\.id))
+                let added = page.items.filter { !known.contains($0.id) }
+                reviews += added
+                nextCursor = page.nextCursor
+                logger.debug(.coaches, "Reviews page appended for coach \(coach.id): \(added.count) reviews")
+                if !added.isEmpty { break }
+            }
         } catch {
             report(error, of: "Paging the reviews")
         }
+    }
+
+    /// A list that opens with nothing to show and a next page to ask for has no card to ask from: it asks itself.
+    func fillIfEmpty() async {
+        guard reviews.isEmpty else { return }
+        await loadMore()
     }
 
     /// Pull-to-refresh: the first page again, in place of everything held, and the coach with it for the rating.

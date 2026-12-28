@@ -54,18 +54,13 @@ struct PhotoLibraryPage: View {
         let picked = selection
         reading = Task {
             defer { reading = nil }
-            var pictures: [Data] = []
-            for item in picked {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    pictures.append(data)
-                }
-            }
-            guard !Task.isCancelled else { return }
+            let read = await PickReading.read(picked) { try? await $0.loadTransferable(type: Data.self) }
+            guard let read else { return }
             selection = []
-            if pictures.isEmpty {
+            if read.pictures.isEmpty {
                 onFailure()
             } else {
-                onPick(pictures, picked.count - pictures.count)
+                onPick(read.pictures, read.unread)
             }
         }
     }

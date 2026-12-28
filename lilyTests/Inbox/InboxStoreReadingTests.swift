@@ -74,6 +74,41 @@ struct InboxStoreReadingTests {
         #expect(logger.messages(in: .inbox, at: .warning).count == 1)
     }
 
+    /// A marker the backend never took (the request failed, or the reader left before it answered) is sent again
+    /// on the next visit, so the badge does not come back on the next launch or on another device.
+    @Test func aMarkerThatFailedIsSentOnTheNextVisit() async {
+        repository.pages = [.fixture(items)]
+        repository.readMarkerError = AppError.network
+        let store = makeStore()
+        await store.reload()
+        await store.markRead()
+        #expect(repository.readMarks == [items[1].id] && !store.hasUnread)
+
+        repository.readMarkerError = nil
+        await store.markRead()
+        #expect(repository.readMarks == [items[1].id, items[1].id], "the backend had not confirmed it")
+
+        await store.markRead()
+        #expect(repository.readMarks.count == 2, "confirmed now: nothing more to send")
+    }
+
+    /// Two visits in quick succession (the screen's appearance and a live item) send one marker while it is out.
+    @Test func aMarkerOnItsWayIsNotSentTwice() async {
+        repository.pages = [.fixture(items)]
+        let store = makeStore()
+        await store.reload()
+        repository.holdsRequests = true
+        let first = Task { await store.markRead() }
+        await settle(until: { repository.readMarks.count == 1 })
+
+        await store.markRead()
+        #expect(repository.readMarks.count == 1)
+
+        repository.releaseRequests()
+        await first.value
+        #expect(!store.hasUnread && repository.readMarks.count == 1)
+    }
+
     /// A newer snapshot of the marker is taken, an older one never moves it back.
     @Test func theSnapshotMarkerNeverMovesTheLocalOneBack() async {
         repository.pages = [.fixture(items), .fixture(items, lastReadId: items[0].id)]

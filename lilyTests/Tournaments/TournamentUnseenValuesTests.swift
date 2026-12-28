@@ -21,7 +21,7 @@ struct TournamentUnseenValuesTests {
         #expect(!organiser.showsStart && !organiser.canRemoveEntries)
         let match = try ContractSamples.decode(TournamentMatch.self, from: ContractSamples.match)
         let detail = TournamentDetail(tournament: tournament, entries: [], matches: [match])
-        #expect(MatchActions(detail: detail, match: match, userID: "u-1").isEmpty)
+        #expect(MatchActions(detail: detail, match: match, userID: "u-1", now: .now).isEmpty)
         let encoded = try #require(String(bytes: try APIJSONCoding.makeEncoder().encode(tournament), encoding: .utf8))
         #expect(encoded.contains(#""status":"paused""#))
     }

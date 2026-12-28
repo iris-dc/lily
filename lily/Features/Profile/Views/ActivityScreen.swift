@@ -4,8 +4,8 @@ import SwiftUI
 /// tournaments and, once there are any, their finished coach sessions, each section folded to the latest few with
 /// "Show more" revealing the next batch and "Show less" folding it back. The game and tournament rows open the
 /// details through `EventDestination` and `TournamentDestination`, which the profile sheet's stack registers; the
-/// game rows carry the "Ended" marker, since everything here is history. A session's row leaves the sheet for the
-/// session's page on the Coaches tab.
+/// game rows are led by "Ended", or by "Started" while the game may still be going (the history lists a game
+/// from its start). A session's row leaves the sheet for the session's page on the Coaches tab.
 struct ActivityScreen: View {
     @State private var viewModel: ActivityViewModel
 
@@ -51,7 +51,7 @@ struct ActivityScreen: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             RowsSection(title: Copy.pastGamesTitle, emptyNote: Copy.noPastGames, items: viewModel.visibleGames) { event in
                 NavigationLink(value: EventDestination(id: event.id, name: event.title)) {
-                    SharedEventRow(event: event, marksEnded: true)
+                    SharedEventRow(event: event, historyAt: viewModel.moment)
                 }
                 .buttonStyle(.plain)
                 .lilyHoverable()
@@ -92,9 +92,11 @@ struct ActivityScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         ActivityScreen(viewModel: dependencies.makeActivityViewModel())
     }
 }
+#endif

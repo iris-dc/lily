@@ -11,8 +11,10 @@ struct OptionalMarker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         OptionalMarker()
     }
 }
+#endif

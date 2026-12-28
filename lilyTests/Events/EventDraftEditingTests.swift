@@ -176,8 +176,8 @@ struct EventDraftEditingTests {
 
     @Test func everyIssueHasCopy() {
         let issues: [EventDraft.Issue] = [
-            .titleMissing, .titleTooLong, .startsAtTooSoon, .endsBeforeStart, .tooFarAhead, .placeMissing, .placeNotChosen,
-            .locationNameTooLong,
+            .titleMissing, .titleTooLong, .startsAtTooSoon, .endsBeforeStart, .endsTooFarBack, .tooFarAhead,
+            .placeMissing, .placeNotChosen, .locationNameTooLong,
             .capacityOutOfRange, .capacityBelowParticipants, .descriptionTooLong, .lookingForTooLong, .priceUnreadable,
             .priceOutOfRange,
         ]

@@ -92,3 +92,17 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
   screens are found by UI tests and never tapped, since a tap would leave the app (`map-panel-directions` in
   `LilySmokeTests.testTheMapPanelJoinsLeavesAndInvites`, `event-detail-map` in `LilyEventEditTests`); the map card
   of a coach's page (`coach-map`) is found by no UI test.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `PlaceResolver.resolve(_ draft: EventDraft) async -> EventDraft`
+  [`lily/Features/Events/Services/PlaceResolver.swift:PlaceResolver.resolve`]: no longer throwing and without
+  `near:`; `var sleep: Sleep` is the seam its deadline waits on.
+- Invariants: it only names a spot that has no name (`placeName(for:)`); a named place and a draft without a spot
+  come back as they are. The geocoder is waited for at most `AppConfig.Events.placeNameTimeout`; past it the
+  coordinates stand in for the name, and an answer that lands after the deadline is not read.
+  `AppError.placeNotFound` and the forward lookup are gone, so what the text
+  above says of them no longer holds.
+- Side Effects: one reverse geocode at most; warning "Naming the draft's spot outlasted its deadline; the
+  coordinates stand in", info "The draft's place was named after its spot" (`.events`).
+- Verification: `lilyTests/Events/PlaceResolverTests.swift` (5, with `aGeocoderThatDoesNotAnswerIsNotWaitedFor`).

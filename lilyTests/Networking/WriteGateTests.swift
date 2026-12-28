@@ -140,6 +140,17 @@ struct WriteGateTests {
         #expect(logger.messages(in: .groups).isEmpty && reported.errors.isEmpty)
     }
 
+    /// A used-up allowance and a refused text can answer any write: states the screen shows, whatever the gate
+    /// was told to expect.
+    @Test(arguments: [AppError.rateLimited(retryAfter: 3600), .rateLimited(retryAfter: nil), .contentRejected])
+    func whatAnyWriteCanMeetIsLoggedAsAWarningAndReported(refusal: AppError) async {
+        let wentThrough = await run(ScriptedAttempt([.failure(refusal)]))
+
+        #expect(!wentThrough && reported.errors == [refusal])
+        #expect(logger.count(in: .groups, at: .warning) == 1 && logger.messages(in: .groups, at: .error).isEmpty)
+        #expect(refusal.isRefusalOfAnyWrite && !AppError.network.isRefusalOfAnyWrite && !AppError.tryAgain.isRefusalOfAnyWrite)
+    }
+
     /// The gate the roster's actions would build, with no pause before the repeat.
     private func makeGate(isExpected: @escaping (AppError) -> Bool = { _ in false }) -> WriteGate {
         WriteGate(category: .groups,

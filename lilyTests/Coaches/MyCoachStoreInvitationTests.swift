@@ -54,9 +54,9 @@ struct MyCoachStoreInvitationTests {
         repository.transientErrors = [.tryAgain]
         #expect(await store.saveInvitation(Self.usual) && repository.savedInvitations.count == 2)
 
-        repository.writeError = AppError.contentRejected
+        repository.writeError = AppError.coachNotFound
         #expect(await store.saveInvitation("Something else") == false)
-        #expect(harness.errorCenter.current?.error == .contentRejected && store.coach?.invitationText == Self.usual)
+        #expect(harness.errorCenter.current?.error == .coachNotFound && store.coach?.invitationText == Self.usual)
         #expect(logger.count(in: .coaches, at: .warning, mentioning: "Saving the usual invitation", "failed") == 1)
         #expect(logger.count(in: .coaches, at: .error) == 0)
     }

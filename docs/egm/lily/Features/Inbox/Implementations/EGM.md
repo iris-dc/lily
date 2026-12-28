@@ -80,6 +80,9 @@ is `docs/notes/inbox-people-and-push.md`, 2026-12-13.
   `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:MockInboxFixtures.packNotices]`,
   `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:MockInboxFixtures.told]`.
 
+- **2026-12-26.** `MockInboxRepository.blockedUsers: () -> Set<String>` (settable; nobody by default)
+  [`lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository.blockedUsers`].
+
 ## Invariants
 
 - Remote: `before` is sent only when non-nil, `limit` always; reads and the marker fall back to
@@ -226,6 +229,13 @@ is `docs/notes/inbox-people-and-push.md`, 2026-12-13.
   `[lily/Features/Inbox/Implementations/MockInboxFixtures.swift:make]`, `[lily/Config/AppConfig+Inbox.swift:AppConfig.Inbox]`.
 - Both classes are main-actor isolated by the target's default; the mock's mutable state has no other protection
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository]`.
+- 2026-12-25: the mock's accept of a group invite throws `.inviteExpired` unless its sender is still in the group (not
+  banned) and is an admin or the owner, or the group lets members invite; the invite stays pending, as on the
+  backend [`lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository.senderMayStillInvite`].
+  Verified by `lilyTests/Inbox/MockInboxSenderRightTests.swift`.
+
+- **2026-12-26.** `page` leaves out every item whose `counterpartUserID` is in `blockedUsers()` and carries it again
+  once the block is lifted, as Laurel's page does [`lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository.page(before:limit:)`].
 
 ## Side Effects
 
@@ -309,3 +319,10 @@ is `docs/notes/inbox-people-and-push.md`, 2026-12-13.
   side's inbox (what the caller withdrew is told there), and a lapse without a read after the start, since the
   world runs no timer. No UI test opens the inbox on one of the four kinds. No run of the suite is recorded
   here.
+
+- **2026-12-26**: `lilyTests/Inbox/MockInboxSenderRightTests.swift`
+  (`aPageLeavesOutABlockedSendersInvitesWhileTheBlockStands`).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- The four `Mock*.swift` files of this directory are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one.

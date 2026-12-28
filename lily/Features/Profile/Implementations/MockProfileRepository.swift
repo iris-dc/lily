@@ -1,14 +1,15 @@
 import Foundation
 
+#if DEBUG
 /// Mirrors Laurel's profile rules in memory, so previews, UI tests and `-mock-events` runs see what a new account sees:
 /// a profile created with the default name on the first read, a rename trimmed and cut to the cap, a blank name falling
 /// back to the default, a bio trimmed and cut to its cap and cleared by a blank, interests stored each once in the
-/// backend's order. No word filter, since no mock has one. A new account has never answered what it is into, as on
-/// the backend, when `asksInterests` is set (`-mock-interests`); otherwise it starts with the answer "none", so a UI
-/// test or demo that registers is not stopped by the interests page. `startingName` is the name a new account
-/// starts under in place of the default: the mock caller who is a coach already (`-mock-coach`) has one, as every
-/// coach on the backend does. A profile photo lives in the mock world's bucket (`MockPhotoStore`): a write names an
-/// upload the mock uploader put there, and the photo it replaces goes.
+/// backend's order. The reserved names and the link rule are not mirrored. A new account has never answered what
+/// it is into, as on the backend, when `asksInterests` is set (`-mock-interests`); otherwise it starts with the
+/// answer "none", so a UI test or demo that registers is not stopped by the interests page. `startingName` is the
+/// name a new account starts under in place of the default: the mock caller who is a coach already (`-mock-coach`)
+/// has one, as every coach on the backend does. A profile photo lives in the mock world's bucket
+/// (`MockPhotoStore`): a write names an upload the mock uploader put there, and the photo it replaces goes.
 final class MockProfileRepository: ProfileRepository {
     private var profiles: [String: Profile] = [:]
     private let identity: any IdentityProvider
@@ -127,3 +128,4 @@ final class MockProfileRepository: ProfileRepository {
         bio.nonBlankTrimmed?.prefix(codePoints: AppConfig.About.maxLength)
     }
 }
+#endif

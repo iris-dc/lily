@@ -11,8 +11,9 @@ protocol SessionObserver: AnyObject {
     /// `sessionWillEnd()`, right for an observer whose last word never touches the network.
     func sessionWillEndWithoutNetwork() async
     func sessionDidEnd()
-    /// The launch's check against the pool signed a user in that the cache did not have (a reinstall over a keychain
-    /// that kept the tokens), told in the same turn as the state change, so nothing renders the state without it.
+    /// The launch's check against the pool signed a user in that the cache did not have (a sign-in cut short
+    /// between the pool's answer and the user's read; never a fresh install, whose keychain session is ended),
+    /// told in the same turn as the state change, so nothing renders the state without it.
     func sessionDidRestore()
     /// A sign-in landed, told in the same turn as the state change, so nothing renders the state without it.
     /// `overShell` is whether the user was already inside the app as a guest, rather than on the landing;

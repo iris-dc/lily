@@ -20,6 +20,8 @@ struct NewTimeHarness {
     let writes: HeldBookingRepository
     let writer: BookingWriter
     let clock = DateClock(MockCoachWorld.start)
+    /// The app's stays, which a test counts on as the root view would.
+    let stays = AppStays()
     /// What the page handed on each time it was left: the booking as it then stood, `nil` for one that is gone.
     let left = Recorded<Booking?>()
 
@@ -88,6 +90,7 @@ struct NewTimeHarness {
                                 logger: coaching.logger,
                                 calendar: calendar,
                                 now: { [clock] in clock.now },
+                                stay: { [stays] in stays.current },
                                 onLeave: left.record)
     }
 

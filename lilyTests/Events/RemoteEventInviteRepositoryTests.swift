@@ -4,11 +4,12 @@ import Testing
 @MainActor
 struct RemoteEventInviteRepositoryTests {
     /// The codes this route reads as invite refusals (the event's own `EVENT_STARTED` among them), and one that falls
-    /// to its fallback; the rest keep the shared mapping.
+    /// to its fallback; the rest keep the shared mapping. A game withheld while its host is suspended answers a
+    /// player `INVITE_LIMIT` and anybody else `EVENT_NOT_FOUND`, on the list and on the send alike.
     nonisolated private static let codeCases: [(code: String, expected: AppError)] = [
         ("ALREADY_JOINED", .inviteeAlreadyJoined), ("FORBIDDEN", .cannotInviteToEvent),
         ("INVITE_LIMIT", .eventInviteLimit), ("EVENT_STARTED", .eventStarted),
-        ("VALIDATION_FAILED", .inviteUnavailable),
+        ("EVENT_NOT_FOUND", .eventNotFound), ("VALIDATION_FAILED", .inviteUnavailable),
     ]
 
     private let client = FakeAPIClient()

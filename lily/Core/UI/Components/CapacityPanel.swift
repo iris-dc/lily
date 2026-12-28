@@ -23,7 +23,7 @@ struct CapacityPanel: View {
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
                             Capsule()
-                                .fill(fillStyle)
+                                .fill(CapacityFill.style(isFull: isFull, isNearlyFull: isNearlyFull))
                                 .frame(width: fillWidth(in: proxy.size.width))
                                 .frame(maxHeight: .infinity)
                         }
@@ -45,12 +45,6 @@ struct CapacityPanel: View {
         guard shownRatio > 0 else { return 0 }
         return min(max(width * shownRatio, DesignTokens.Layout.capacityPanelHeight), width)
     }
-
-    private var fillStyle: AnyShapeStyle {
-        if isFull { return AnyShapeStyle(.secondary) }
-        if isNearlyFull { return AnyShapeStyle(Color.lilySecondary) }
-        return AnyShapeStyle(Color.lilyAccent)
-    }
 }
 
 extension CapacityPanel {
@@ -63,6 +57,7 @@ extension CapacityPanel {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.lg) {
@@ -73,3 +68,4 @@ extension CapacityPanel {
         .padding()
     }
 }
+#endif

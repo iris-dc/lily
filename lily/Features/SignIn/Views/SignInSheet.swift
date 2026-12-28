@@ -80,9 +80,11 @@ struct SignInSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     SignInSheet(session: dependencies.sessionController,
                 errorCenter: dependencies.errorCenter,
                 language: dependencies.language.language)
 }
+#endif

@@ -19,9 +19,11 @@ struct DisplayNameRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         DisplayNameRow(store: AppDependencies.makeMock().profile) {}
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

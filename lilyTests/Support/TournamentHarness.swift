@@ -21,8 +21,13 @@ final class TournamentHarness: LoadsGroups {
     let navigation = AppNavigation()
     let errorCenter: ErrorCenter
     let groups: MyGroupsStore
+    /// Told of the rooms a detail ended on this device (a chat left after the start).
+    let rooms = SpyRoomEnding()
     private let recordedTournaments = Recorded<Tournament>()
     private let recordedDetails = Recorded<TournamentDetail>()
+    /// The stay of the app and the moment a detail view model reads; a test moves them as the app would.
+    var stay = 0
+    var moment = TournamentHarness.now
 
     var presentedError: AppError? { errorCenter.current?.error }
     /// What the view models handed on: every `Tournament` from a detail's `onChange`, every `TournamentDetail` from a
@@ -73,6 +78,7 @@ final class TournamentHarness: LoadsGroups {
         return TournamentDetailViewModel(destination: destination,
                                          repository: repository,
                                          roomOpener: roomOpener,
+                                         rooms: rooms,
                                          myGroups: groups,
                                          identity: identity,
                                          changes: changes,
@@ -80,7 +86,8 @@ final class TournamentHarness: LoadsGroups {
                                          recorder: recorder,
                                          logger: logger,
                                          tryAgainDelay: .zero,
-                                         now: { Self.now },
+                                         now: { [weak self] in self?.moment ?? Self.now },
+                                         stay: { [weak self] in self?.stay ?? 0 },
                                          pushOptIn: pushOptIn ?? NoPushOptIn(),
                                          cache: cache ?? NoOpTournamentDetailCache(),
                                          onChange: { tournament in

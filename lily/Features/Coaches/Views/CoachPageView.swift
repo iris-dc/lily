@@ -182,11 +182,7 @@ struct CoachPageView: View {
     /// The popup said what went wrong; the screen offers the retry, so its line names that and not Find's pull.
     /// The retry gives way to the wait while its read is out.
     private var retry: some View {
-        EmptyStateView.loadFailed(title: ErrorMessageMapper.message(for: .coachesUnavailable).title,
-                                  message: AppBranding.Groups.loadFailedMessage,
-                                  actionTitle: AppBranding.Groups.tryAgain) {
-            Task { await viewModel.retry() }
-        }
+        EmptyStateView.loadFailed(for: .coachesUnavailable) { await viewModel.retry() }
     }
 
     /// The reviews' read failed and nothing is out: the section's retry reads the page again.
@@ -206,7 +202,7 @@ struct CoachPageView: View {
     private func reportTitle(for target: ReportTarget) -> String {
         switch target.kind {
         case .coachPhoto, .avatar: AppBranding.Photos.report
-        case .review, .message, .group, .tournament: AppBranding.Coaches.Review.report
+        case .review, .group, .tournament, .user: AppBranding.Coaches.Review.report
         }
     }
 
@@ -220,15 +216,15 @@ struct CoachPageView: View {
         dependencies.lists.coaches.distanceText(for: coach)
     }
 
-    private func askToSignIn(for what: String) {
-        dependencies.logger.info(.auth, "Guest asked to \(what) on a coach's page; showing sign-in")
+    private func askToSignIn(for ask: CoachGuestAsk) {
+        viewModel.noteGuestAsk(ask)
         isSigningIn = true
     }
 
     /// A signed-in caller gets the sheet that asks for the pack; a guest signs in first.
     private func askForPack(_ pack: OfferPack, of offer: CoachOffer, from coach: Coach) {
         guard viewModel.packs == .open else {
-            askToSignIn(for: "get a pack")
+            askToSignIn(for: .pack)
             return
         }
         dependencies.logger.info(.coaches, "Asking coach \(coach.id) for a pack of \(pack.sessions) of offer \(offer.id)")
@@ -236,6 +232,7 @@ struct CoachPageView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -243,3 +240,4 @@ struct CoachPageView: View {
                       dependencies: dependencies)
     }
 }
+#endif

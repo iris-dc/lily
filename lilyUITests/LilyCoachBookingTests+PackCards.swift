@@ -38,7 +38,7 @@ extension LilyUITestCase {
 }
 
 /// A pack of sessions as the conversation with the coach and the inbox tell of it, on the player's side, against
-/// the mock world. A test in an extension is discovered only when `@objc`.
+/// the mock world.
 extension LilyCoachBookingTests {
     /// The conversation with Marta, opened from her page, carries her approval of the caller's pack as a card
     /// that says what happened over the offer's name and the pack's terms, as a session's card reads, with no

@@ -99,6 +99,8 @@ private struct HeadlineLine: View {
     }
 }
 
+#if DEBUG
 #Preview("Landing") {
     LandingView(dependencies: .makeMock())
 }
+#endif

@@ -1,7 +1,8 @@
 import Foundation
 @testable import lily
 
-/// Scriptable `ChatRepository`: pages answer from queues (an empty page once a queue runs dry), sends from `sendErrors`,
+/// Scriptable `ChatRepository`: pages answer from queues (once a queue runs dry an empty page with the pins and the
+/// poll revision of the last page answered, as a room nothing happened in would), sends from `sendErrors`,
 /// then `sentMessages`, then a `sent-N` fixture; every call is recorded in order. `holdsRequests` parks page, send, delete,
 /// clear and link-refresh requests until released, each recorded before it waits so a test can see it in flight.
 @MainActor
@@ -30,11 +31,18 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
     var refreshError: (any Error)?
     /// The epoch the next send and read marker answers carry; `epoch` otherwise.
     var responseEpoch: Int?
+    /// A backend that names its deletes: a `newer` page from a queue run dry says none was deleted, where an
+    /// older backend says nothing.
+    var namesDeletes = false
+    /// A backend whose send moves its sender's read marker: the answer names the stored message as read.
+    var sendMovesMarker = false
     /// Runs at the start of every request, so a test can look at other collaborators at that moment.
     var onRequest: () -> Void = {}
     let hold = RequestHold()
     /// Parks ticket requests alone, each recorded before it waits.
     let ticketHold = RequestHold()
+    /// Parks read-marker requests alone, each recorded before it waits.
+    let markerHold = RequestHold()
     /// The poll and pin routes' answers and calls (`ChatPollDoubles.swift`).
     let polls = FakePollRoutes()
     private(set) var newestGroupIDs: [String] = []
@@ -48,6 +56,9 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
     private(set) var refreshRequests: [RefreshRequest] = []
     private var sequence = 0
     private var ticketSequence = 0
+    /// What the last scripted page said of the room's pins and polls; every page of an unchanged room says the same.
+    private var lastPins: [PinnedMessage] = []
+    private var lastPollRevision = 0
 
     struct RefreshRequest: Equatable {
         let groupID: String
@@ -67,7 +78,15 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
 
     func newer(groupID: String, after messageID: String) async throws -> MessagePage {
         newerRequests.append((groupID, messageID))
-        return try await page(\.newerPages)
+        let page = try await page(\.newerPages)
+        guard namesDeletes, page.deletedIds == nil else { return page }
+        return MessagePage(items: page.items,
+                           hasMore: page.hasMore,
+                           channelEpoch: page.channelEpoch,
+                           nextAfter: page.nextAfter,
+                           pollRevision: page.pollRevision,
+                           pins: page.pins,
+                           deletedIds: [])
     }
 
     func send(groupID: String, _ draft: MessageDraft) async throws -> SentMessage {
@@ -75,9 +94,7 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
         sentDrafts.append(draft)
         try await hold.waitOrThrow()
         if !sendErrors.isEmpty { throw sendErrors.removeFirst() }
-        if !sentMessages.isEmpty {
-            return SentMessage(message: sentMessages.removeFirst(), channelEpoch: responseEpoch ?? epoch)
-        }
+        if !sentMessages.isEmpty { return answer(sentMessages.removeFirst()) }
         sequence += 1
         let message = ChatMessage.fixture(id: "sent-\(sequence)",
                                           groupID: groupID,
@@ -86,7 +103,13 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
                                           clientMessageID: draft.clientMessageID,
                                           replyTo: draft.replyTo,
                                           attachments: (draft.payload.attachments ?? []).map(Attachment.fixture(from:)))
-        return SentMessage(message: message, channelEpoch: responseEpoch ?? epoch)
+        return answer(message)
+    }
+
+    private func answer(_ message: ChatMessage) -> SentMessage {
+        SentMessage(message: message,
+                    channelEpoch: responseEpoch ?? epoch,
+                    lastReadMessageId: sendMovesMarker ? message.id : nil)
     }
 
     func requestUpload(groupID: String, _ request: UploadRequestPayload) async throws -> UploadTicket {
@@ -114,6 +137,7 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
 
     func markRead(groupID: String, messageID: String) async throws -> ReadMarker {
         readMarks.append((groupID, messageID))
+        await markerHold.wait()
         if let readMarkerError { throw readMarkerError }
         return ReadMarker(lastReadMessageId: messageID, channelEpoch: responseEpoch ?? epoch)
     }
@@ -133,18 +157,26 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
         onRequest()
         try await hold.waitOrThrow()
         if let pageError { throw pageError }
-        guard !self[keyPath: queue].isEmpty else { return MessagePage(items: [], hasMore: false, channelEpoch: epoch) }
-        return self[keyPath: queue].removeFirst()
+        guard !self[keyPath: queue].isEmpty else {
+            return MessagePage(items: [], hasMore: false, channelEpoch: epoch, pollRevision: lastPollRevision, pins: lastPins)
+        }
+        let page = self[keyPath: queue].removeFirst()
+        (lastPins, lastPollRevision) = (page.pins, page.pollRevision)
+        return page
     }
 }
 
-/// A transport that records what the controller does and lets a test feed envelopes or end streams.
+/// A transport that records what the controller does and lets a test feed envelopes or end streams. Every
+/// subscription is confirmed as it is made, unless `holdsConfirmations` leaves that to `confirm(_:)`.
 @MainActor
 final class FakeRealtimeTransport: RealtimeTransport {
     private struct Subscription {
         let channel: RealtimeChannel
-        let continuation: AsyncThrowingStream<RealtimeEnvelope, any Error>.Continuation
+        let continuation: AsyncThrowingStream<RealtimeDelivery, any Error>.Continuation
     }
+
+    /// While true a subscription stays unconfirmed, as one whose `subscribe_success` is still on its way.
+    var holdsConfirmations = false
 
     /// Thrown by the next connects, one each, once any hold lifts.
     var connectErrors: [any Error] = []
@@ -183,11 +215,12 @@ final class FakeRealtimeTransport: RealtimeTransport {
         connectedEndpoints.append(endpoint)
     }
 
-    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeEnvelope, any Error> {
+    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeDelivery, any Error> {
         let id = UUID()
-        let (stream, continuation) = AsyncThrowingStream<RealtimeEnvelope, any Error>.makeStream()
+        let (stream, continuation) = AsyncThrowingStream<RealtimeDelivery, any Error>.makeStream()
         subscriptions[id] = Subscription(channel: channel, continuation: continuation)
         subscriptionLog.append(channel)
+        if !holdsConfirmations { continuation.yield(.subscribed) }
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor [weak self] in self?.subscriptions[id] = nil }
         }
@@ -214,7 +247,12 @@ final class FakeRealtimeTransport: RealtimeTransport {
     }
 
     func post(_ envelope: RealtimeEnvelope, to channel: RealtimeChannel) {
-        subscriptions.values.filter { $0.channel == channel }.forEach { $0.continuation.yield(envelope) }
+        subscriptions.values.filter { $0.channel == channel }.forEach { $0.continuation.yield(.envelope(envelope)) }
+    }
+
+    /// The API confirms the live subscription of `channel`.
+    func confirm(_ channel: RealtimeChannel) {
+        subscriptions.values.filter { $0.channel == channel }.forEach { $0.continuation.yield(.subscribed) }
     }
 
     /// Ends the stream of `channel` the way the library would: refused, or with the connection.
@@ -230,6 +268,8 @@ final class FakeRealtimeTransport: RealtimeTransport {
 @MainActor
 final class FakeRealtimeEndpointProvider: RealtimeEndpointProvider, HoldsRequests {
     var url: URL?
+    /// Whether no endpoint means only that it is not known yet.
+    var mayLearnEndpoint = false
     let hold = RequestHold()
     private(set) var requestCount = 0
 

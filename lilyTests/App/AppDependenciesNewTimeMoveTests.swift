@@ -43,8 +43,8 @@ struct AppDependenciesNewTimeMoveTests {
     @Test func aPausedCoachWhoseOfferIsGoneStillMovesASessionTheyHave() async throws {
         let dependencies = await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
         let caller = try #require(dependencies.identity.currentUserID)
-        _ = try await dependencies.packRepository.decline(coachID: caller, id: MockCoachFixtures.piotrPackRequestID)
-        _ = try await dependencies.packRepository.close(coachID: caller, id: MockCoachFixtures.miaPackID)
+        _ = try await dependencies.packs.repository.decline(coachID: caller, id: MockCoachFixtures.piotrPackRequestID)
+        _ = try await dependencies.packs.repository.close(coachID: caller, id: MockCoachFixtures.miaPackID)
         let own = try await dependencies.myCoachRepository.coach()
         var draft = CoachDraft(coach: try #require(own))
         draft.listed = false

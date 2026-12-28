@@ -39,19 +39,18 @@ struct GrowingTextView: UIViewRepresentable {
         context.coordinator.isFocused = $isFocused
         view.placeholder = placeholder
         view.onReturn = onReturn
-        if view.text != text {
-            // The setter drops marked text (an inline prediction, a composition) with the rest.
-            view.text = text
-            view.refreshPlaceholder()
-        }
+        context.coordinator.settle(view, on: text)
         syncFocus(of: view)
     }
 
     /// The field takes the keyboard when `isFocused` turns true (deferred: the view may not be in a window during the
-    /// update) and gives it up when it turns false; the coordinator writes the user's own changes back.
+    /// update) and gives it up when it turns false; the coordinator writes the user's own changes back. The
+    /// deferred turn takes the keyboard only if it is still wanted by then: a focus asked for and withdrawn in
+    /// one turn would otherwise bring the keyboard up over whatever withdrew it.
     private func syncFocus(of view: PlaceholderTextView) {
+        view.wantsFocus = isFocused
         if isFocused, !view.isFirstResponder {
-            Task { @MainActor in view.takeFocus() }
+            Task { @MainActor in view.takeFocusIfWanted() }
         } else if !isFocused, view.isFirstResponder {
             view.resignFirstResponder()
         }
@@ -78,12 +77,47 @@ struct GrowingTextView: UIViewRepresentable {
         var text: Binding<String>
         var isFocused: Binding<Bool>
 
+        /// The texts the field reported since an update last found it agreeing with the binding.
+        private var reported: [String] = []
+        /// The binding's text as the last update saw it.
+        private var seen = ""
+        /// Whether the field is to be compared with the binding once the update under way is over.
+        private var settlesAfterTheUpdate = false
+
         init(text: Binding<String>, isFocused: Binding<Bool>) {
             self.text = text
             self.isFocused = isFocused
         }
 
+        /// Brings the field to the binding's text, which an update sees as `value`. Inside an update a binding
+        /// answers the text it was made with, and that can be older than a keystroke the field has reported
+        /// since: taking it would undo the keystroke. So a text the owner set, one the field never reported
+        /// and the last update did not see, is taken at once; one that may be the field's own (the binding has
+        /// not moved since the last update, or it is a text the field reported on its way to what it holds) is
+        /// left until the update is over, when the binding answers what its owner holds.
+        func settle(_ view: PlaceholderTextView, on value: String) {
+            defer { seen = value }
+            guard view.text != value else { return reported.removeAll() }
+            guard value == seen || reported.contains(value) else { return take(value, into: view) }
+            guard !settlesAfterTheUpdate else { return }
+            settlesAfterTheUpdate = true
+            Task { @MainActor [weak self, weak view] in
+                guard let self, let view else { return }
+                settlesAfterTheUpdate = false
+                let held = text.wrappedValue
+                if view.text != held { take(held, into: view) }
+            }
+        }
+
+        /// The setter drops marked text (an inline prediction, a composition) with the rest.
+        private func take(_ value: String, into view: PlaceholderTextView) {
+            reported.removeAll()
+            view.text = value
+            view.refreshPlaceholder()
+        }
+
         func textViewDidChange(_ textView: UITextView) {
+            reported.append(textView.text)
             text.wrappedValue = textView.text
         }
 
@@ -169,10 +203,17 @@ final class PlaceholderTextView: UITextView {
         return super.accessibilityActivate()
     }
 
-    /// The owner's word: the keyboard asked for through `GrowingTextView.isFocused`.
-    func takeFocus() {
+    /// What the owner last asked through `GrowingTextView.isFocused`.
+    var wantsFocus = false
+
+    /// The owner's word, as it stands now: the keyboard is taken only while it is still asked for. Answers
+    /// whether it was.
+    @discardableResult
+    func takeFocusIfWanted() -> Bool {
+        guard wantsFocus else { return false }
         acceptsFocus = true
         becomeFirstResponder()
+        return true
     }
 
     override func layoutSubviews() {

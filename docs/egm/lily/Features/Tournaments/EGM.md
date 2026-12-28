@@ -28,6 +28,11 @@ reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournam
 engineering notes are in
 `docs/notes/tournaments.md`.
 
+Since 2026-12-26 a confirmation names the score it confirms, the organiser may correct a confirmed score or a
+walkover while the tournament runs and for a week after its end, a hand-added player is stored under the id the
+add chose, and a private tournament hosted in a group follows the group's membership (Interfaces, Models,
+Implementations, ViewModels and Views carry the entries).
+
 ## Subdirectories & Boundaries
 
 - Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - `TournamentRepository`, the sixteen `async throws`
@@ -81,3 +86,15 @@ engineering notes are in
   team-name and add-player sheets; and the generic `TournamentDraftForm` behind the create and edit sheets. Permissions and
   participation gate every control; sheets mount their own `.errorPopup`; confirmations are centered alerts
   (2026-11-29); no button draws a spinner (`AsyncButton`, `DraftSubmitButton`; 2026-11-29).
+
+### The room of a started tournament
+
+Once registration is over a tournament's chat is left and come back to on its own, the entry untouched; the
+organiser takes a player out of it and lets them back. Five requirements on `TournamentRepository`
+(`Interfaces`), the mock's markers (`Implementations`), `TournamentRoomStanding`, `RoomRemoval` and three
+permissions (`Models`), `TournamentDetailViewModel+Room` and `+RoomRemovals` (`ViewModels`), and in `Views` the
+menu's "Leave chat", the bar's "Rejoin chat" where the chat was, the organiser's long press "Remove from chat"
+or "Let back into chat" in the entries list, and the menu's "Removed from chat", a page of the players the
+organiser took out. Where the caller stands to the room is Mine's word, else the room's own
+(`RoomChatOpener.isMember(ofRoom:)`); whom the organiser took out is the backend's list, read with the detail.
+Letting a player back puts nobody into the chat and tells nobody: the player rejoins by themselves.

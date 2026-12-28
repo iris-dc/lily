@@ -36,6 +36,14 @@ nonisolated struct CoachRating: Hashable, Codable, Sendable {
         return CoachRating(distribution: next)
     }
 
+    /// The rating with one review of `stars` fewer; nothing changes where none gave them.
+    func removing(stars: Int) -> CoachRating {
+        guard distribution.indices.contains(stars - 1), distribution[stars - 1] >= 1 else { return self }
+        var next = distribution
+        next[stars - 1] -= 1
+        return CoachRating(distribution: next)
+    }
+
     /// The share of the reviews that gave `stars`, for the distribution bars; nothing while nobody reviewed.
     func share(of stars: Int) -> Double {
         guard hasReviews, distribution.indices.contains(stars - 1) else { return 0 }

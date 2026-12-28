@@ -18,7 +18,6 @@ struct ChatRowView: View, Equatable {
     let onTapQuote: (ReplyQuote) -> Void
     let onTapAttachment: (AttachmentSelection) -> Void
     let onOpenFile: (URL) -> Void
-    let onReport: (ReportTarget) -> Void
     let onBlock: (MessageRow) -> Void
     let onShowVoters: (ChatMessage) -> Void
     /// When the row arrived; `nil` for a row that was there already.
@@ -125,6 +124,7 @@ struct ChatRowView: View, Equatable {
                                    onTapQuote: onTapQuote,
                                    onTapAttachment: onTapAttachment,
                                    onOpenFile: onOpenFile,
+                                   onFileFailure: { viewModel.report($0, during: "Opening a file") },
                                    onVote: { optionIDs in Task { await viewModel.vote(in: message, for: optionIDs) } },
                                    onShowVoters: { onShowVoters(message) })
             .messageHighlight(highlightedMessageID == message.id)
@@ -133,7 +133,6 @@ struct ChatRowView: View, Equatable {
                 MessageContextMenu(items: items,
                                    row: messageRow,
                                    viewModel: viewModel,
-                                   onReport: { onReport(viewModel.reportTarget(for: message)) },
                                    onBlock: { onBlock(messageRow) })
             }
         } else {

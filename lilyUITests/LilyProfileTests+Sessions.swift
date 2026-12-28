@@ -12,8 +12,7 @@ enum ActivitySessionIDs {
     static let piotrLatest = "b00c1e00-0000-4000-8000-000000000024"
 }
 
-/// Activity's third section against the mock world. In its own file because the class is at its length limit; a
-/// test declared in an extension is discovered by XCTest only when it is `@objc`.
+/// Activity's third section against the mock world. In its own file because the class is at its length limit.
 extension LilyProfileTests {
     /// The caller's two finished sessions with Marta stand under "Past sessions", the later one first, each
     /// naming the offer and the coach and saying that she was the caller's coach; the profile's link row names

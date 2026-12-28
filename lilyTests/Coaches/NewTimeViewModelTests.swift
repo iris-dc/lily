@@ -82,7 +82,7 @@ struct NewTimeViewModelTests {
 
         viewModel.tap(Harness.tuesdayAtSix)
         #expect(viewModel.selectedStart == Harness.tuesdayAtSix && viewModel.selectedEnd == Harness.tuesdayAtSix + .hour)
-        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtSix)))
+        #expect(viewModel.week.choice(viewModel.selectedStart) == Harness.tuesdayAtSix, "what the week's grid draws chosen")
         viewModel.tap(Harness.saturdayAtNine)
         #expect(viewModel.selectedStart == Harness.saturdayAtNine, "one choice at a time")
         viewModel.tap(Harness.saturdayAtNine)
@@ -92,7 +92,7 @@ struct NewTimeViewModelTests {
         viewModel.showNextWeek()
         #expect(viewModel.selectedStart == Harness.tuesdayAtSix && viewModel.week.first == CoachTime.day("2026-12-14"))
         #expect(viewModel.selectedEnd == Harness.tuesdayAtSix + .hour)
-        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtSix)))
+        #expect(viewModel.week.choice(viewModel.selectedStart) == nil, "chosen still, and no cell of the week on screen")
     }
 
     /// The chosen start is proposed through the booking writer; with the booking in hand the page is left, once,

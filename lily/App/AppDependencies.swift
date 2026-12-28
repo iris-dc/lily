@@ -77,25 +77,27 @@ final class AppDependencies {
     /// What puts the system's share sheet up for every share control: one for the app's lifetime, so the
     /// environment it is handed down in never changes.
     private(set) lazy var sharePresenter: any SharePresenting = SharePresenter(stage: WindowShareStage(), logger: logger)
+    private(set) lazy var cameraAccess: any CameraAccess = SystemCameraAccess(logger: logger)
 
     init(logger: any Logging,
          sessionStore: any SessionStore,
          authService: any AuthService,
          tokenProvider: (any AuthTokenProvider)? = nil,
          sessionExpiry: (any SessionExpiryReporter)? = nil,
+         deviceSweeps: (any DeviceSweepDebts)? = nil,
          identity: SessionIdentityProvider = SessionIdentityProvider(),
          eventRepository: any EventRepository,
          profileRepository: any ProfileRepository,
          feedbackRepository: any FeedbackRepository,
          interactionRecorder: any InteractionRecorder & SessionObserver,
          locationService: any LocationService,
-         geocoder: any GeocodingService = MockGeocodingService(),
+         geocoder: any GeocodingService,
          groupRepositories: GroupRepositories,
          coachRepositories: CoachRepositories,
          pushRegistrar: any PushRegistrar,
          deviceRepository: any DeviceRepository,
-         premium: PremiumWiring? = nil,
-         photos: PhotoWiring? = nil,
+         premium: PremiumWiring,
+         photos: PhotoWiring,
          language: LanguageStore? = nil,
          currency: CurrencyStore? = nil,
          filterStores: FilterStores = FilterStores(),
@@ -103,23 +105,20 @@ final class AppDependencies {
          errorCenter: ErrorCenter? = nil,
          freezesAurora: Bool = false,
          defaults: UserDefaults = .standard) {
-        self.logger = logger
         (eventFilterStore, coachFilterStore) = (filterStores.events, filterStores.coaches)
-        self.freezesAurora = freezesAurora
-        self.listSnapshots = listSnapshots
+        (self.freezesAurora, self.listSnapshots) = (freezesAurora, listSnapshots)
         // The stored choices as they are: launch arguments are `makeDefault`'s to read.
         let language = language ?? Self.makeLanguageStore(arguments: [], startsFresh: false, defaults: defaults, logger: logger)
-        self.language = language
         self.currency = currency ?? Self.makeCurrencyStore(startsFresh: false, defaults: defaults, logger: logger)
         let errorCenter = errorCenter ?? ErrorCenter(logger: logger)
-        self.errorCenter = errorCenter
+        (self.logger, self.language, self.errorCenter) = (logger, language, errorCenter)
         (self.authService, self.tokenProvider) = (authService, tokenProvider)
         (self.identity, self.eventRepository) = (identity, eventRepository)
         (self.profileRepository, self.feedbackRepository) = (profileRepository, feedbackRepository)
         (self.interactionRecorder, self.coachRepositories) = (interactionRecorder, coachRepositories)
         (self.locationService, self.geocoder) = (locationService, geocoder)
-        premiumWiring = premium ?? .mock(identity: identity, logger: logger)
-        self.photos = PhotoDependencies(wiring: photos ?? .mock(store: MockPhotoStore(), logger: logger), logger: logger)
+        premiumWiring = premium
+        self.photos = PhotoDependencies(wiring: photos, logger: logger)
         self.sessionController = SessionController(authService: authService,
                                                    sessionStore: sessionStore,
                                                    errorCenter: errorCenter,
@@ -128,16 +127,19 @@ final class AppDependencies {
         // stores are built, since they read the caller for the snapshot they start from.
         identity.session = sessionController
         profile = ProfileStore(repository: profileRepository, identity: identity, snapshots: listSnapshots, logger: logger)
-        self.groups = GroupDependencies(repositories: groupRepositories,
-                                        identity: identity,
-                                        tokenProvider: tokenProvider,
-                                        errorCenter: errorCenter,
-                                        logger: logger,
-                                        snapshots: listSnapshots)
+        let groups = GroupDependencies(repositories: groupRepositories,
+                                       identity: identity,
+                                       tokenProvider: tokenProvider,
+                                       errorCenter: errorCenter,
+                                       logger: logger,
+                                       snapshots: listSnapshots)
+        self.groups = groups
         self.push = PushDependencies(registrar: pushRegistrar,
                                      devices: deviceRepository,
+                                     sweeps: deviceSweeps,
                                      events: eventRepository,
                                      tournaments: groupRepositories.tournaments,
+                                     tournamentDetails: groups.tournamentDetails,
                                      identity: identity,
                                      confirmSession: { [sessionController] in await sessionController.restore() },
                                      navigation: navigation,
@@ -160,6 +162,7 @@ final class AppDependencies {
             + [navigation, inviteLinks, push.coordinator, recorder, profile, coachPhotos, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
         if AppConfig.FeatureFlags.premium { premium.store.listen() }
+        wireGamesToMemberships()
         wireBookingNotices()
         wireSessionExpiry(expiry)
     }
@@ -180,7 +183,7 @@ final class AppDependencies {
                                          logger: logger,
                                          apply: apply)
         let store = makeSessionStore(arguments: arguments, startsFresh: startsFresh, defaults: defaults, logger: logger)
-        let auth = makeAuthService(arguments: arguments, store: store, language: language, logger: logger)
+        let auth = makeAuthService(arguments: arguments, store: store, language: language, defaults: defaults, logger: logger)
         let repositories = makeRepositories(arguments: arguments,
                                             identity: identity,
                                             tokenProvider: auth.tokenProvider,
@@ -191,6 +194,7 @@ final class AppDependencies {
                                authService: auth.service,
                                tokenProvider: auth.tokenProvider,
                                sessionExpiry: auth.expiry,
+                               deviceSweeps: auth.deviceSweeps,
                                identity: identity,
                                eventRepository: repositories.events,
                                profileRepository: repositories.profile,
@@ -210,7 +214,6 @@ final class AppDependencies {
                                listSnapshots: snapshots,
                                errorCenter: makeErrorCenter(arguments: arguments, logger: logger),
                                freezesAurora: freezesAurora(arguments: arguments, logger: logger),
-                               defaults: defaults)
-            .openingLaunchURL(from: arguments)
+                               defaults: defaults).openingLaunchURL(from: arguments)
     }
 }

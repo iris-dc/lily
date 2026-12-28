@@ -1,5 +1,6 @@
 import UIKit
 
+#if DEBUG
 /// Drawn stand-ins for the mock world's photos: a head-and-shoulders portrait whose colours follow the person's id,
 /// and a handful of court scenes. JPEG bytes, as a stored photo is.
 enum MockPhotoArt {
@@ -120,3 +121,4 @@ enum MockPhotoArt {
                 alpha: 1)
     }
 }
+#endif

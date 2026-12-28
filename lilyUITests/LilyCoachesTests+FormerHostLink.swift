@@ -1,8 +1,7 @@
 import XCTest
 
 /// A coach's share link on the API's host (`AppConfig.AssociatedLinks.formerHost`), where links are in people's
-/// hands: the app writes none there and opens each one as it opens the site's. A test in an extension is
-/// discovered only when `@objc`.
+/// hands: the app writes none there and opens each one as it opens the site's.
 extension LilyCoachesTests {
     private static let martaLinkOnTheFormerHost = "https://api.iskra.red/coach/mock-coach-marta"
 

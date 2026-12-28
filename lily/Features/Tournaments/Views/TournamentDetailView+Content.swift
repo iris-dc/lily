@@ -44,7 +44,7 @@ extension TournamentDetailView {
             .detailMorph(on: detail)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { contentWidth = $0 }
-        .refreshable { await viewModel.load() }
+        .refreshable { await viewModel.load(askedByReader: true) }
     }
 
     /// The facts with the map of the place under them.
@@ -81,12 +81,12 @@ extension TournamentDetailView {
     private func peopleSection(_ detail: TournamentDetail, isPreview: Bool) -> some View {
         let tournament = detail.tournament
         let organiser = Tombstone.displayName(tournament.organizerName, deleted: tournament.deleted)
-        // The loaded roster's registered count; the preview's own count stands in until the fetch answers.
-        let count = isPreview ? tournament.entryCount : detail.registeredEntries.count
         return DetailSection(title: People.peopleSection) {
             GlassCard {
                 PeopleSummaryRow(title: People.organisedBy(name: organiser),
-                                 caption: Copy.entries(count, of: tournament.maxEntries, teamSize: tournament.teamSize),
+                                 caption: Copy.entries(viewModel.enteredCount,
+                                                       of: tournament.maxEntries,
+                                                       teamSize: tournament.teamSize),
                                  names: detail.registeredEntries.map(\.name),
                                  titleMark: tournament.deleted == true ? Tombstone.symbol : nil,
                                  destination: entriesDestination(tournament, isPreview: isPreview),
@@ -113,10 +113,11 @@ extension TournamentDetailView {
 
     /// The enter/leave control as the primary with chat and invite as quiet circles; where the caller has nothing
     /// to enter or leave (playing, or registration closed) the chat takes the primary slot as "Open chat", the
-    /// invite where the chat is not offered (`DetailBarPrimary`); the state reads in the header. Nothing mounts
-    /// for a caller with nothing to do here (a guest, an outsider once registration closed). A landed entry morphs
-    /// the bar: the primary cross-fades, the circles scale in as the layout slides, and the bar itself fades when
-    /// it comes or goes.
+    /// invite where the chat is not offered (`DetailBarPrimary`); the state reads in the header. A player who is
+    /// out of a started tournament's chat finds "Rejoin chat" in that slot, where the chat was, never a chat that
+    /// would not open. Nothing mounts for a caller with nothing to do here (a guest, an outsider once registration
+    /// closed, a player the organiser took out of the chat). A landed entry morphs the bar: the primary
+    /// cross-fades, the circles scale in as the layout slides, and the bar itself fades when it comes or goes.
     var actionBar: some View {
         barButtons
             .detailMorph(on: BarKey(participation: viewModel.participation, permissions: viewModel.permissions))
@@ -159,8 +160,9 @@ extension TournamentDetailView {
         }
     }
 
+    /// The way back into the chat is the caller's own action, like entering: it takes the slot the chat had.
     private var barPrimary: DetailBarPrimary {
-        DetailBarPrimary(offersAction: viewModel.participation.offersAction,
+        DetailBarPrimary(offersAction: viewModel.participation.offersAction || viewModel.permissions.canRejoinRoom,
                          canOpenChat: viewModel.permissions.canOpenChat,
                          canInvite: viewModel.permissions.canInvite)
     }
@@ -208,12 +210,25 @@ extension TournamentDetailView {
         let permissions: TournamentPermissions
     }
 
+    /// The way back into the chat of a started tournament, in the chat's slot and its shape; it keeps its look
+    /// while the request runs, and the bar morphs to "Open chat" when the caller is back in.
+    private var rejoinChatButton: some View {
+        Button {
+            Task { await viewModel.rejoinRoom() }
+        } label: {
+            DetailBarPrimaryLabel(title: Copy.Room.rejoin, systemImage: DesignTokens.Symbols.chat)
+        }
+        .lilyProminentButton()
+        .accessibilityLabel(Copy.Room.rejoin)
+        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentRejoinChat)
+    }
+
     /// The one thing the caller can do, as `TournamentParticipation` decides it; the states with nothing to do read
-    /// why in the header.
+    /// why in the header, and a player out of the chat is offered the way back.
     @ViewBuilder private var primaryControl: some View {
         switch viewModel.participation {
         case .hidden, .entered, .registrationClosed:
-            EmptyView()
+            if viewModel.permissions.canRejoinRoom { rejoinChatButton }
         case .join:
             AsyncButton(Copy.join) { await viewModel.join() }
                 .lilyProminentButton()

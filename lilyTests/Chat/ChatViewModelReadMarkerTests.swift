@@ -81,4 +81,117 @@ struct ChatViewModelReadMarkerTests {
         harness.unread.apply(groups: [.fixture(id: "g", lastMessageId: "m3", role: .member, hasUnread: true)])
         #expect(harness.unread.hasUnread(groupID: "g"))
     }
+
+    /// The app comes back with the chat still open: the resume protocol reads the room, and the rows it brings are
+    /// on screen like a live line, so the dot stays off for them and the backend hears at the marker's pace.
+    @Test func rowsACatchUpBroughtIntoTheOpenRoomAreRead() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        harness.chat.newerPages = [.fixture([second])]
+
+        await harness.controller.suspend()
+        await harness.controller.resume()
+
+        #expect(viewModel.room.messages.map(\.id) == ["m1", "m2"])
+        await settle(until: { harness.sleep.held.contains(interval) })
+        harness.unread.apply(groups: [.fixture(id: "g", lastMessageId: "m2", role: .member, hasUnread: true)])
+        #expect(!harness.unread.hasUnread(groupID: "g"), "a snapshot taken before the marker moved brings no dot back")
+
+        harness.clock.advance(by: AppConfig.Chat.readMarkFlushInterval)
+        harness.sleep.release { $0 == interval }
+        await settle(until: { harness.chat.readMarks.map(\.messageID) == ["m1", "m2"] })
+        await viewModel.cancel()
+    }
+
+    /// The answer lands after Back: the screen's last flush named the row before, and nobody is left to send
+    /// another at a pace, so the caller's own message moves the marker at once.
+    @Test func anOwnSendThatLandsAfterTheScreenLeftStillMovesTheMarker() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        viewModel.draft.text = "ok, see you"
+        harness.chat.holdsRequests = true
+        let send = Task { await viewModel.send() }
+        await settle(until: { harness.chat.sentDrafts.count == 1 })
+
+        await viewModel.cancel()
+        harness.chat.releaseRequests()
+        await send.value
+
+        #expect(harness.chat.readMarks.map(\.messageID) == ["m1", "sent-1"])
+        #expect(!harness.unread.hasUnread(groupID: "g") && !harness.sleep.held.contains(interval))
+    }
+
+    /// A backend that moves the marker with the send: no paced flush is armed for the caller's own message, and
+    /// leaving the room sends nothing for it.
+    @Test func aSendThatMovedTheMarkerIsNeverFlushed() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        harness.chat.sendMovesMarker = true
+        viewModel.draft.text = "ok, see you"
+
+        await viewModel.send()
+        await drain()
+        #expect(!harness.sleep.held.contains(interval), "nothing waits to be told")
+
+        await viewModel.cancel()
+        #expect(harness.chat.readMarks.map(\.messageID) == ["m1"] && !harness.unread.hasUnread(groupID: "g"))
+    }
+
+    /// The same for an answer that lands after Back: the send's own transaction told the backend.
+    @Test func aSendThatMovedTheMarkerAfterTheScreenLeftAsksForNoMarker() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        harness.chat.sendMovesMarker = true
+        viewModel.draft.text = "ok, see you"
+        harness.chat.holdsRequests = true
+        let send = Task { await viewModel.send() }
+        await settle(until: { harness.chat.sentDrafts.count == 1 })
+
+        await viewModel.cancel()
+        harness.chat.releaseRequests()
+        await send.value
+
+        #expect(harness.chat.readMarks.map(\.messageID) == ["m1"] && !harness.unread.hasUnread(groupID: "g"))
+    }
+
+    /// The same once the app is in the background, where no paced flush will run before it is suspended; back in
+    /// front, an own send keeps the marker's pace again.
+    @Test func anOwnSendThatLandsInTheBackgroundMovesTheMarkerAtOnce() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        viewModel.draft.text = "ok, see you"
+        harness.chat.holdsRequests = true
+        let send = Task { await viewModel.send() }
+        await settle(until: { harness.chat.sentDrafts.count == 1 })
+
+        await viewModel.sceneDidEnterBackground()
+        harness.chat.releaseRequests()
+        await send.value
+        #expect(harness.chat.readMarks.map(\.messageID) == ["m1", "sent-1"])
+
+        viewModel.sceneDidBecomeActive()
+        viewModel.draft.text = "on my way"
+        await viewModel.send()
+        await settle(until: { harness.sleep.held.contains(interval) })
+        #expect(harness.chat.readMarks.count == 2, "paced again in front")
+        await viewModel.cancel()
+    }
+
+    /// A line the caller has not seen arrived after they left: their own message does not mark it read.
+    @Test func anOwnSendAfterLeavingKeepsTheMarkerBehindAnUnseenLine() async {
+        let (harness, viewModel) = await makeHarness(cached: [first])
+        await viewModel.appear()
+        viewModel.draft.text = "ok, see you"
+        harness.chat.holdsRequests = true
+        let send = Task { await viewModel.send() }
+        await settle(until: { harness.chat.sentDrafts.count == 1 })
+        await viewModel.cancel()
+        harness.transport.post(.message(second), to: .room(groupID: "g", epoch: 1))
+        await settle(until: { harness.unread.hasUnread(groupID: "g") })
+
+        harness.chat.releaseRequests()
+        await send.value
+
+        #expect(harness.chat.readMarks.map(\.messageID) == ["m1"] && harness.unread.hasUnread(groupID: "g"))
+    }
 }

@@ -138,8 +138,7 @@ struct PushCoordinatorTests {
         #expect(harness.coordinator.registered == nil)
     }
 
-    /// A sign-out never waits on the network for long: the row expires on its own and the next registration elsewhere
-    /// takes the token away.
+    /// A sign-out never waits on the network for long: a removal that did not land in time stays owed.
     @Test func aSignOutGivesUpOnASlowUnregisterAndStillClears() async {
         let coordinator = harness.makeCoordinator()
         await coordinator.sync()
@@ -153,6 +152,7 @@ struct PushCoordinatorTests {
         #expect(harness.devices.unregisteredTokens == [harness.registrar.token])
         #expect(harness.logs(.warning).mentioning("timedOut").count == 1)
         #expect(coordinator.registered == nil)
+        #expect(harness.defaults.data(forKey: AppConfig.Push.owedRemovalsKey) != nil)
         harness.devices.releaseRequests()
     }
 
@@ -179,19 +179,21 @@ struct PushCoordinatorTests {
         #expect(harness.logs(.info).mentioning("tapped for match r01p002 of tournament t1").count == 1)
     }
 
-    @Test func aTapBeforeTheSessionIsRestoredWaitsForIt() async {
+    /// A notification names no recipient: one opened where the session check left nobody signed in is dropped,
+    /// said once in the log, and whoever signs in next is not shown it.
+    @Test func aTapWithNobodySignedInIsDroppedAndNeverOpenedForTheNextAccount() async {
         harness.events.result = .success([.fixture(id: "e1")])
         harness.identity.currentUserID = nil
 
         harness.coordinator.handleTap(.event(id: "e1"))
         await harness.coordinator.openPendingTap()
-        #expect(harness.coordinator.pendingTap == .event(id: "e1") && harness.events.fetchedEventIDs.isEmpty)
+        #expect(harness.coordinator.pendingTap == nil && harness.events.fetchedEventIDs.isEmpty)
+        #expect(harness.logs(.info).mentioning("not opened: nobody is signed in").count == 1)
 
         harness.identity.currentUserID = TestFixtures.user.id
         await harness.coordinator.openPendingTap()
 
-        #expect(harness.events.fetchedEventIDs == ["e1"] && harness.navigation.chatPath.count == 1)
-        #expect(harness.coordinator.pendingTap == nil)
+        #expect(harness.events.fetchedEventIDs.isEmpty && harness.navigation.chatPath.isEmpty)
     }
 
     @Test func aTapBeforeTheCoordinatorExistsIsHandedOverOnSubscription() async {
@@ -234,4 +236,6 @@ private final class FakeDeviceRepositoryThatSignsOut: DeviceRepository {
     func unregister(token: String) async throws -> DeviceRemoval {
         DeviceRemoval(token: token, removed: false)
     }
+
+    func unregisterAll(before moment: Date) async throws {}
 }

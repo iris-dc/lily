@@ -6,9 +6,10 @@ import Observation
 /// pages (`weeks`), and the week after the one on screen is read with it, or as soon as it is the next, so it is
 /// there before it slides in (`+Starts`); the reads are the page's own, so a move onto a week whose read is out
 /// waits for that read and asks for nothing twice. Answers are kept per offer and week while the screen lives
-/// (`KeptWeeks`), so going back to a week costs no request; a change to anything of coaches makes them stale, and
-/// the pair on screen is read again while its old grid stays up; the coach is read again with it, since an offer
-/// may be what changed. The choice is a free start of the offer on screen and stays while its week is off
+/// (`KeptWeeks`), so going back to a week costs no request; a change to anything of coaches makes them stale, as
+/// does the app's return from the background (`startsVersion`), and the pair on screen is read again while its
+/// old grid stays up; after a change the coach is read again with it, since an offer may be what changed. The
+/// choice is a free start of the offer on screen that can still be asked for, and stays while its week is off
 /// screen: another offer lets it go, and so does an answer that no longer offers it, or an offer whose length or
 /// price the coach changed, either of which also closes the request sheet. A read refused because the offer or
 /// the coach is gone (the page was opened on a copy of the coach that is no longer true) reads the coach again:
@@ -21,15 +22,6 @@ import Observation
 /// unless they say otherwise, whenever the packs answer (`+Pack`).
 @Observable
 final class CoachScheduleViewModel: CoachStartsPicking {
-    /// What one load is for: the view's task restarts when any part moves.
-    struct LoadKey: Hashable {
-        let offerID: String?
-        let week: CalendarDay
-        let version: Int
-        /// How often the page stood again after a request that led nowhere.
-        let returns: Int
-    }
-
     private(set) var coach: Coach
     /// The calendar the grid is drawn in: the device's week and zone.
     let calendar: Calendar
@@ -80,6 +72,8 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     let messaging: (any SessionMessaging)?
     let logger: any Logging
     let now: () -> Date
+    /// The stay of the app (`AppStays`): what was read in an earlier one is stale.
+    let stay: () -> Int
     /// Where the request's sheet stands: above this page, which a request that went through leaves under it.
     let sheet: any RequestSheetRaising
 
@@ -97,8 +91,10 @@ final class CoachScheduleViewModel: CoachStartsPicking {
          logger: any Logging,
          calendar: Calendar = .current,
          now: @escaping () -> Date = { .now },
+         stay: @escaping () -> Int = { 0 },
          sheet: any RequestSheetRaising) {
         self.coach = coach
+        self.stay = stay
         self.repository = repository
         self.writer = writer
         self.bookings = bookings
@@ -136,9 +132,10 @@ final class CoachScheduleViewModel: CoachStartsPicking {
 
     /// A tap on a cell: a free start is chosen, the chosen one let go again; nothing else is a choice. The cell
     /// is what a page draws, and a page draws an answer only once the pages stand: a start the newest answer
-    /// holds as taken is let go at once.
+    /// holds as taken is let go at once, and one whose time came since it was read is no choice either.
     func select(_ cell: WeekGrid.Cell) {
         guard case .free(let start) = cell else { return }
+        guard CoachSlot.canBeAskedFor(start, at: now()) else { return readAfterAStartsTimeCame() }
         selectedStart = selectedStart == start ? nil : start
         dropChoiceIfGone()
     }
@@ -148,16 +145,6 @@ final class CoachScheduleViewModel: CoachStartsPicking {
         guard id != offer?.id, let chosen = coach.offer(id: id) else { return }
         offer = chosen
         selectedStart = nil
-    }
-
-    func showNextWeek() {
-        guard canShowNextWeek else { return }
-        show(week.next)
-    }
-
-    func showPreviousWeek() {
-        guard canShowPreviousWeek else { return }
-        show(week.previous)
     }
 
     /// Reads the starts of the offer and week on screen unless the screen holds an answer that is still good. An

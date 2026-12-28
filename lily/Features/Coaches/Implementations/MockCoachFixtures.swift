@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The coaches of a mock run, the world the plan's fixtures name, around Berlin and relative to now: six coaches,
 /// five at real venues and Jonas at none, his spot being the centre of the area he works in (Marta with three
 /// offers, two pages of reviews and some of her coming half hours taken; Daniel new, with no review yet; Marta,
@@ -249,3 +250,4 @@ nonisolated enum MockCoachFixtures {
         String(format: "%@-0000-4000-8000-%012d", prefix, number)
     }
 }
+#endif

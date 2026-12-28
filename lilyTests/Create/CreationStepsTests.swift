@@ -6,11 +6,11 @@ struct CreationStepsTests {
     private typealias Flags = CreationWizardPolicy.Flags
     private static let group = EventGroupRef(id: "group-1", name: "Mitte Kickers", visibility: .private, isDeleted: false)
 
-    /// The second design round's partition, pinned literally so a reshuffled switch cannot pass unnoticed; the type
-    /// and hosting-group pages own no issue by design.
+    /// The partition of the issues over the steps, pinned literally so a reshuffled switch cannot pass unnoticed;
+    /// the type and hosting-group pages own no issue by design.
     private static let partition: [EventDraft.Issue: CreationStep.EventStep] = [
         .titleMissing: .name, .titleTooLong: .name,
-        .startsAtTooSoon: .when, .endsBeforeStart: .when, .tooFarAhead: .when,
+        .startsAtTooSoon: .when, .endsBeforeStart: .when, .endsTooFarBack: .when, .tooFarAhead: .when,
         .placeMissing: .place, .placeNotChosen: .place, .locationNameTooLong: .place,
         .capacityOutOfRange: .players, .capacityBelowParticipants: .players,
         .descriptionTooLong: .details, .lookingForTooLong: .details,

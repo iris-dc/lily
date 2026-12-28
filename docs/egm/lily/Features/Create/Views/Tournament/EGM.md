@@ -32,7 +32,8 @@ field identifier is byte-identical to the edit form's.
   opening offers the choice (`CreationSteps.offersGroupChoice`); the shared `HostingGroupRow` behind an outer label
   (`create-group`, `labelsHidden()`), drawn at once (the wizard's `.task` reads the groups as it opens and this
   step is never the walk's first, so the placeholder shown until `viewModel.hasLoadedGroups` could not be drawn
-  and left on 2026-12-10 with its fade; `TournamentGroupPage.swift:TournamentGroupPage.groupCard`), and the
+  and left on 2026-12-10 with its fade; `TournamentGroupPage.swift:TournamentGroupPage.groupCard` (moved 2026-12-26:
+  `WizardHostingGroupPage.groupCard`, the page both wizards' group step draws)), and the
   no-eligible-groups explanation under the card once the read landed; the caption says what hosting in a group
   means. No issues.
 - `TournamentPlacePage<Model>` (`TournamentPlacePage.swift:TournamentPlacePage`): the shared `PlaceNameField`

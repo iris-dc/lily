@@ -7,7 +7,8 @@ import SwiftUI
 /// typed differently (smart punctuation, another layout). The price is the caret: the dots' places are not the
 /// letters', so while the password shows a tap on it only focuses the field, and typing goes on at the caret, which
 /// is at the end unless it was moved while hidden. `interceptsTaps` hands every tap on the text to `takeFocus`, for
-/// a caller that has something to do before the field focuses.
+/// a caller that has something to do before the field focuses. A password that shows is hidden again when the
+/// scene is no longer active: drawn as text it would stand readable in the app switcher's picture of the app.
 struct PasswordField<Focus: Hashable>: View {
     let placeholder: String
     @Binding var text: String
@@ -21,6 +22,8 @@ struct PasswordField<Focus: Hashable>: View {
     let interceptsTaps: Bool
     let takeFocus: () -> Void
     let onSubmit: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
@@ -38,6 +41,9 @@ struct PasswordField<Focus: Hashable>: View {
             revealButton
         }
         .lilyField()
+        .onChange(of: scenePhase) {
+            if scenePhase != .active { isRevealed = false }
+        }
     }
 
     /// An empty field keeps its placeholder, shown or hidden.

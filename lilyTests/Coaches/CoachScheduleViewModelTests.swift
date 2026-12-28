@@ -113,8 +113,7 @@ struct CoachScheduleViewModelTests {
         viewModel.tap(Harness.tuesdayAtFour)
         #expect(viewModel.selectedStart == Harness.tuesdayAtFour)
         #expect(viewModel.selectedEnd == CoachTime.instant("2026-12-08", "17:00"), "an hour's lesson")
-        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtFour)))
-        #expect(!viewModel.isSelected(.free(startsAt: Harness.saturdayAtNine)))
+        #expect(viewModel.week.choice(viewModel.selectedStart) == Harness.tuesdayAtFour, "what the week's grid draws chosen")
         viewModel.tap(Harness.saturdayAtNine)
         #expect(viewModel.selectedStart == Harness.saturdayAtNine, "one choice at a time")
         viewModel.tap(Harness.saturdayAtNine)
@@ -135,7 +134,7 @@ struct CoachScheduleViewModelTests {
         #expect(viewModel.selectedStart == Harness.tuesdayAtFour, "the same offer, or one the coach has not, changes nothing")
         viewModel.showNextWeek()
         #expect(viewModel.selectedStart == Harness.tuesdayAtFour && viewModel.week.first == CoachTime.day("2026-12-14"))
-        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtFour)), "it stays chosen while its week is off screen")
+        #expect(viewModel.week.choice(viewModel.selectedStart) == nil, "chosen still, and no cell of the week on screen")
         viewModel.chooseOffer(id: Harness.lesson.id)
         #expect(viewModel.selectedStart == nil)
     }

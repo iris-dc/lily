@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The Discover side of the group mock: which stored groups a browse or a search answers, and in which order, as the
 /// backend decides them.
 extension MockGroupRepository {
@@ -41,3 +42,4 @@ private extension SportGroup {
         return nameMatches && typeMatches
     }
 }
+#endif

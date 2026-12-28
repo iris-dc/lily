@@ -21,9 +21,11 @@ final class UnreadCenter: SessionObserver {
 
     /// A Mine load. The snapshot is the backend's view when it was asked and may predate what happened here since, so
     /// it is merged, not copied: a live mark stays while it is newer than the snapshot's read marker, and the
-    /// snapshot's flag is taken only while its newest message is newer than what was read here.
-    func apply(groups: [SportGroup]) {
-        unreadGroupIDs = Set(groups.filter(isUnread).map(\.id))
+    /// snapshot's flag is taken only while its newest message is newer than what was read here. The room on screen
+    /// (`openRoomID`) is being read: the snapshot's flag for it is never taken, and what it names beyond the rows
+    /// shown is read when the room's catch-up brings it.
+    func apply(groups: [SportGroup], openRoomID: String? = nil) {
+        unreadGroupIDs = Set(groups.filter { $0.id != openRoomID && isUnread($0) }.map(\.id))
         liveUnreadIDs = liveUnreadIDs.filter { unreadGroupIDs.contains($0.key) }
     }
 

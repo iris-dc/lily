@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Keeps the code and the two string catalogs in step. Localizable.xcstrings: every `localized("...")` literal in
 lily/ must be a key of the catalog, every key must be used by the code (or marked manual), every key must be
-translated into every language the app ships, and every value (the English plural forms included) must carry the
-key's placeholders. InfoPlist.xcstrings: every usage description a shipping configuration sets (Release or Staging;
-an `INFOPLIST_KEY_NS...UsageDescription` build setting, since Info.plist is generated) must be in the catalog in every
-language, the brand keys stay English alone, a usage description that only the Debug configuration sets must not be
-in it, because a development-only permission string must not ship, and Staging, Release's build for the phone, must
-set exactly Release's usage descriptions. Run by ./scripts/ci.sh lint; exits 1 with one line per problem. The checks
+translated into every language the app ships, and every value (the English plural forms included) must say
+something and carry the key's placeholders; a shipped language's value must be marked translated.
+InfoPlist.xcstrings: every usage description a shipping configuration sets (Release or Staging; an
+`INFOPLIST_KEY_NS...UsageDescription` build setting, since Info.plist is generated) must be in the catalog in every
+language and read there, in English, what the build setting reads; the brand keys stay English alone, a usage
+description that only the Debug configuration sets must not be in it, because a development-only permission string
+must not ship, and Staging, Release's build for the phone, must set exactly Release's usage descriptions. Run by
+./scripts/ci.sh lint; exits 1 with one line per problem. The checks
 are functions over data (a catalog's `strings`, the literals, the pbxproj text) so a test can hand them fixtures; the
 pbxproj is read, never written."""
 import json
@@ -28,6 +30,11 @@ MULTILINE = re.compile(r'localized\("""\n(.*?)\n[ \t]*"""', re.DOTALL)
 INTERPOLATION = re.compile(r"\\\((?:[^()]|\([^()]*\))*\)")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?(?:lld|ld|d|@|lf|f|s)")
 USAGE_KEY = re.compile(r"INFOPLIST_KEY_(NS\w+UsageDescription)")
+# A usage description with the text the build setting gives it.
+USAGE_TEXT = re.compile(r'INFOPLIST_KEY_(NS\w+UsageDescription) = "((?:[^"\\]|\\.)*)";')
+# The catalog's source language, and the state Xcode gives a value somebody translated.
+SOURCE_LANGUAGE = "en"
+TRANSLATED = "translated"
 # One XCBuildConfiguration's settings with the configuration they belong to; a block closes at its own name, whatever
 # the name (Xcode quotes one with a space or a hyphen), so a third configuration is never swallowed into the next block.
 BUILD_CONFIGURATION = re.compile(r"buildSettings = \{(.*?)\};\s*name = \"?([^\";]+)\"?;", re.DOTALL)
@@ -70,11 +77,18 @@ def placeholders(text):
     return sorted(re.sub(r"\d+\$", "", p) for p in PLACEHOLDER.findall(text))
 
 
-def values(localization):
+def units(localization):
+    """The string units the app can show for one language: the plain one and the plural forms. Variations of
+    another kind (by device) are not read, so a localization made of them alone yields nothing."""
     if "stringUnit" in localization:
-        yield localization["stringUnit"]["value"]
+        yield localization["stringUnit"]
     for variant in localization.get("variations", {}).get("plural", {}).values():
-        yield variant["stringUnit"]["value"]
+        yield variant["stringUnit"]
+
+
+def values(localization):
+    for unit in units(localization):
+        yield unit["value"]
 
 
 def literal_problems(strings, literals):
@@ -94,7 +108,9 @@ def literal_problems(strings, literals):
 
 
 def translation_problems(strings, languages, source_only=frozenset(), catalog="Localizable.xcstrings"):
-    """Every key outside `source_only` has every language; every value present carries the key's placeholders."""
+    """Every key outside `source_only` has every language; every language present has a value the check can read,
+    and every value says something and carries the key's placeholders; a shipped language's value is marked
+    translated (the source language's keeps whatever state the extraction gave it)."""
     problems = []
     for key, entry in strings.items():
         localizations = entry.get("localizations", {})
@@ -103,11 +119,20 @@ def translation_problems(strings, languages, source_only=frozenset(), catalog="L
                 if language not in localizations:
                     problems.append(f"{catalog}: {key!r}: no {language} translation")
         for language, localization in localizations.items():
-            for value in values(localization):
-                if placeholders(value) != placeholders(key):
+            found = list(units(localization))
+            if not found:
+                problems.append(f"{catalog}: {key!r}: {language} has no string unit and no plural form to read")
+            for unit in found:
+                value = unit["value"]
+                if not value.strip():
+                    problems.append(f"{catalog}: {key!r}: {language} value is empty")
+                elif placeholders(value) != placeholders(key):
                     problems.append(
                         f"{catalog}: {key!r}: {language} value {value!r} has other placeholders than the key"
                     )
+                state = unit.get("state", TRANSLATED)
+                if language in languages and state != TRANSLATED:
+                    problems.append(f"{catalog}: {key!r}: {language} value {value!r} is marked {state!r}, not translated")
     return problems
 
 
@@ -119,6 +144,35 @@ def usage_keys(pbxproj_text):
         settings, configuration = match.groups()
         by_configuration.setdefault(configuration, set()).update(USAGE_KEY.findall(settings))
     return by_configuration
+
+
+def usage_texts(pbxproj_text):
+    """The text each configuration gives each usage description, by configuration name; blocks of one name are
+    merged, and a key two of them word differently keeps both wordings."""
+    by_configuration = {}
+    for match in BUILD_CONFIGURATION.finditer(pbxproj_text):
+        settings, configuration = match.groups()
+        texts = by_configuration.setdefault(configuration, {})
+        for key, text in USAGE_TEXT.findall(settings):
+            texts.setdefault(key, set()).add(text.replace('\\"', '"').replace("\\\\", "\\"))
+    return by_configuration
+
+
+def usage_text_problems(strings, texts_by_configuration):
+    """A usage description reads in the catalog's English what a shipping configuration's build setting reads: iOS
+    shows the catalog's text, a reader of the project the setting's, and the two drift apart unseen otherwise."""
+    problems = []
+    for name in sorted(SHIPPING_CONFIGURATIONS & texts_by_configuration.keys()):
+        for key, texts in sorted(texts_by_configuration[name].items()):
+            english = strings.get(key, {}).get("localizations", {}).get(SOURCE_LANGUAGE, {})
+            catalog_text = english.get("stringUnit", {}).get("value")
+            for text in sorted(texts):
+                if catalog_text is not None and text != catalog_text:
+                    problems.append(
+                        f"{key!r}: {name} sets {text!r}, InfoPlist.xcstrings reads {catalog_text!r} in English; "
+                        "the build setting and the catalog must say the same"
+                    )
+    return problems
 
 
 def infoplist_problems(strings, keys_by_configuration):
@@ -172,6 +226,7 @@ def main():
         + translation_problems(strings, LANGUAGES)
         + translation_problems(info, LANGUAGES, source_only=BRAND_KEYS, catalog="InfoPlist.xcstrings")
         + infoplist_problems(info, usage_keys(PBXPROJ.read_text()))
+        + usage_text_problems(info, usage_texts(PBXPROJ.read_text()))
     )
     for problem in problems:
         print(problem)

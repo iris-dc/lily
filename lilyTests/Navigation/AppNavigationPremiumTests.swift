@@ -15,6 +15,22 @@ struct AppNavigationPremiumTests {
         #expect(navigation.premiumOffer == .milestone)
     }
 
+    /// What the keyboard's shortcuts ask: a create or a tab asked for under the profile sheet or the offer's
+    /// cover would land out of sight and pop up when it closes.
+    @Test func theProfileSheetAndTheOffersCoverStandOverTheTabs() async {
+        #expect(!navigation.holdsShellSheet)
+
+        navigation.isProfilePresented = true
+        #expect(navigation.holdsShellSheet)
+        navigation.isProfilePresented = false
+        #expect(!navigation.holdsShellSheet)
+
+        await navigation.offerPremium(.milestone)
+        #expect(navigation.holdsShellSheet)
+        navigation.lowerShellSheets()
+        #expect(!navigation.holdsShellSheet)
+    }
+
     /// The session ended while the sheet went down: the ask went with it.
     @Test func anAskIsDroppedWhenTheSessionEndsWhileTheSheetGoesDown() async {
         navigation.isProfilePresented = true

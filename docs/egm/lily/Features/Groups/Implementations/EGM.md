@@ -61,7 +61,9 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   Berlin place [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.templates`].
 - `MockInviteCandidatePool { groups: MockGroupRepository, now }` with
   `candidates(excludingGroup: String?, seen:isInvited:) async throws -> [InviteCandidate]` (the id is optional since
-  2026-12-01: `nil` when there is no room yet, a new group chat); `MockInviteLedger` with
+  2026-12-01: `nil` when there is no room yet, a new group chat); `[InviteCandidate].withAssured(_:)` puts the
+  people a host or an organiser took out among the pool's choice, by name, somebody both name keeping the pool's
+  word (the event and tournament invite mocks call it); `MockInviteLedger` with
   `isInvited(_:into:)` (`existing(for:into:) != nil`) and `send(to:among:into:now:logger:) throws -> SentInvite`
   [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.send`].
 - `MockInviteRepository: InviteRepository`, `init(groups: MockGroupRepository, identity:, logger:, now:)`;
@@ -71,13 +73,39 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   `MockMeRepository: MeRepository`, `init(identity:, logger:)`
   [`lily/Features/Groups/Implementations/MockMeRepository.swift`:`MockMeRepository`];
   `MockModerationRepository: ModerationRepository`, `init(logger:, reviews: MockCoachRepository? = nil,
-  people: MockGroupRepository? = nil, now:)`
+  people: MockGroupRepository? = nil, events: MockEventRepository? = nil, now:)`
   (`report`, `blocks`, `block`; no unblock; `reviews`, 2026-12-07, is the mock coaches world a reported review is
   looked up in, when the run has one; `people`, 2026-12-22, is the group mock whose bucket says who shows a
-  profile photo and whose identity says who is asking)
+  profile photo, whose rosters say whom the caller met and whose identity says who is asking; `events` is the
+  event mock whose games say whom the caller met besides)
   [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository`].
 - Fixture dates are built from `TimeInterval.hour` and `.day` (`lily/Core/System/TimeInterval+Units.swift`): days ago
   and hours ago times the unit [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.makeGroup`].
+- **2026-12-26.** `[lily/Features/Groups/Implementations/RemoteInviteRepository.swift:AppError.asInviteRefusal]`: `var
+  asInviteRefusal: AppError`, `.userNotFound` as `.overtaken(.personOutOfReach)`, anything else itself; used by the
+  group, event and tournament invite repositories and the group chat repository.
+  `[lily/Features/Groups/Implementations/MockInviteCandidatePool.swift:MockInviteCandidatePool]`: `let events:
+  MockEventRepository?`, `func knows(_ userID: String) async throws -> Bool`;
+  `[lily/Features/Groups/Implementations/MockInviteCandidatePool.swift:MockInviteLedger.send]`: `func send(to
+  candidate: InviteCandidate, into target: InviteTarget, now: Date, logger: any Logging) -> SentInvite` (no longer
+  throwing). `[lily/Features/Groups/Implementations/MockInviteRepository.swift:MockInviteRepository]`'s init takes
+  `events:`.
+  `[lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.onPrivateDeparture]`:
+  `[(String) -> Void]` (was one optional closure).
+  `[lily/Features/Groups/Implementations/MockGroupRepository+Tournaments.swift:MockGroupRepository.shutRoom]`: `func
+  shutRoom(id: String)`.
+
+- **2026-12-26** (step Y7, the second track). `MockModerationRepository.blocked` is readable (`private(set)`), for the
+  mock inbox [`lily/Features/Groups/Implementations/MockModerationRepository.swift:MockModerationRepository.blocked`].
+
+- **2026-12-26, later (part 11, track t2).** `MockGroupRepository.blockedUsers: () -> Set<String>` (wired to the
+  mock moderation: Mine leaves out a direct room with somebody the caller blocked) and `gameStarts: [String: Date]`
+  with `isListedInMine(_:)` (a game's room is listed until its start is `AppConfig.Groups.mineGameRoomsWindow`
+  behind; a room whose start is unknown stays)
+  [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.blockedUsers`,
+  `lily/Features/Groups/Implementations/MockGroupRepository+Events.swift:MockGroupRepository.isListedInMine`].
+  Pinned by `lilyTests/Events/MockEventRoomsTests.swift` and `lilyTests/App/AppDependenciesPeopleTests.swift`
+  (written, not run).
 
 ## Invariants
 
@@ -185,10 +213,22 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
 - A reported photo that is gone (2026-12-22, the follow-up). `RemoteModerationRepository.report` rethrows
   `AppError.photo(.notFound)`, the mapping of `PHOTO_NOT_FOUND`, as `AppError.photo(.gone)`: answered to a
   report the code is about the reported photo, taken down before the report arrived, not about an upload of the
-  caller's. Every other failure passes as it was mapped, `.reportFailed` being the fallback. The rethrow does
-  not ask the target's kind, so a coach photo's report answered `PHOTO_NOT_FOUND` is told as gone too, and
-  since the review of the same day the mock tells that case the same (the entry above)
+  caller's. The rethrow does not ask the target's kind, so a coach photo's report answered `PHOTO_NOT_FOUND` is
+  told as gone too, and since the review of the same day the mock tells that case the same (the entry above)
   [`lily/Features/Groups/Implementations/RemoteModerationRepository.swift`:`RemoteModerationRepository.report`].
+- A reported person out of reach. `RemoteModerationRepository.report` rethrows `AppError.userNotFound`, the
+  mapping of `USER_NOT_FOUND`, as `.overtaken(.personOutOfReach)` when the payload's `targetType` is `.user`,
+  and only then: the backend answers that code to a reporter who shares no room and no game with the person,
+  whether or not the account is there, so the popup never says the account is gone. Every other failure
+  passes as it was mapped, `.reportFailed` being the fallback
+  [`lily/Features/Groups/Implementations/RemoteModerationRepository.swift`:`RemoteModerationRepository.report`].
+- `MockModerationRepository.report` judges a person's report like the backend. When the payload's `targetType`
+  is `.user` and the repository was given `people`, a person the caller has not met throws
+  `.overtaken(.personOutOfReach)`, before a report already filed is answered: met is a live roster in common
+  among the caller's groups, group chats and tournament rooms or a game of the caller's
+  (`MockInviteCandidatePool.knows`, the games through `events`), or the conversation with the person, which
+  counts while the person is blocked too. Without `people` every person is taken as met
+  [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`].
 - `MockModerationRepository.report` judges a profile photo's report like the backend (2026-12-22, the follow-up).
   When the payload's `targetType` is `.avatar` and the repository was given `people`, the caller is that mock's
   `identity.currentUserID`: a `targetId` that is the caller throws `.reportFailed` (nobody reports their own), and
@@ -208,6 +248,40 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   its own message with the read marker, `RoomMessageSender`, `docs/egm/lily/Features/Chat/EGM.md`) had
   nothing to be tested against. A group with no membership is stored with the last message alone
   [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.noteMessage(_:in:)`].
+- Pending invites (2026-12-25). `RemoteInviteRepository` conforms to `PendingInviteRepository`: the list is
+  `GET /api/groups/{id}/invites` read with `sendIfServed` (a 405, which a backend with the path for the send
+  alone answers, and a bare 404 are `nil`), the withdrawal
+  `DELETE /api/groups/{id}/invites/{userId}` answered without a body; both fall back to `.inviteUnavailable`
+  [`lily/Features/Groups/Implementations/RemoteInviteRepository.swift:RemoteInviteRepository`].
+  `MockInviteRepository` lists what was sent in the run and still stands (`MockInviteLedger.pending(into:now:)`)
+  and withdraws it (`withdraw(_:from:)`), for the owner and admins: no session `.sessionExpired`, an outsider
+  what the group's read tells them, a non-member `.notAMember`, a member below an admin `.insufficientRole`
+  [`lily/Features/Groups/Implementations/MockInviteRepository.swift:MockInviteRepository`].
+- A private group's departure (2026-12-25). `MockGroupRepository.leave` tells `onPrivateDeparture` the id of a private
+  community the caller left; `closeEventRoom(id:)` ends the room of a cancelled game
+  [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.onPrivateDeparture`,
+  `lily/Features/Groups/Implementations/MockGroupRepository+Events.swift:MockGroupRepository.closeEventRoom`].
+
+- **2026-12-25** (LF-01, XB-01). `RemoteMeRepository.deleteAccount()` sends through the client's raw `send` and answers
+  `.alreadyDeleted` only for `APIError.saysTheAccountIsDeleted`; every other `APIError` maps through
+  `appError(fallback: .accountDeletionFailed)`, a `URLError` other than a cancellation is `.network`
+  (`lily/Features/Groups/Implementations/RemoteMeRepository.swift:RemoteMeRepository.deleteAccount`). `me()` and
+  `deletionPlan()` map every 401 to `.sessionExpired` as before.
+- **2026-12-25.** `MockMeRepository.deleteAccount()` answers `.claimed` for the claim and for a replay while the job
+  runs, `.alreadyDeleted` once the job completed, and throws `.sessionExpired` with nobody signed in; its plan
+  holds `bookingsCancelled: 2` (`MockMeRepository.swift:MockMeRepository.deleteAccount`, `.plan`).
+- **2026-12-26.** The mock knows a person the backend's way: on a roster the caller shares, or in one of the caller's
+  own games (`MockEventRepository.gamesOfCaller()`), no longer the host of every mock game.
+  `MockInviteRepository.invite` refuses in Laurel's order: the inviter's right, the caller themself, reach
+  (`.overtaken(.personOutOfReach)`), then the target's row (`cannotInvite`, `alreadyMember`). Every hook of
+  `onPrivateDeparture` runs on a leave of a private group.
+
+- **2026-12-26.** `MockModerationRepository.report` refuses a report of the caller themselves (`.user`) and of a photo
+  of their own coach with `.reportFailed`, answers a report already filed with its receipt and counts nothing,
+  and refuses a new one past `AppConfig.Moderation.maxReportsPerDay` within 24 hours with
+  `.rateLimited(retryAfter:)` [`lily/Features/Groups/Implementations/MockModerationRepository.swift:MockModerationRepository.report(_:)`].
+- **2026-12-26 (part 11).** `MockMeRepository`'s plan answers `packsClosed: 1`, so the seventh row is drawn in a mock
+  run [`lily/Features/Groups/Implementations/MockMeRepository.swift:plan`].
 
 ## Side Effects
 
@@ -244,6 +318,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   join, invite, terms acceptance and report); `UUID()` for each mock report receipt id
   [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`].
 - No `Task.sleep`, disk or `UserDefaults` access anywhere in the directory.
+- 2026-12-25, the mock's lines (category groups): debug "Mock pending invites served for group <id> (<n>)", info "Mock
+  invite into group <id> withdrawn for <user> (pending: <bool>)", info "Mock room <id> closed (event cancelled)".
 
 ## Verification
 
@@ -290,3 +366,31 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   `lilyTests/App/AppDependenciesPeopleTests.theMockProfilesFollowTheMockRostersAndConversationsReachMine`:
   through the root's own moderation repository Marta's photo is reported and the caller's own throws
   `.reportFailed`, which a mock without `people` would take.
+- 2026-12-25: `lilyTests/Groups/MockPendingInvitesTests.swift`, `PendingInvitesTests` (both routes and the absent one).
+
+
+- **2026-12-25.** `RemoteMeRepositoryTests` (`aPostCompletionReplayIsToldTheAccountIsDeleted`,
+  `a401ThatNamesNoDeletionOnTheDeleteIsAnExpiredSession`, `theGatesCodeCountsOnlyOnA401`,
+  `aLostConnectionOnTheDeleteIsANetworkFailureAndACancellationPassesThrough`,
+  `theAccountReadMapsEvery401ToAnExpiredSession`), `MockMeAndModerationRepositoryTests
+  .theMockDeletionRunsTheContractsStateMachine`.
+- **2026-12-26** (compiled, not run). `InviteReachTests` (6); `MockInviteRepositoryTests`
+  (`someoneOnNoRosterComesInThroughAGameTheCallerIsIn`, `someoneTheCallerSharesNothingWithIsOutOfReach`).
+- **2026-12-26**: `lilyTests/Groups/MockMeAndModerationRepositoryTests.swift`
+  (`reportsAreCappedByTheDayAndARepeatCountsNone`, `aPersonIsReportedByAnyoneButThemselves`).
+- 2026-12-26 (part 11): `MockMeAndModerationRepositoryTests.theMockDeletionRunsTheContractsStateMachine`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- Refusals, as Laurel's: `MockGroupRepository.remove(id:userID:)` answers `.memberBanned` for a banned row to a
+  caller who may remove at all (a plain member still gets `.insufficientRole`); `setRole` to `.banned` on a row
+  banned already answers the row unchanged
+  [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.remove(id:userID:)`].
+  `MockInviteRepository.invite(groupID:userID:)` refuses a self-invite first, with `.inviteUnavailable`
+  [`lily/Features/Groups/Implementations/MockInviteRepository.swift:MockInviteRepository.invite(groupID:userID:)`].
+  Tests (unrun): `MockGroupRepositoryTests.aBannedRowIsNotRemovedAndABanOfItChangesNothing`,
+  `MockInviteRepositoryTests.theBackendsRefusals`.
+- The `Mock*.swift` files of this directory are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one. Two stay in every build for the landing's
+  `IntroFixtures`: `MockGroupFixtures+Template.swift` whole, and of `MockGroupFixtures` the ids, `templates`,
+  `memberID(for:)` and `ref(for:)`
+  [`lily/Features/Groups/Implementations/MockGroupFixtures.swift:MockGroupFixtures.ref(for:)`].

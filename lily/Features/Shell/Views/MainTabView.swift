@@ -164,6 +164,8 @@ struct MainTabView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     MainTabView(dependencies: .makeMock(), showsContent: true)
 }
+#endif

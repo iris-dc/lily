@@ -58,22 +58,11 @@ struct ProposalToAnswerRow: View {
 
     var body: some View {
         if let listed = ListedProposal(booking: booking, role: role, now: moment) {
-            NavigationLink(value: SessionDestination(booking: booking, role: role)) {
-                GlassCard {
-                    HStack(alignment: .center, spacing: DesignTokens.Spacing.sm) {
-                        InitialsBeside(name: listed.counterpart.name) { lines(listed) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: DesignTokens.Symbols.chevron)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                }
+            SessionLinkCard(destination: SessionDestination(booking: booking, role: role),
+                            name: listed.counterpart.name,
+                            identifier: AccessibilityIdentifiers.proposalToAnswer(booking.id)) {
+                lines(listed)
             }
-            .buttonStyle(.plain)
-            .lilyHoverable()
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AccessibilityIdentifiers.proposalToAnswer(booking.id))
         }
     }
 
@@ -165,6 +154,7 @@ struct SessionNotesMark: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     let bookings = MockCoachFixtures.bookings(coaches: coaches, now: .now, callerIsCoach: false)
@@ -182,3 +172,4 @@ struct SessionNotesMark: View {
         }
     }
 }
+#endif

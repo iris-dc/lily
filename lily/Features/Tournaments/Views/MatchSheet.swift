@@ -3,8 +3,9 @@ import SwiftUI
 /// One match, from its cell: both sides and where the match stands, then what the caller may do (`MatchActions`): a
 /// side types and reports a score, or confirms or disputes the score the other side reported; the organiser records a
 /// score (final at once), confirms a reported one, gives a walkover to either side or sets the time and place
-/// (`MatchScheduleView`, pushed in this sheet's stack). Everyone else reads. Closes once a write went through; the
-/// detail behind it already shows the answer. The score rules are `MatchScoreDraft`'s.
+/// (`MatchScheduleView`, pushed in this sheet's stack), and corrects a result that stands with the same score fields
+/// and the same walkover menu. Everyone else reads. Closes once a write went through; the detail behind it already
+/// shows the answer. The score rules are `MatchScoreDraft`'s.
 struct MatchSheet: View {
     let viewModel: TournamentDetailViewModel
     let matchID: String
@@ -64,6 +65,7 @@ struct MatchSheet: View {
     /// What the caller should know before acting: the other side's report, their own report waiting, or a dispute.
     private func notice(for match: TournamentMatch, actions: MatchActions) -> String? {
         if match.isOpenDispute { return Copy.disputedNotice }
+        if actions.canCorrect { return Copy.correctionNotice }
         if actions.awaitsOtherSide { return Copy.awaitingOtherSide }
         guard actions.canConfirm, let scoreA = match.scoreA, let scoreB = match.scoreB else { return nil }
         let reporter = viewModel.detail?.entry(containing: match.reportedBy)?.name ?? viewModel.entryName(match.entryAId)
@@ -109,7 +111,9 @@ struct MatchSheet: View {
     }
 
     @ViewBuilder private func actionButtons(_ match: TournamentMatch, actions: MatchActions) -> some View {
-        if actions.canRecord {
+        if actions.canCorrect {
+            correctButton(match)
+        } else if actions.canRecord {
             scoreButton(Copy.record, match: match, identifier: AccessibilityIdentifiers.matchRecord)
         } else if actions.canReport {
             scoreButton(Copy.report, match: match, identifier: AccessibilityIdentifiers.matchReport)
@@ -122,8 +126,8 @@ struct MatchSheet: View {
             actionButton(Copy.dispute, identifier: AccessibilityIdentifiers.matchDispute) { await viewModel.dispute(match) }
                 .lilyGlassButton()
         }
-        if actions.canWalkover {
-            walkoverMenu(match)
+        if actions.offersWalkover {
+            walkoverMenu(match, correcting: actions.canCorrect)
         }
         if actions.canSchedule {
             NavigationLink {
@@ -147,18 +151,34 @@ struct MatchSheet: View {
         .disabled(!scores.canSubmit(permitsDraws: permitsDraws))
     }
 
+    /// Correct result: enabled once both scores parse, the pair is allowed and it is not the score that stands.
+    private func correctButton(_ match: TournamentMatch) -> some View {
+        actionButton(Copy.correct, identifier: AccessibilityIdentifiers.matchCorrect) {
+            guard let parsed = scores.parsed else { return false }
+            return await viewModel.correct(match, .score(scoreA: parsed.a, scoreB: parsed.b))
+        }
+        .lilyProminentButton()
+        .disabled(!scores.canSubmit(permitsDraws: permitsDraws) || scores.restates(match))
+    }
+
     /// A write that closes the sheet when it went through; the detail behind already shows the answer.
     private func actionButton(_ title: String, identifier: String, _ write: @escaping () async -> Bool) -> some View {
         AsyncButton(title, write: write, onSuccess: { dismiss() })
             .accessibilityIdentifier(identifier)
     }
 
-    /// The organiser picks who wins a match that was not played.
-    private func walkoverMenu(_ match: TournamentMatch) -> some View {
+    /// The organiser picks who wins a match that was not played; in place of a result that stands, the side that
+    /// holds a walkover already is not offered it again.
+    private func walkoverMenu(_ match: TournamentMatch, correcting: Bool) -> some View {
         Menu {
-            ForEach([match.entryAId, match.entryBId].compactMap { $0 }, id: \.self) { entryID in
+            ForEach(MatchCorrection.walkoverSides(of: match), id: \.self) { entryID in
                 Button(Copy.walkoverWinner(viewModel.entryName(entryID))) {
-                    Task { if await viewModel.walkover(match, winnerEntryID: entryID) { dismiss() } }
+                    Task {
+                        let done = correcting
+                            ? await viewModel.correct(match, .walkover(winnerEntryID: entryID))
+                            : await viewModel.walkover(match, winnerEntryID: entryID)
+                        if done { dismiss() }
+                    }
                 }
                 .accessibilityIdentifier(AccessibilityIdentifiers.matchWalkoverWinner(entryID))
             }

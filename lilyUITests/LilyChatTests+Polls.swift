@@ -1,7 +1,7 @@
 import XCTest
 
 /// Polls and pins in Sunday Padel Crew's room, where the caller is the owner and the mock has a public poll by Marta
-/// and a pin by Jonas; a test in an extension is discovered only when `@objc`.
+/// and a pin by Jonas.
 extension LilyChatTests {
     /// A tap on an option votes and turns the options into results; View votes lists the caller under their pick.
     @objc @MainActor
@@ -37,7 +37,7 @@ extension LilyChatTests {
         enter("Yes", into: app.textFields["poll-option-field-0"])
         enter("No", into: app.textFields["poll-option-field-1"])
         let send = app.buttons["poll-send"]
-        XCTAssertTrue(send.isEnabled, "two options and a question make a poll")
+        assertBecomesEnabled(send, "two options and a question make a poll")
         send.tap()
 
         XCTAssertTrue(app.staticTexts["Bring snacks?"].waitForExistence(timeout: 10), "the poll lands in the room")
@@ -96,7 +96,7 @@ extension LilyChatTests {
         let seconds = app.descendants(matching: .any).matching(identifier: "poll-option-1").allElementsBoundByIndex
         options.last?.tap()
         seconds.last?.tap()
-        XCTAssertTrue(vote.isEnabled, "two ticks make a vote")
+        assertBecomesEnabled(vote, "two ticks make a vote")
         vote.tap()
 
         guard let total = app.staticTexts.matching(identifier: "poll-total").allElementsBoundByIndex.last else {

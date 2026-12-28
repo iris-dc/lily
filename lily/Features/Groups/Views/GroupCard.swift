@@ -41,8 +41,10 @@ struct GroupCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GroupCard(group: MockGroupFixtures.make(now: .now)[0], distance: "1,7 km").padding()
     }
 }
+#endif

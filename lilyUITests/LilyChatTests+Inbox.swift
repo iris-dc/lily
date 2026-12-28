@@ -1,7 +1,7 @@
 import XCTest
 
 /// Where the inbox rests when it opens. In its own file because `LilyChatTests.swift` is at SwiftLint's file-length
-/// limit; a test declared in an extension is discovered by XCTest only when it is `@objc`.
+/// limit.
 extension LilyChatTests {
     private static let largestType = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
@@ -21,9 +21,7 @@ extension LilyChatTests {
         assertRestsOnItsEnd("at the default type size")
         XCTAssertTrue(isOnScreenAndHittable(labelled("Friday 5-a-side was cancelled")), "the cards before the newest in view")
 
-        app.terminate()
-        app.launchArguments = Self.launchArguments + Self.largestType
-        app.launch()
+        relaunch(withArguments: Self.launchArguments + Self.largestType)
         tapSignInWithApple()
         openInbox()
         assertRestsOnItsEnd("at the largest type size")

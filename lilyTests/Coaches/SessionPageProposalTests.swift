@@ -103,7 +103,7 @@ struct SessionPageProposalTests {
 
     /// An account that is gone keeps its whole placeholder where a name would be cut to its first word.
     @Test func aDeletedAccountIsNamedByItsPlaceholder() {
-        let session = Booking.fixture(coach: .fixture(deleted: true), startsAt: Self.start).approving(at: Self.start - .day)
+        let session = Booking.fixture(startsAt: Self.start).withCoachGone().approving(at: Self.start - .day)
         let card = session.proposed(by: .coach).proposedTime(for: .booker, now: Self.start - .day)
         #expect(card?.part == .answers && card?.otherName == AppBranding.DeletedUser.name)
     }

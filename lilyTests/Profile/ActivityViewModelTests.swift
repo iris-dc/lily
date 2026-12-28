@@ -123,7 +123,7 @@ struct ActivityViewModelTests {
     /// The mock wiring end to end: the fixtures' past games arrive as summaries, the latest first; no tournament has
     /// finished in the mock, so its history section says none yet.
     @Test func theMockWiringServesThePastFixtures() async {
-        let viewModel = AppDependencies.makeMock().makeActivityViewModel()
+        let viewModel = makePreviewDependencies().makeActivityViewModel()
 
         await viewModel.load()
 
@@ -159,10 +159,43 @@ struct ActivityViewModelTests {
         #expect(viewModel.visibleTournaments.count == 5 && !viewModel.canShowLessTournaments)
     }
 
-    /// Activity's rows say the game is over; the marker leads the caption so the row still reads type, date, place.
-    @Test func theEndedCaptionLeadsWithTheMarker() {
-        let summary = EventSummary(.fixture(title: "Thursday futsal"))
-        #expect(summary.endedCaption == AppBranding.Events.ended + AppBranding.Events.captionSeparator + summary.caption)
+    /// A history row is led by what is known of the game, so the row still reads type, date, place. The history
+    /// lists a game from its start: it reads "Started" until its finish has passed or, with no finish, until a
+    /// day after it began, and "Ended" from then on.
+    @Test func aHistoryRowSaysEndedOnlyOnceTheGameIsOver() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let open = EventSummary(id: "e", title: "Thursday futsal", type: .football, startsAt: start, locationName: "Hall")
+        var timed = open
+        timed.endsAt = start.addingTimeInterval(2 * .hour)
+        let (started, ended) = (AppBranding.Events.started, AppBranding.Events.ended)
+        func caption(_ summary: EventSummary, hoursIn: Double) -> String {
+            summary.historyCaption(at: start.addingTimeInterval(hoursIn * .hour))
+        }
+
+        #expect(caption(open, hoursIn: 1) == started + AppBranding.Events.captionSeparator + open.caption)
+        #expect(caption(open, hoursIn: 23).hasPrefix(started), "nothing says a game with no finish is over yet")
+        #expect(caption(open, hoursIn: 24) == ended + AppBranding.Events.captionSeparator + open.caption)
+        #expect(caption(timed, hoursIn: 1).hasPrefix(started), "its finish lies ahead")
+        #expect(caption(timed, hoursIn: 2).hasPrefix(ended), "its finish has come")
+    }
+
+    /// The history's rows are made of whole games and keep the finish; a profile's rows have none to keep.
+    @Test func aRowOfTheHistoryKeepsTheGamesFinish() async {
+        let finish = Date(timeIntervalSince1970: 1_800_007_200)
+        events.result = .success([SportEvent(id: "g-1",
+                                             title: "t",
+                                             type: .tennis,
+                                             startsAt: finish.addingTimeInterval(-2 * .hour),
+                                             endsAt: finish,
+                                             location: EventLocation(name: "l", coordinate: AppConfig.Location.mockCenter),
+                                             capacity: 4,
+                                             participantCount: 1,
+                                             hostName: "h")])
+        let viewModel = makeViewModel()
+
+        await viewModel.load()
+
+        #expect(viewModel.visibleGames.map(\.endsAt) == [finish])
     }
 
     @Test func aShortSectionShowsWholeWithNothingMoreToReveal() async {

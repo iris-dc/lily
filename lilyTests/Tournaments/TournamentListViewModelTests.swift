@@ -87,7 +87,7 @@ struct TournamentListViewModelTests {
             await discover.loadUserLocation()
             await discover.loadIfStale()
         }
-        while location.callCount == 0 { await Task.yield() }
+        await settle(until: { location.callCount > 0 })
         #expect(discover.isInitialLoad && !discover.isLoading, "the location wait is part of the first load")
 
         location.releaseRequests()

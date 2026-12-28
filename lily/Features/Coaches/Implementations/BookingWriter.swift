@@ -1,7 +1,9 @@
 import Foundation
 
 /// `BookingWriting` over the bookings boundary. A request goes through `CreateFlow` under its `clientBookingId` (a
-/// lost answer is settled by looking the booking up); an answer, a cancel, a new time with its answers, the notes
+/// lost answer is settled by looking the booking up, and the booking found counts as this request only where it
+/// carries what this request asks: an earlier sending with another note or pay choice is the one that stands,
+/// which the caller is told as the backend tells the same resend); an answer, a cancel, a new time with its answers, the notes
 /// and a review go through `WriteGate` (one `TRY_AGAIN` repeat) and `LostAnswer` (the booking read back after a
 /// lost answer, and after a refusal a stale screen earned, so the screen agrees with the backend). Every booking
 /// the backend answered reaches the caller's bookings when they booked it, and the change counter either way;
@@ -52,45 +54,71 @@ final class BookingWriter: BookingWriting {
     func request(_ request: BookingRequest) async -> Booking? {
         guard let userID = identity.currentUserID else { return nil }
         let sent = packs?.listAnswers(as: .booker)
-        var refusal: AppError?
-        var isFound = false
-        var isOpen = false
-        let flow = CreateFlow<Booking>(noun: "booking",
-                                       category: .coaches,
-                                       logger: logger,
-                                       tryAgainDelay: tryAgainDelay,
-                                       report: { [errorCenter] error in
-                                           refusal = error as? AppError
-                                           errorCenter.report(error)
-                                       },
-                                       isExpected: { $0.isBookingRefusal },
-                                       leavesOutcomeUnknown: { $0 == .network || $0 == .bookingRequestFailed },
-                                       notFound: .bookingNotFound,
-                                       lookup: { [repository] id in
-                                           do {
-                                               let found = try await repository.booking(id: id)
-                                               isFound = true
-                                               return found
-                                           } catch {
-                                               isOpen = error as? AppError != .bookingNotFound
-                                               throw error
-                                           }
-                                       },
-                                       isOurs: { $0.bookerId == userID })
+        let outcome = RequestOutcome()
+        let flow = requestFlow(for: request, by: userID, noting: outcome)
         let booking = await flow.submit(clientID: request.clientBookingId,
                                         describing: { "(requested of coach \($0.coachId), offer \($0.offer.id))" },
                                         send: { [repository] in try await repository.request(request) },
                                         // A booking has no update; the route never answers `.createIdReused`.
                                         update: { throw AppError.bookingAlreadyRequested })
         guard identity.isStillCaller(userID, orDrop: "Booking request answer", logger: logger) else { return nil }
+        if outcome.standsOtherwise {
+            let id = request.clientBookingId
+            logger.warning(.coaches, "Booking \(id) stands as an earlier sending with other details; this one is no replay")
+        }
         if let booking {
-            keep(booking, from: nil, for: userID, sentAfter: isFound ? nil : sent)
-        } else if isOpen || refusal == nil {
+            keep(booking, from: nil, for: userID, sentAfter: outcome.isFound ? nil : sent)
+        } else if outcome.isOpen || outcome.refusal == nil {
             // A look that failed, or a sending that was cancelled: the request may stand all the same.
             unsettled.insert(request.clientBookingId)
         }
-        await noteRefusal(refusal)
+        await noteRefusal(outcome.refusal)
         return booking
+    }
+
+    /// What became of one sending of a request: what the caller was told, and what the look for the booking
+    /// under its id came to.
+    private final class RequestOutcome {
+        var refusal: AppError?
+        /// The look answered a booking under the id.
+        var isFound = false
+        /// The look failed otherwise than by finding nothing: the request may stand.
+        var isOpen = false
+        /// The booking the look answered is the caller's and carries other details: an earlier sending under
+        /// this id, which is the one that stands.
+        var standsOtherwise = false
+    }
+
+    /// The one send of `request`. A lost answer is settled by the booking under its id, which counts as this
+    /// request only where it carries what this request asks (`BookingRequest.describes`); the caller's own with
+    /// other details is told as the backend tells the same resend once its answer arrives.
+    private func requestFlow(for request: BookingRequest,
+                             by userID: String,
+                             noting outcome: RequestOutcome) -> CreateFlow<Booking> {
+        CreateFlow<Booking>(noun: "booking",
+                            category: .coaches,
+                            logger: logger,
+                            tryAgainDelay: tryAgainDelay,
+                            report: { [errorCenter] error in
+                                let told: any Error = outcome.standsOtherwise ? AppError.bookingAlreadyRequested : error
+                                outcome.refusal = told as? AppError
+                                errorCenter.report(told)
+                            },
+                            isExpected: { $0.isBookingRefusal },
+                            leavesOutcomeUnknown: { $0 == .network || $0 == .bookingRequestFailed },
+                            notFound: .bookingNotFound,
+                            lookup: { [repository] id in
+                                do {
+                                    let found = try await repository.booking(id: id)
+                                    outcome.isFound = true
+                                    outcome.standsOtherwise = found.bookerId == userID && !request.describes(found)
+                                    return found
+                                } catch {
+                                    outcome.isOpen = error as? AppError != .bookingNotFound
+                                    throw error
+                                }
+                            },
+                            isOurs: { $0.bookerId == userID && request.describes($0) })
     }
 
     func cancel(_ booking: Booking) async -> Booking? {
@@ -222,11 +250,13 @@ final class BookingWriter: BookingWriting {
 
     /// What a refused request leaves stale: the grid behind a start that was just taken, the coach and the grid
     /// behind an offer that was edited or removed or a coach who paused or left, the caller's packs behind one
-    /// that has ended or has no session left, and the caller's bookings when the earlier request under this id
-    /// is the one that stands.
+    /// that has ended or has no session left, the lists and the grid behind a request whose outcome nobody
+    /// learnt, which shows at the next look if it landed after all, and the caller's bookings when the earlier
+    /// request under this id is the one that stands.
     private func noteRefusal(_ refusal: AppError?) async {
         switch refusal {
-        case .slotUnavailable, .offerChanged, .offerNotFound, .coachNotFound, .packNotFound, .packNotActive, .packExhausted:
+        case .slotUnavailable, .offerChanged, .offerNotFound, .coachNotFound, .packNotFound, .packNotActive, .packExhausted,
+             .network, .bookingRequestFailed:
             changes.recordChange()
         case .bookingAlreadyRequested:
             await store.reload()
@@ -238,7 +268,8 @@ final class BookingWriter: BookingWriting {
 
 extension AppError {
     /// What the backend answers a booking write that the booking's own state, the caller's standing, the pack a
-    /// session was to come from or the word filter refuses: a product state the screen shows, logged at warning.
+    /// session was to come from or a link in a request's note or a review refuses: a product state the screen
+    /// shows, logged at warning.
     var isBookingRefusal: Bool {
         switch self {
         case .bookingNotFound, .notYourBooking, .slotUnavailable, .bookingLimit, .bookingAlreadyRequested, .cannotBookSelf,

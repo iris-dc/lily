@@ -123,7 +123,8 @@ struct ChatViewModelHistoryTests {
     }
 
     /// A room the cache holds renders its rows at once and refreshes silently: the rows are there before any request,
-    /// and the open asks `newer` from the watermark, never the newest page again.
+    /// and the open asks `newer` from the watermark. Its newest page is read again once, since nobody heard the room
+    /// while its rows lay in the cache; from then on the room follows the feed and an open asks `newer` alone.
     @Test func aCachedRoomShowsItsRowsAtOnceAndCatchesUpSilently() async {
         var cached = ChatRoomState(groupID: "g", channelEpoch: 1)
         cached.applyNewest(.fixture(messages(1...3), hasMore: false))
@@ -137,8 +138,15 @@ struct ChatViewModelHistoryTests {
         harness.chat.newerPages = [.fixture([.fixture(id: "m0004")], hasMore: false)]
         await viewModel.appear()
 
-        #expect(harness.chat.newestGroupIDs.isEmpty, "a cached room never reloads the newest page")
         #expect(harness.chat.newerRequests.map(\.after) == ["m0003"])
+        #expect(harness.chat.newestGroupIDs == ["g"], "what was deleted while nobody heard the room shows now")
         #expect(viewModel.rows.contains { $0.id == "m0004" } && viewModel.hasLoadedHistory)
+        #expect(viewModel.room.isFollowing)
+
+        await viewModel.cancel()
+        await viewModel.appear()
+
+        #expect(harness.chat.newerRequests.map(\.after) == ["m0003", "m0004"])
+        #expect(harness.chat.newestGroupIDs == ["g"], "a room that follows the feed is not read again")
     }
 }

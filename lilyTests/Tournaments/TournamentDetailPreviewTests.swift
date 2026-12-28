@@ -63,6 +63,32 @@ struct TournamentDetailPreviewTests {
         #expect(gone.state == .notFound && !gone.isGone)
     }
 
+    /// The People card counts the roster where the caller is shown one. A guest's detail is the root alone and
+    /// the opener's copy has no roster yet: there the root's own count stands, as on the facts card above it.
+    @Test func thePeopleCardCountsTheRootWhereNoRosterCameWithTheDetail() async {
+        let root = TournamentDetail(tournament: tournament)
+        harness.repository.details[tournament.id] = root
+        harness.identity.currentUserID = nil
+        let guest = harness.makeDetailViewModel(for: destination)
+        #expect(guest.enteredCount == 4, "the opener's copy")
+
+        await guest.loadIfNeeded()
+
+        #expect(guest.state == .loaded(root) && guest.enteredCount == 4, "a guest's detail lists nobody and counts four")
+
+        harness.identity.currentUserID = TestFixtures.user.id
+        let roster = [TournamentEntry.fixture(id: "e1"),
+                      .fixture(id: "e2", seed: 2),
+                      .fixture(id: "e3", seed: 3, status: .withdrawn)]
+        harness.repository.details[tournament.id] = .fixture(tournament: tournament, entries: roster)
+        let member = harness.makeDetailViewModel(for: destination)
+        #expect(member.enteredCount == 4, "the opener's copy until the roster answers")
+
+        await member.loadIfNeeded()
+
+        #expect(member.enteredCount == 2, "the roster the caller is shown, as it stands")
+    }
+
     /// The screen draws one detail for both states, the loaded one or the copy with nothing under it.
     @Test func theShownDetailIsTheCopyUntilTheLoadedOne() async {
         let viewModel = harness.makeDetailViewModel(for: destination)

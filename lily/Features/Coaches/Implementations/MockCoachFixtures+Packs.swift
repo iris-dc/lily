@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The session packs of a mock run. On offer: Marta's private lesson in packs of five and ten, Aylin's running
 /// form check in a pack of five, and the caller's own lesson in a pack of five when the caller is a coach, each a
 /// little under its sessions one by one. Held by the caller as the person who asked: an approved pack of five
@@ -103,3 +104,4 @@ nonisolated extension MockCoachFixtures {
         String(format: "9ac4e700-0000-4000-8000-%012d", number)
     }
 }
+#endif

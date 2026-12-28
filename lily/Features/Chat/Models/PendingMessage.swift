@@ -18,15 +18,16 @@ nonisolated struct PendingMessage: Identifiable, Hashable, Sendable {
     }
 
     /// Why another try of the same message cannot go through, which leaves the bubble Delete alone. A room the
-    /// caller is out of is none: its bubbles go with it (`RealtimeSessionController.onRoomRemoved`).
+    /// caller is out of is none: its bubbles go with it (`RealtimeSessionController.onRoomRemoved`). What a
+    /// message says is none either: nothing judges its words.
     enum DeadEnd: Hashable, Sendable {
-        /// The backend refused what the message says or carries, and would refuse it again.
+        /// The room takes no attachment of this kind or size, or no poll, and would refuse it again.
         case refused
 
         /// The refusals of a send that no repeat of the same message changes; `nil` for every other failure.
         init?(_ refusal: AppError) {
             switch refusal {
-            case .contentRejected, .attachmentTypeNotAllowed, .attachmentTooLarge, .pollsNotAllowed: self = .refused
+            case .attachmentTypeNotAllowed, .attachmentTooLarge, .pollsNotAllowed: self = .refused
             default: return nil
             }
         }

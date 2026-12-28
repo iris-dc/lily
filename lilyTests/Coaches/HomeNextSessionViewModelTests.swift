@@ -97,7 +97,7 @@ struct HomeNextSessionViewModelTests {
     /// Home; a second tap while one is opening is dropped.
     @Test func messageOpensTheConversationWithTheCoachOnHomesStack() async {
         let saturday = booking("saturday", "2026-12-12", "09:00")
-        let gone = Booking.fixture(id: "gone", coach: .fixture(deleted: true), startsAt: saturday.startsAt)
+        let gone = Booking.fixture(id: "gone", startsAt: saturday.startsAt).withCoachGone()
         navigation.selectedTab = .home
         let viewModel = makeViewModel()
         #expect(viewModel.offersMessage(for: saturday) && !viewModel.offersMessage(for: gone))
@@ -148,7 +148,7 @@ struct HomeNextSessionViewModelTests {
     /// caller looks at, where a conversation that can open does.
     @Test func aFailedStartADeletedCoachAndACallerWhoLeftOpenNothing() async {
         let saturday = booking("saturday", "2026-12-12", "09:00")
-        let gone = Booking.fixture(id: "gone", coach: .fixture(deleted: true), startsAt: saturday.startsAt)
+        let gone = Booking.fixture(id: "gone", startsAt: saturday.startsAt).withCoachGone()
         navigation.selectedTab = .home
         let viewModel = makeViewModel()
 

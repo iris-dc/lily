@@ -25,8 +25,10 @@ struct AvatarStack: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         AvatarStack(names: ["Anna Kowalska", "Piotr Nowak", "Jan Wiśniewski", "Marta Lewandowska"])
     }
 }
+#endif

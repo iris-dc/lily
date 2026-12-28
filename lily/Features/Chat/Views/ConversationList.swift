@@ -89,6 +89,7 @@ struct ConversationList: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ContentScreen {
@@ -98,3 +99,4 @@ struct ConversationList: View {
                          onOpenRoom: { _ in })
     }
 }
+#endif

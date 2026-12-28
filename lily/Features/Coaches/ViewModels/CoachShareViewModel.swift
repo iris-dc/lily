@@ -24,16 +24,16 @@ final class CoachShareViewModel: Identifiable {
     private let logger: any Logging
     private let copied: MomentaryFlag
 
-    /// `nil` for a coach whose page has no link to hand out: an account that is gone, or an id no link carries.
+    /// `nil` for a coach whose page has no link to hand out: an id no link carries.
     /// `draw` makes the QR code of a text; the device's own generator where none is given.
     init?(coach: Coach,
           pasteboard: any Pasteboard,
           logger: any Logging,
           sleep: @escaping Sleep = systemSleep,
           drawing draw: ((String) -> CGImage?)? = nil) {
-        guard !coach.isDeleted, let link = CoachShareLink(coachID: coach.id).url else { return nil }
+        guard let link = CoachShareLink(coachID: coach.id).url else { return nil }
         coachID = coach.id
-        name = coach.shownName
+        name = coach.displayName
         headline = coach.headline
         self.link = link
         if let draw {

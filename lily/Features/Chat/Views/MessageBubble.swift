@@ -18,6 +18,7 @@ struct MessageBubble: View {
     var onTapQuote: (ReplyQuote) -> Void = { _ in }
     var onTapAttachment: (AttachmentSelection) -> Void = { _ in }
     var onOpenFile: (URL) -> Void = { _ in }
+    var onFileFailure: (any Error) -> Void = { _ in }
     /// A poll's vote (`[]` never comes from here: a vote is taken back from the long press) and View votes.
     var onVote: ([String]) -> Void = { _ in }
     var onShowVoters: () -> Void = {}
@@ -108,7 +109,8 @@ struct MessageBubble: View {
                                   own: row.isOwn,
                                   alignment: side,
                                   onTap: onTapAttachment,
-                                  onOpenFile: onOpenFile)
+                                  onOpenFile: onOpenFile,
+                                  onFileFailure: onFileFailure)
             }
         }
     }
@@ -121,6 +123,7 @@ struct MessageBubble: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let now = Date.now
     let other = ChatMessage(id: "1",
@@ -149,6 +152,7 @@ struct MessageBubble: View {
         .padding()
     }
 }
+#endif
 
 private func bubble(_ message: ChatMessage,
                     isOwn: Bool,

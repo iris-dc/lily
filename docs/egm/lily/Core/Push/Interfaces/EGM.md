@@ -21,6 +21,10 @@ so they are main-actor under the app target's default.
   `func requestAuthorization() async -> Bool` (shows the system prompt; `true` when granted),
   `func deviceToken() async throws -> String` (the APNs token as hex; throws when the system refused or stayed silent)
   [`lily/Core/Push/Interfaces/PushRegistrar.swift:PushRegistrar`].
+- `PushRegistrar` since 2026-12-25: `func stopDelivery()` (tells the system to deliver no more remote
+  notifications to the app, whatever the backend still holds for the device; `deviceToken()` turns delivery on
+  again) and `func removeDelivered()` (takes what was delivered already off the lock screen and Notification
+  Center) [`lily/Core/Push/Interfaces/PushRegistrar.swift:PushRegistrar`].
 
 ## Invariants
 

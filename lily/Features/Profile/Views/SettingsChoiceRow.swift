@@ -11,8 +11,8 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
 /// A setting on Profile as one card that opens its choices as a popover from a tap anywhere on it: the setting's name,
 /// its current value and the chevrons, then the choices as rows with a mark on the current one, which a pick or a tap
 /// outside closes. A popover, not a `Menu`: iOS morphs a menu's label into the menu and back, which empties the card's
-/// slot while it is up. It opens upward, where Profile has room and the floating tab bar is not, and shows whole rows
-/// (`dropdownRows`) before it scrolls.
+/// slot while it is up. It opens to the side of the card that has room for it, upward where both have (the floating
+/// tab bar is not there), and shows whole rows (`dropdownRows` at most) before it scrolls (`ChoiceListPlacement`).
 struct SettingsChoiceRow<Value: Hashable>: View {
     let title: String
     let systemImage: String
@@ -22,12 +22,23 @@ struct SettingsChoiceRow<Value: Hashable>: View {
     let choices: [SettingsChoice<Value>]
     @Binding var selection: Value
     @State private var isPresented = false
-    /// The card's width, which the popover takes up to `dropdownMaxWidth`, so the list lines up with the card.
-    @State private var cardWidth: CGFloat?
+    /// Where the card stands in the window: the list takes its width up to `dropdownMaxWidth`, so the two line up,
+    /// and opens to the side that has room for it.
+    @State private var card: CGRect?
     /// A row's height grows with the type, and the list's cap with it, so it still ends on a row's edge.
     @ScaledMetric(relativeTo: .body) private var rowHeight = DesignTokens.Layout.controlHeight
+    @Environment(\.windowHeight) private var windowHeight
+    @Environment(\.windowBottomInset) private var windowBottomInset
 
     var body: some View {
+        // Worked out here and handed in: the popover builds its content outside the body, where the state reads
+        // as the body's last run left it.
+        let placement = ChoiceListPlacement.resolve(choices: choices.count,
+                                                    rowHeight: rowHeight,
+                                                    card: card,
+                                                    windowHeight: windowHeight,
+                                                    footInset: windowBottomInset)
+        let width = min(card?.width ?? DesignTokens.Layout.dropdownMaxWidth, DesignTokens.Layout.dropdownMaxWidth)
         Button {
             isPresented = true
         } label: {
@@ -50,13 +61,13 @@ struct SettingsChoiceRow<Value: Hashable>: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { cardWidth = $0 })
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { card = $0 })
+        .popover(isPresented: $isPresented, arrowEdge: placement.opensUpward ? .bottom : .top) {
             ScrollView {
                 list.padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            .frame(width: min(cardWidth ?? DesignTokens.Layout.dropdownMaxWidth, DesignTokens.Layout.dropdownMaxWidth))
-            .frame(maxHeight: CGFloat(DesignTokens.Layout.dropdownRows) * rowHeight)
+            .frame(width: width)
+            .frame(maxHeight: CGFloat(placement.rows) * rowHeight)
             .presentationBackground(.clear)
             .presentationCompactAdaptation(.popover)
         }

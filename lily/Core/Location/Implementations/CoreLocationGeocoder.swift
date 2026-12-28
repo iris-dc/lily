@@ -10,27 +10,6 @@ final class CoreLocationGeocoder: GeocodingService {
         self.logger = logger
     }
 
-    func coordinate(for name: String, near bias: Coordinate?) async throws -> Coordinate? {
-        guard let request = MKGeocodingRequest(addressString: name) else {
-            logger.debug(.location, "The typed place resolved to no spot")
-            return nil
-        }
-        if let bias { request.region = Self.region(around: bias) }
-        let item: MKMapItem?
-        do {
-            item = try await request.mapItems.first { Self.isUsable($0, near: bias) }
-        } catch {
-            try rethrowFailure(error)
-            item = nil
-        }
-        guard let item else {
-            logger.debug(.location, "The typed place resolved to no spot")
-            return nil
-        }
-        logger.debug(.location, "The typed place resolved to a spot")
-        return Coordinate(item.location.coordinate)
-    }
-
     /// Type-ahead through MapKit's completer: `MKLocalSearch` on a fragment fuzzy-matches famous names worldwide
     /// regardless of the region ("Gda" answered Jeddah from Gdansk), while the completer matches what is still being
     /// typed around the bias. Completions are resolved to places until `placeSuggestionCount` distinct ones answer,
@@ -103,13 +82,6 @@ final class CoreLocationGeocoder: GeocodingService {
         if let mapKit = error as? MKError { return mapKit.code != .placemarkNotFound }
         if let location = error as? CLError { return location.code == .network }
         return error is URLError
-    }
-
-    /// The region is only a hint to MapKit, so a venue's name can still come back from another country: a point of
-    /// interest far outside the region is skipped, while a city or an address anywhere is kept ("Warsaw" lands in Warsaw).
-    private static func isUsable(_ item: MKMapItem, near bias: Coordinate?) -> Bool {
-        PlaceMatchPolicy.isUsable(isPointOfInterest: item.pointOfInterestCategory != nil,
-                                  distanceMeters: bias.map { Coordinate(item.location.coordinate).distance(to: $0) })
     }
 
     private static func region(around bias: Coordinate) -> MKCoordinateRegion {

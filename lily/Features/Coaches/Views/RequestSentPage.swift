@@ -8,7 +8,6 @@ struct RequestSentPage: View {
     let model: RequestSentModel
     let format: SessionTimeFormat
     let onDone: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var booking: Booking { model.booking }
 
@@ -28,8 +27,7 @@ struct RequestSentPage: View {
     private var summary: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                person {
-                    AvatarCircle(initials: booking.shownCoachName.initials, size: DesignTokens.Layout.avatarMedium)
+                InitialsBeside(name: booking.shownCoachName) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                         Text(booking.shownCoachName)
                             .font(LilyTheme.Fonts.itemTitle)
@@ -44,14 +42,6 @@ struct RequestSentPage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.requestSentSummary)
-    }
-
-    /// The initials beside the lines; over them at the accessibility type sizes, where a column beside would
-    /// leave the lines no width.
-    private var person: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: DesignTokens.Spacing.md))
     }
 }
 
@@ -110,6 +100,7 @@ struct RequestSentFrame<Content: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -130,3 +121,4 @@ struct RequestSentFrame<Content: View>: View {
         }
     }
 }
+#endif

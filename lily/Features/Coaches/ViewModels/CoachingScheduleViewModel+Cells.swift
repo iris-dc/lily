@@ -30,7 +30,7 @@ extension CoachingScheduleViewModel {
     /// The coach's dates with hours of their own that the column's day touches, today or later. The device's day
     /// is one of the coach's dates where the two share a clock, and can touch two where they do not.
     func changedDates(inColumn column: Int) -> [CalendarDay] {
-        guard let schedule = answers[week.first]?.schedule, (0..<AppConfig.Coaches.weekLength).contains(column) else { return [] }
+        guard let schedule = shownSchedule, (0..<AppConfig.Coaches.weekLength).contains(column) else { return [] }
         let start = week.first.adding(days: column).start(in: week.zone)
         let end = week.first.adding(days: column + 1).start(in: week.zone)
         let today = CalendarDay(now(), in: schedule.zone)

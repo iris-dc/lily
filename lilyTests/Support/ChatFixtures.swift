@@ -47,8 +47,16 @@ extension MessagePage {
                         hasMore: Bool = false,
                         epoch: Int = 1,
                         nextBefore: String? = nil,
-                        nextAfter: String? = nil) -> MessagePage {
-        MessagePage(items: messages, hasMore: hasMore, channelEpoch: epoch, nextBefore: nextBefore, nextAfter: nextAfter)
+                        nextAfter: String? = nil,
+                        deletedIds: [String]? = nil,
+                        deletesTruncated: Bool = false) -> MessagePage {
+        MessagePage(items: messages,
+                    hasMore: hasMore,
+                    channelEpoch: epoch,
+                    nextBefore: nextBefore,
+                    nextAfter: nextAfter,
+                    deletedIds: deletedIds,
+                    deletesTruncated: deletesTruncated)
     }
 }
 
@@ -83,6 +91,15 @@ extension ContractSamples {
     "sentAt":"2026-09-24T18:07:00Z","isDeleted":false,\
     "replyTo":{"messageId":"01J8ZK7Q9X2M4N6P8R0T2V4W6Y","senderUserId":"seed-jonas","senderName":"Jonas",\
     "excerpt":"Anyone up for a game this week?","kind":"text"}}
+    """
+    /// The same reply once the message it answers was deleted or is no longer stored: the quote says so and
+    /// carries neither `excerpt` nor `attachmentKind`.
+    static let replyToGoneMessage = """
+    {"id":"01J8ZK7Q9X2M4N6P8R0T2V4W71","groupId":"7b1c2d3e-4f50-4a6b-8c9d-0e1f2a3b4c5d","senderUserId":"seed-marta",\
+    "senderName":"Marta","kind":"text","text":"Here","clientMessageId":"9b2f3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e",\
+    "sentAt":"2026-09-24T18:07:00Z","isDeleted":false,\
+    "replyTo":{"messageId":"01J8ZK7Q9X2M4N6P8R0T2V4W6Y","senderUserId":"seed-jonas","senderName":"Jonas",\
+    "kind":"text","deleted":true}}
     """
     static let messagePage = """
     {"items":[\(message),\(systemMessage)],"hasMore":true,"channelEpoch":3,"nextBefore":"01J8ZK7Q9X2M4N6P8R0T2V4W6Y"}

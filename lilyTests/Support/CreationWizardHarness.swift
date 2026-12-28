@@ -31,6 +31,7 @@ final class CreationWizardHarness {
                                                   identity: events.identity,
                                                   store: events.groups,
                                                   locationService: locationService ?? MockLocationService(),
+                                                  geocoder: MockGeocodingService(),
                                                   errorCenter: events.errorCenter,
                                                   logger: logger,
                                                   tryAgainDelay: .zero,
@@ -38,6 +39,7 @@ final class CreationWizardHarness {
         let tournamentViewModel = CreateTournamentViewModel(repository: tournamentRepository,
                                                             identity: events.identity,
                                                             locationService: locationService ?? MockLocationService(),
+                                                            geocoder: MockGeocodingService(),
                                                             groups: events.groups,
                                                             errorCenter: events.errorCenter,
                                                             logger: logger,
@@ -45,12 +47,8 @@ final class CreationWizardHarness {
                                                             lockedGroup: lockedGroup,
                                                             tryAgainDelay: .zero,
                                                             onCreated: { _ in })
-        self.events = events
-        self.logger = logger
-        self.tournamentRepository = tournamentRepository
-        self.groupViewModel = groupViewModel
-        self.tournamentViewModel = tournamentViewModel
-        factoryLockedGroups = recorded
+        (self.events, self.logger, self.tournamentRepository) = (events, logger, tournamentRepository)
+        (self.groupViewModel, self.tournamentViewModel, factoryLockedGroups) = (groupViewModel, tournamentViewModel, recorded)
         let factories = CreationWizardFactories(
             event: { locked in
                 recorded.record(locked)

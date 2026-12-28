@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Sunday Padel Crew's room, where the caller is the owner, shows both features without a backend: a public poll from
 /// Marta near its end, nobody's vote yet the caller's, and Jonas's note pinning an earlier line, which the room's pins
 /// list. They replace rows the room already has, so every id, the room's size and its last line stay as they were.
@@ -72,3 +73,4 @@ nonisolated extension MockChatFixtures {
                     replyTo: ReplyQuote(quoting: pinned, senderName: pinned.senderName))
     }
 }
+#endif

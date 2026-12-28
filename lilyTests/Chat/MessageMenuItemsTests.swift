@@ -17,7 +17,7 @@ struct MessageMenuItemsTests {
 
         #expect(items.enabled.isEmpty)
         #expect(!items.hasEnabledItems)
-        #expect(!items.offers(.report) && !items.offers(.block))
+        #expect(!items.offers(.block))
     }
 
     @Test func aLiveOwnMessageOffersReplyCopyAndDelete() {
@@ -25,13 +25,13 @@ struct MessageMenuItemsTests {
 
         #expect(items.enabled == [.reply, .copy, .delete])
         #expect(items.hasEnabledItems && items.offers(.delete))
-        #expect(!items.offers(.report) && !items.offers(.block))
+        #expect(!items.offers(.block))
     }
 
-    @Test func aLiveMessageOfAnotherMemberOffersReplyCopyReportAndBlock() {
+    @Test func aLiveMessageOfAnotherMemberOffersReplyCopyAndBlock() {
         let items = MessageMenuItems.items(for: .fixture(id: "m1"), isOwn: false, canReply: true, canDelete: false)
 
-        #expect(items.enabled == [.reply, .copy, .report, .block])
+        #expect(items.enabled == [.reply, .copy, .block])
         #expect(items.hasEnabledItems && !items.offers(.delete))
     }
 
@@ -46,7 +46,7 @@ struct MessageMenuItemsTests {
     @Test func anAdminMayDeleteAnotherMembersMessage() {
         let items = MessageMenuItems.items(for: .fixture(id: "m1"), isOwn: false, canReply: true, canDelete: true)
 
-        #expect(items.enabled == [.reply, .copy, .delete, .report, .block])
+        #expect(items.enabled == [.reply, .copy, .delete, .block])
     }
 
     @Test func aPinnableVotedPollOffersPinAndRetractVoteBetweenCopyAndDelete() {
@@ -69,7 +69,7 @@ struct MessageMenuItemsTests {
                                            canDelete: false,
                                            pinning: .unpin)
 
-        #expect(items.enabled == [.reply, .copy, .unpin, .report, .block])
+        #expect(items.enabled == [.reply, .copy, .unpin, .block])
         #expect(items.offers(.unpin) && !items.offers(.pin) && !items.offers(.retractVote))
     }
 }

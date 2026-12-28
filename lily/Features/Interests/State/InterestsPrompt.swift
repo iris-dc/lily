@@ -23,7 +23,7 @@ final class InterestsPrompt: SessionObserver {
 
     private let profile: ProfileStore
     private let identity: any IdentityProvider
-    private let snapshots: any ListSnapshotStore
+    private let pending: PendingEntryFlag
     private let logger: any Logging
     private let sleep: Sleep
 
@@ -34,12 +34,12 @@ final class InterestsPrompt: SessionObserver {
          sleep: @escaping Sleep = systemSleep) {
         self.profile = profile
         self.identity = identity
-        self.snapshots = snapshots
+        pending = PendingEntryFlag(list: AppConfig.Interests.pendingSnapshot, snapshots: snapshots)
         self.logger = logger
         self.sleep = sleep
-        guard let userID = identity.currentUserID, isPending(userID) else { return }
+        guard let userID = identity.currentUserID, pending.isPending(userID) else { return }
         guard profile.interests == nil else {
-            setPending(false, for: userID)
+            pending.set(false, for: userID)
             return
         }
         isAsking = true
@@ -53,7 +53,7 @@ final class InterestsPrompt: SessionObserver {
 
     func sessionDidSignIn(overShell: Bool, isNewAccount: Bool) {
         guard isNewAccount, let userID = identity.currentUserID else { return }
-        setPending(true, for: userID)
+        pending.set(true, for: userID)
         guard !overShell else {
             logger.info(.auth, "User \(userID) registered inside the app; the next launch asks the interests")
             return
@@ -78,7 +78,7 @@ final class InterestsPrompt: SessionObserver {
         guard isAsking else { return }
         isAsking = false
         if let userID = identity.currentUserID {
-            setPending(false, for: userID)
+            pending.set(false, for: userID)
         }
         logger.debug(.auth, "Interests page closed")
     }
@@ -110,22 +110,10 @@ final class InterestsPrompt: SessionObserver {
         entryCheck = nil
         guard profile.isLoaded else { return }
         guard profile.interests == nil else {
-            setPending(false, for: userID)
+            pending.set(false, for: userID)
             return
         }
         isAsking = true
         logger.info(.auth, "Interests never answered by user \(userID), who just registered; asking")
-    }
-
-    private func isPending(_ userID: String) -> Bool {
-        snapshots.load(Bool.self, for: pendingKey(for: userID)) ?? false
-    }
-
-    private func setPending(_ isPending: Bool, for userID: String) {
-        snapshots.save(isPending, for: pendingKey(for: userID))
-    }
-
-    private func pendingKey(for userID: String) -> ListSnapshotKey {
-        ListSnapshotKey(list: AppConfig.Interests.pendingSnapshot, userID: userID)
     }
 }

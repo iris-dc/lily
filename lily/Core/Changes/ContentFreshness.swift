@@ -77,11 +77,13 @@ nonisolated struct ContentFreshness: Equatable, Sendable {
     }
 
     /// True from a failed load until `retryAfterFailure` has passed, unless a change made elsewhere or a change of
-    /// caller since then means the answer is different anyway, which proves the backend is up.
+    /// caller since then means the answer is different anyway, which proves the backend is up. A device clock
+    /// that moved back ends the wait: the stamp would otherwise hold every retry for as long as the jump.
     func isWaitingToRetry(now: Date, version: Int, userID: String?) -> Bool {
         guard loadFailed, let failedAttempt else { return false }
         guard failedAttempt.version == version, failedAttempt.userID == userID else { return false }
-        return now.timeIntervalSince(failedAttempt.at) < retryAfterFailure
+        let waited = now.timeIntervalSince(failedAttempt.at)
+        return waited >= 0 && waited < retryAfterFailure
     }
 
     func decision(now: Date, version: Int, userID: String?, position: Coordinate? = nil) -> LoadDecision {
@@ -98,7 +100,9 @@ nonisolated struct ContentFreshness: Equatable, Sendable {
         if loadedVersion != version { return "changed elsewhere" }
         if loadedUserID != userID { return "caller changed" }
         if loadFailed { return "retry after failure" }
-        if now.timeIntervalSince(lastLoadedAt) >= staleAfter { return "older than TTL" }
+        let age = now.timeIntervalSince(lastLoadedAt)
+        if age < 0 { return "clock moved back" }
+        if age >= staleAfter { return "older than TTL" }
         return positionReason(for: position)
     }
 

@@ -29,9 +29,12 @@ struct FeedbackDraftTests {
         #expect(draft.isValid)
         draft.replyEmail = "jane@"
         #expect(draft.issues == [.emailInvalid] && draft.hint(for: .replyEmail) == "That email doesn't look right")
-        // A local part over `AppConfig.Auth.emailLocalPartMaxLength` reads as invalid, so the length comes from the domain.
-        draft.replyEmail = "jane@" + String(repeating: "x", count: AppConfig.Feedback.replyEmailMaxLength) + ".com"
-        #expect(draft.issues == [.emailTooLong])
+        // A local part or a label over its own limit reads as invalid, so the length comes from both at their limits:
+        // 64 units, the sign, three labels of 63 and "com" are 260.
+        let label = String(repeating: "x", count: AppConfig.Auth.emailLabelMaxLength)
+        let local = String(repeating: "j", count: AppConfig.Auth.emailLocalPartMaxLength)
+        draft.replyEmail = "\(local)@\(label).\(label).\(label).com"
+        #expect(draft.replyEmail.count > AppConfig.Feedback.replyEmailMaxLength && draft.issues == [.emailTooLong])
         #expect(draft.hint(for: .replyEmail) == AppBranding.Feedback.tooLong(limit: AppConfig.Feedback.replyEmailMaxLength))
         draft.replyEmail = "jane@example.com"
         #expect(draft.isValid && draft.hint(for: .replyEmail) == nil)

@@ -60,8 +60,10 @@ struct TournamentCardList: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         TournamentCard(tournament: MockTournamentFixtures.make(now: .now)[0].tournament).padding()
     }
 }
+#endif

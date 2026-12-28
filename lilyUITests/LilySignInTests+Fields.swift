@@ -1,7 +1,6 @@
 import XCTest
 
-/// The email form's fields: the eye that shows the password, and the sheet resting where the form shows whole. A test
-/// declared in an extension is discovered by XCTest only when it is `@objc`.
+/// The email form's fields: the eye that shows the password, and the sheet resting where the form shows whole.
 extension LilySignInTests {
     /// The eye shows the password as typed and hides it again over the one field, which keeps the focus and the
     /// keyboard through both and, typed on after either, everything typed before (a masked field that regains the

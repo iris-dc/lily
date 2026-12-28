@@ -15,7 +15,7 @@ struct TournamentFacts: View {
                 }
                 if let closes = tournament.registrationClosesAt, tournament.status == .registration {
                     Label {
-                        Text(AppBranding.Groups.caption([AppBranding.Tournaments.registrationCloses,
+                        Text(AppBranding.Groups.caption([tournament.deadlineCaption(now: .now),
                                                          closes.formatted(LilyTheme.DateStyles.dateTime)]))
                     } icon: {
                         Image(systemName: DesignTokens.Symbols.registrationCloses)
@@ -60,9 +60,11 @@ struct TournamentOutcomeLine: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         TournamentFacts(tournament: MockTournamentFixtures.make(now: .now)[0].tournament)
             .padding()
     }
 }
+#endif

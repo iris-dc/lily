@@ -1,26 +1,35 @@
 import MapKit
 import SwiftUI
 
-/// Picks the spot of a new game: the map moves under a fixed pin, and wherever the map settles, the point under the
-/// pin is the spot. Pushed from the create form; both Done and the back button keep what the pin points at.
+/// Picks the spot of a new game: the map moves under a fixed pin, and wherever the person leaves the map, the point
+/// under the pin is the spot. Both Done and the back button keep a spot the map was moved to; over a draft whose
+/// place is not chosen yet Done also chooses the spot the pin stands on (`confirmsOnDone`), so "here" needs no drag.
+/// The map's own arrival chooses nothing.
 /// Pushed from an edit form the picker draws its own `ContentScreen`; the creation wizard hosts it over the shell's
 /// one aurora instead (`drawsBackground: false`), so the map push never composites two live auroras.
 struct LocationPickerView: View {
     @Binding var coordinate: Coordinate?
     /// Whether the picker draws the screen's aurora itself; false when the presenter already draws one.
     private let drawsBackground: Bool
+    /// Whether Done chooses the spot under the pin: the caller's draft holds a proposal at most, and the pin on it
+    /// is the answer. Over a chosen spot Done only leaves, so the map's arrival never reads as a change.
+    private let confirmsOnDone: Bool
     @State private var position: MapCameraPosition
     /// The map's frame; the pin sits at its centre, and that point is what gets converted into a coordinate.
     @State private var mapSize: CGSize = .zero
-    /// The map settles once on its own when it opens; that arrival is not the user's choice.
-    @State private var hasSettledOnce = false
+    /// Whether the person set the camera. MapKit writes `position` for a gesture and for its location button and
+    /// never for the map's own arrival, which this page does not write either.
+    @State private var movedByUser = false
+    /// Where the pin stood when the map last settled after the person moved it, a choice or a nudge.
+    @State private var movedSpot: Coordinate?
     @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.Events.Create
 
-    init(coordinate: Binding<Coordinate?>, drawsBackground: Bool = true) {
+    init(coordinate: Binding<Coordinate?>, drawsBackground: Bool = true, confirmsOnDone: Bool = false) {
         _coordinate = coordinate
         self.drawsBackground = drawsBackground
+        self.confirmsOnDone = confirmsOnDone
         _position = State(initialValue: Self.startPosition(for: coordinate.wrappedValue))
     }
 
@@ -70,16 +79,24 @@ struct LocationPickerView: View {
             .onMapCameraChange(frequency: .onEnd) { context in
                 settle(under: proxy, fallback: context.camera.centerCoordinate)
             }
+            .onChange(of: position) { movedByUser = true }
             .accessibilityIdentifier(AccessibilityIdentifiers.createMap)
         }
     }
 
-    /// A settle is stored only when `PickerSettlePolicy` calls it the user's choice: the map's own arrival (the first
-    /// settle without a spot, or one that barely nudged a chosen spot) never rewrites the draft or turns Save on.
+    /// A settle is stored only when `PickerSettlePolicy` calls it the user's choice: the map's own arrival, and a
+    /// move that barely nudged a chosen spot, never rewrite the draft or turn Save on.
     private func settle(under proxy: MapProxy, fallback: CLLocationCoordinate2D) {
-        defer { hasSettledOnce = true }
         let spot = spotUnderPin(proxy, fallback: fallback)
-        guard PickerSettlePolicy.isAChoice(spot, current: coordinate, isFirstSettle: !hasSettledOnce) else { return }
+        if movedByUser { movedSpot = spot }
+        guard PickerSettlePolicy.isAChoice(spot, current: coordinate, movedByUser: movedByUser) else { return }
+        coordinate = spot
+    }
+
+    /// Done over a place not chosen yet: the spot the pin stands on is written as the user's choice.
+    private func confirmSpot() {
+        guard confirmsOnDone,
+              let spot = PickerSettlePolicy.spotConfirmedByDone(underPin: movedSpot, proposal: coordinate) else { return }
         coordinate = spot
     }
 
@@ -106,17 +123,22 @@ struct LocationPickerView: View {
                 .font(LilyTheme.Fonts.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button(Copy.mapDone) { dismiss() }
-                .lilyProminentButton()
-                .accessibilityIdentifier(AccessibilityIdentifiers.createMapDone)
+            Button(Copy.mapDone) {
+                confirmSpot()
+                dismiss()
+            }
+            .lilyProminentButton()
+            .accessibilityIdentifier(AccessibilityIdentifiers.createMapDone)
         }
         .padding(DesignTokens.Spacing.lg)
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var coordinate: Coordinate? = AppConfig.Location.mockCenter
     NavigationStack {
         LocationPickerView(coordinate: $coordinate)
     }
 }
+#endif

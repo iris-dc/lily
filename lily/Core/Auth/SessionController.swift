@@ -62,8 +62,8 @@ final class SessionController {
 
     /// Verifies the cached session with the pool, once per process (a later call joins the check), and settles the
     /// answer over the state the first frame showed: a pool without a session ends a cached one like a sign-out, a pool
-    /// session the cache missed signs in, and a check that could not be made keeps the cache; the pool refusing to
-    /// refresh the token later ends the session through `endExpiredSession()`.
+    /// session the cache missed signs in, and a check that could not be made keeps the cache; a session that loses
+    /// its token later is ended through `endExpiredSession()`.
     func restore() async {
         if restoreCheck == nil {
             restoreCheck = Task { await verifyCachedSession() }
@@ -155,8 +155,9 @@ final class SessionController {
         }
     }
 
-    /// The pool refused to refresh the token mid-session (expired or revoked): the session ends like a sign-out and the
-    /// shared popup says why, once, unless a 401 already put it up. With nobody signed in there is nothing to end.
+    /// No token will be had for the session any more (the pool holds none or refused to refresh it, or the backend
+    /// refused the one the pool had just refreshed): the session ends like a sign-out and the shared popup says
+    /// why, once, unless a 401 already put it up. With nobody signed in there is nothing to end.
     func endExpiredSession() async {
         guard !isDeletingAccount else {
             logger.debug(.auth, "Expired session reported during account deletion; the delete flow ends the session")
@@ -166,7 +167,7 @@ final class SessionController {
             logger.debug(.auth, "Expired token reported with nobody signed in")
             return
         }
-        logger.warning(.auth, "Session expired for user \(user.id): the pool refused to refresh the token")
+        logger.warning(.auth, "Session expired for user \(user.id): no token is to be had for it any more")
         await holdingSignOutSlot {
             guard await endLocalSession() else { return }
             if errorCenter.current?.error != .sessionExpired { errorCenter.report(AppError.sessionExpired) }

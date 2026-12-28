@@ -113,14 +113,15 @@ struct ChatHistoryClearerTests {
         #expect(harness.chatLogs(.error).contains("Clearing the chat failed for group g: chatUnavailable"))
     }
 
-    /// A terms refusal is one the room expects: a warning, never an error.
+    /// A refusal the room expects (too many requests) is a warning, never an error.
     @Test func aRefusedClearIsAWarningNotAnError() async {
         await seed(group)
-        harness.chat.clearError = AppError.termsRequired
+        harness.chat.clearError = AppError.rateLimited(retryAfter: nil)
 
         #expect(await harness.clearer.clear(group) == nil)
 
-        #expect(harness.chatLogs(.warning).filter { $0 == "Clearing the chat failed for group g: termsRequired" }.count == 1)
+        let refusal = "Clearing the chat failed for group g: rateLimited"
+        #expect(harness.chatLogs(.warning).filter { $0.hasPrefix(refusal) }.count == 1)
         #expect(harness.chatLogs(.error).isEmpty)
     }
 

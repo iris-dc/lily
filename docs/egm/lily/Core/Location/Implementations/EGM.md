@@ -132,3 +132,23 @@ upstream request and a recent result is reused; `CoreLocationUpdateSource` reduc
   is the locale handed and its location the spot. Not pinned: that `localityName` hands `AppLocale.locale`
   (no test reaches MapKit), and what MapKit answers for a preferred locale off a device; the mock names every
   spot "Berlin" in every language. No run and no numbers are recorded here.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `CoreLocationGeocoder.coordinate(for:near:)` and its private `isUsable(_:near:)` are removed
+  [`lily/Core/Location/Implementations/CoreLocationGeocoder.swift:CoreLocationGeocoder`];
+  `MockGeocodingService.coordinate(for:near:)` is removed and `static func spot(named:) -> Coordinate` keeps the
+  deterministic spot its suggestions stand on
+  [`lily/Core/Location/Implementations/MockGeocodingService.swift:MockGeocodingService.spot(named:)`].
+- Invariants: no `MKGeocodingRequest(addressString:)` is made any more; reverse lookups, the locality and the
+  type-ahead are as described above.
+- Side Effects: one kind of network request fewer (the forward geocode).
+- Verification: `lilyTests/Location/PlaceSuggestionTests.swift` (written, not run).
+
+- **2026-12-26, the low bucket (T3).** `MockLocationService` is built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world. `MockGeocodingService` stays in every configuration: other areas' view models default to it. (Superseded 2026-12-26, the follow-up: it is debug-only too and nothing defaults to it; see the entry below.)
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `MockGeocodingService` is built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one. No view model defaults to it any more: `AppDependencies.init` and the five
+  view models that place something take `geocoder:` from their caller
+  [`lily/Core/Location/Implementations/MockGeocodingService.swift:MockGeocodingService`].

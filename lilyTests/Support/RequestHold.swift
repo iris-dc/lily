@@ -30,6 +30,12 @@ final class RequestHold {
         pending.forEach { $0.resume() }
         pending.removeAll()
     }
+
+    /// Lets the caller held longest through and goes on holding, so a test decides the order of the answers.
+    func releaseFirst() {
+        guard !pending.isEmpty else { return }
+        pending.removeFirst().resume()
+    }
 }
 
 /// A fake that parks its requests on one hold; the conformance supplies `holdsRequests` and `releaseRequests()`.

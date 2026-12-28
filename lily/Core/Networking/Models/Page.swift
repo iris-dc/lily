@@ -23,3 +23,21 @@ nonisolated struct Page<Item: Codable & Hashable & Sendable>: Codable, Hashable,
                   nextCursor: try container.decodeIfPresent(String.self, forKey: .nextCursor))
     }
 }
+
+/// A list a backend answers bare (`[row, ...]`, from before the list was paged) or as a page (`{items, nextCursor}`):
+/// either decodes, a bare list as the one page with nothing after it. The rows are read one by one in both shapes.
+nonisolated struct PageOrList<Item: Codable & Hashable & Sendable>: Decodable, Sendable {
+    let page: Page<Item>
+
+    init(page: Page<Item>) {
+        self.page = page
+    }
+
+    init(from decoder: any Decoder) throws {
+        if (try? decoder.unkeyedContainer()) != nil {
+            page = Page(items: try LossyRows<Item>(from: decoder).rows)
+        } else {
+            page = try Page(from: decoder)
+        }
+    }
+}

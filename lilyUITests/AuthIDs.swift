@@ -21,4 +21,7 @@ enum AuthIDs {
     static let stalledCode = "999999"
     /// An address whose account is confirmed.
     static let takenEmail = "taken@example.com"
+    /// An address whose account is switched off, and the address its popup names for an appeal.
+    static let disabledEmail = "suspended@example.com"
+    static let supportEmail = "support@iskra.red"
 }

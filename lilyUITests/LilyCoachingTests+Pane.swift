@@ -42,7 +42,7 @@ enum MockCoachWeek {
 
 /// The Coaching pane as it reads top-down, against the mock coach's world: two requests waiting, a pack asked for
 /// and a new time a client proposed, a confirmed session next Saturday, another the week after next, and none
-/// today. A test in an extension is discovered only when `@objc`.
+/// today.
 extension LilyCoachingTests {
     /// What needs the coach comes first: "To answer" with its count over the requests, the pack Piotr asks for
     /// and, under them, the new time Felix proposed; then "Today", the three chips, the week in one line and the

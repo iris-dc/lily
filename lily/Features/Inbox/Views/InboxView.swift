@@ -4,6 +4,7 @@ import SwiftUI
 /// oldest item while a page before exists, and the empty state for a quiet inbox. The cards the store holds are
 /// drawn at once; a first page still on its way leaves the screen bare, and what it brings (the cards, the empty or
 /// the failed state) fades in. Opening it marks everything read, and so does an item that lands while it is open.
+/// An invite card's menu raises the report sheet for its sender, or the centered confirmation of a block.
 /// On a compact width the tab bar hides while it is open, as in a room; on a regular width it sits in the Chats
 /// split view's detail under the tabs' top bar.
 struct InboxView: View {
@@ -19,9 +20,10 @@ struct InboxView: View {
     }
 
     var body: some View {
+        @Bindable var viewModel = viewModel
         // Read once: every read builds the timeline again.
         let state = viewModel.listState
-        ContentScreen {
+        return ContentScreen {
             list(in: state)
                 .overlay { placeholder(for: state).arrivalFade(on: state) }
                 // The newest cards stand at the list's end, on the bottom safe area.
@@ -32,6 +34,18 @@ struct InboxView: View {
         .hidesTabBarOnCompact()
         .task { await viewModel.appear() }
         .onChange(of: viewModel.newestID) { Task { await viewModel.noteNewItems() } }
+        .sheet(item: $viewModel.reporting) { target in
+            if let report = viewModel.reportViewModel(for: target) {
+                ReportSheet(viewModel: report, errorCenter: viewModel.errorCenter)
+            }
+        }
+        .alert(item: $viewModel.blocking,
+               title: { AppBranding.Moderation.blockConfirmationTitle(name: $0.name) },
+               actions: { sender in
+                   Button(AppBranding.Moderation.block, role: .destructive) { Task { await viewModel.block(sender) } }
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { _ in Text(AppBranding.Moderation.blockConfirmationMessage) })
     }
 
     private func list(in state: ListState) -> some View {
@@ -95,9 +109,11 @@ struct InboxView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         InboxView(viewModel: dependencies.makeInboxViewModel())
     }
 }
+#endif

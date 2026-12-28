@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rooms of the tournament mock: a tournament's room is a group of kind `tournament` under the tournament's id,
 /// owned by its organiser, which players enter and leave through the tournament's entries, never through the group
 /// routes. The fixtures ship two (`MockTournamentFixtures.rooms`); a created tournament registers its own here.
@@ -37,6 +38,15 @@ extension MockGroupRepository {
         logger.info(.groups, "Joined room \(id) (tournament entry)")
     }
 
+    /// The caller is out of the private group a private tournament is hosted in: its room is not there for them
+    /// any more, whatever they were in it (the backend's room guard refuses its organiser and a player of a
+    /// started tournament alike, whose rows stay).
+    func shutRoom(id: String) {
+        guard let group = find(id), group.isMember else { return }
+        store(group.updatingMembership(nil, memberCount: group.memberCount))
+        logger.info(.groups, "Room \(id) is closed to the caller (its tournament's group was left)")
+    }
+
     /// A player left the tournament: the caller (`nil`) loses their membership unless they organise it; another
     /// player leaves the roster. The room's epoch follows the tournament's through the `syncRoom` every departure
     /// ends with, so nothing rotates here.
@@ -51,3 +61,4 @@ extension MockGroupRepository {
         }
     }
 }
+#endif

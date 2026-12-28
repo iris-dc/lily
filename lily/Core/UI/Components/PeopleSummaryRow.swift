@@ -61,6 +61,7 @@ struct PeopleSummaryRow<Destination: Hashable>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -75,3 +76,4 @@ struct PeopleSummaryRow<Destination: Hashable>: View {
         }
     }
 }
+#endif

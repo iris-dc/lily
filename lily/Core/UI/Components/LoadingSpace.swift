@@ -13,6 +13,8 @@ struct LoadingSpace: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen { LoadingSpace() }
 }
+#endif

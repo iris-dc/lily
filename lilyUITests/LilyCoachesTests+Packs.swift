@@ -26,8 +26,7 @@ enum PlayerPackIDs {
     static let sessionLine = "From\u{00A0}your\u{00A0}pack\u{00A0}of\u{00A0}5"
 }
 
-/// An offer's packs on a coach's page and the sheet that asks for one, against the mock world. A test in an
-/// extension is discovered only when `@objc`.
+/// An offer's packs on a coach's page and the sheet that asks for one, against the mock world.
 extension LilyCoachesTests {
     /// Marta's private lesson lists its packs under its price, each with what it saves. A signed-in player taps
     /// the pack of ten: "Get a pack" names the coach, what is asked for and the three things to know, "Ask for

@@ -50,8 +50,10 @@ struct ErrorPopupDelayTests {
     }
 
     /// The longest popup of the app, a new password that had no answer in time, ends on what to do next: read
-    /// off its pictures in Russian and in Spanish, it needs eight seconds to be read to that sentence.
-    @Test(arguments: [AppLanguage.russian, .spanish])
+    /// off its pictures in Russian and in Spanish, it needs eight seconds to be read to that sentence. Held in
+    /// every language: the Polish is the shortest, 24 words, and stands at the eight seconds exactly, so one
+    /// word cut from it would bring it under.
+    @Test(arguments: AppLanguage.allCases)
     func theResetDeadlineMessageStaysLongEnoughToBeReadToItsEnd(language: AppLanguage) throws {
         let center = ErrorCenter(logger: SpyLogger())
         let message = message(for: .recovery(.resetUnanswered), in: language)
@@ -59,6 +61,7 @@ struct ErrorPopupDelayTests {
         let delay = try #require(center.autoDismissDelay(for: presented(message)))
 
         #expect(delay >= .seconds(8) && delay <= ceiling, "\(language.code): \(message.wordCount) words stay \(delay)")
+        if language == .polish { #expect(message.wordCount == 24 && delay == .seconds(8)) }
     }
 
     @Test func theCeilingHoldsWhateverTheWords() {

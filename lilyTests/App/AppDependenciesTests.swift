@@ -63,7 +63,7 @@ struct AppDependenciesTests {
         #expect(remote.groupRepository is RemoteGroupRepository)
         #expect(remote.meRepository is RemoteMeRepository)
         #expect(remote.moderationRepository is RemoteModerationRepository)
-        #expect(AppDependencies.makeMock().groupRepository is MockGroupRepository)
+        #expect(makePreviewDependencies().groupRepository is MockGroupRepository)
     }
 
     /// The stores hold a user's data for the app's lifetime, so a sign-out must reach them.
@@ -71,8 +71,8 @@ struct AppDependenciesTests {
         let dependencies = await makeSignedInMockDependencies()
         await dependencies.myGroups.reload()
         await dependencies.me.loadIfNeeded()
-        #expect(dependencies.myGroups.groups.count == 14 && dependencies.me.account != nil,
-                "the fixtures' rooms, the past games' and the group chat included")
+        #expect(dependencies.myGroups.groups.count == 13 && dependencies.me.account != nil,
+                "the fixtures' rooms, the two past games' of the last thirty days and the group chat included")
 
         await dependencies.sessionController.signOut()
 
@@ -168,7 +168,7 @@ struct AppDependenciesTests {
     @Test func mockEventsSelectTheNoOpRecorderAndTheDefaultTheRemoteOne() {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         #expect(mocked.interactionRecorder is NoOpInteractionRecorder)
-        #expect(AppDependencies.makeMock().interactionRecorder is NoOpInteractionRecorder)
+        #expect(makePreviewDependencies().interactionRecorder is NoOpInteractionRecorder)
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.interactionRecorder is RemoteInteractionRecorder)
     }
@@ -203,7 +203,7 @@ struct AppDependenciesTests {
     }
 
     @Test func makeMockNeverTouchesTheNetwork() {
-        let mock = AppDependencies.makeMock()
+        let mock = makePreviewDependencies()
         #expect(mock.eventRepository is MockEventRepository)
         #expect(mock.profileRepository is MockProfileRepository)
     }
@@ -223,7 +223,7 @@ struct AppDependenciesTests {
     /// Lists without a filter button (Home, a group's games) must never hide a game, however far away; Explore
     /// starts from the default filter.
     @Test func myEventsAndGroupListsStartFromEverythingAndExploreFromTheDefaults() {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
         #expect(dependencies.makeEventListViewModel(scope: .joined).filter == .everything)
         #expect(dependencies.makeEventListViewModel(scope: .group(id: MockGroupFixtures.kickersID)).filter == .everything)
         #expect(dependencies.makeEventListViewModel(scope: .upcoming).filter == EventFilter())

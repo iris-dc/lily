@@ -79,18 +79,19 @@ struct SessionPageInviteTests {
         #expect(repository.approvedIDs == ["request"] && repository.approvalMessages == [nil])
     }
 
-    /// The word filter refused the message: the popup says why, nothing is approved, and the sheet stays for
-    /// another wording.
-    @Test func aRefusedMessageKeepsTheSheetForAnotherTry() async {
+    /// An approval refused for a reason that says nothing of the request (one write too many): the popup says
+    /// why, nothing is approved, and the sheet stays with the message for another try.
+    @Test func aRefusedApprovalKeepsTheSheetForAnotherTry() async {
         let viewModel = await makeCoachPageAskingToApprove()
-        repository.writeError = AppError.contentRejected
+        let refusal = AppError.rateLimited(retryAfter: 60)
+        repository.writeError = refusal
 
         let refused = await viewModel.approve(message: Self.message)
-        #expect(!refused && viewModel.inviting != nil && harness.presentedError == .contentRejected)
+        #expect(!refused && viewModel.inviting != nil && harness.presentedError == refusal)
         #expect(viewModel.offersAnswer && viewModel.booking?.status == .pending)
 
         repository.writeError = nil
-        let landed = await viewModel.approve(message: "Kinder words")
+        let landed = await viewModel.approve(message: Self.message)
         #expect(landed && viewModel.inviting == nil && viewModel.booking?.status == .approved)
     }
 

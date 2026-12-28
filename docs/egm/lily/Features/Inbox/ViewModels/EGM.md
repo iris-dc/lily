@@ -53,9 +53,9 @@ for it.
   `pane(for pack: PackNoticePayload) -> CoachesSegment`
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
   `openLabel(for pack: PackNoticePayload) -> String`
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openLabel]` and
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openLabel]` and
   `openPack(for item: InboxItem) async`
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`. `openingItemID` is also the
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openPack]`. `openingItemID` is also the
   pack notice being opened.
 - Private: `answer(_:verb:wanting:_:)`, `noteLanded(_:of:)`, `syncRoom(forEvent:)` (2026-11-15;
   `syncRoom(forEvent:while:)` since 2026-12-18, the fixes before the merge),
@@ -83,6 +83,14 @@ for it.
   `eventChanges`, `tryAgainDelay`, and `syncRoom(forEvent eventID: String, while isStillTheirs: () -> Bool) async`,
   which gained its second parameter `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:syncRoom]`.
+- Since 2026-12-25: `InboxViewModel.statusCaption(for:)`
+  [`lily/Features/Inbox/ViewModels/InboxViewModel+Verdicts.swift:InboxViewModel.statusCaption`].
+
+- **2026-12-26** (LD-03). `InboxViewModel.init` takes `blocks: BlockListStore? = nil` and
+  `makeReport: ((ReportTarget) -> ReportViewModel?)? = nil` after `logger`; `reporting: ReportTarget?`,
+  `blocking: InviteSender?`; `canModerate(_:)`, `canBlock(_:)`, `askToReport(_:)`, `askToBlock(_:)`,
+  `reportViewModel(for:)`, `block(_:) async`
+  [`lily/Features/Inbox/ViewModels/InboxViewModel+Moderation.swift:InboxViewModel.block(_:)`].
 
 ## Invariants
 
@@ -128,7 +136,7 @@ for it.
   neither the group nor that popup is for anyone but the caller who tapped, and a game fetched for a reminder opens
   only for them; the entry of that date) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openEvent]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openTournament]`,
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openGroup]`.
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:openGroup]`.
 - `openBooking(for:)` (2026-12-07) runs only for an item with a `booking` payload and one at a time
   (`openingItemID`, the same gate as `openEvent` and `openGroup`). It fetches nothing and reports nothing itself:
   it hands a role and the payload's `bookingId` to the injected `BookingNoticeOpening`
@@ -139,7 +147,7 @@ for it.
   2026-12-12 (Phase 3), the caller's own side of the booking, `booking.side(of: identity.currentUserID)`
   (`lily/Features/Inbox/Models/BookingNoticePayload.swift:side`); until then it was the payload's `recipientRole`,
   the side the notice was written for
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`. In a build with
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:openBooking]`. In a build with
   `AppConfig.FeatureFlags.coaches` off no row is a booking notice (`rows` goes through `InboxTimeline.rows`, which
   asks `InboxItem.isVisible`), and the opener itself opens nothing when the Coaches tab is not shown (a warning,
   `lily/Features/Coaches/Services/BookingNoticeOpener.swift:open`).
@@ -157,7 +165,7 @@ for it.
   told for every kind: the model calls the three-argument `open(for:bookingID:from:)`, which is
   `tellingTheLists: true` (`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:open`: a notice is news
   of its booking), so the opener marks everything of coaches stale before the landing; the model records no
-  change itself `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
+  change itself `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:openBooking]`.
 - `openPack(for:)` (2026-12-12, Phase 4) runs only for an item with a `pack` payload and one at a time: while
   any item is being opened (`openingItemID`) a second tap is dropped, and the id is cleared when the opener
   returns. It hands the opener the reader's side, `pack.side(of: identity.currentUserID)` (the side the notice
@@ -166,7 +174,7 @@ for it.
   through the three-argument `open(for:packID:from:)`, which is `tellingTheLists: true`: a notice is news of
   its pack, so the opener marks everything of coaches stale before the landing. The model fetches nothing,
   records no change itself, reports nothing to the popup and logs nothing; a kind without its payload opens
-  nothing `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`.
+  nothing `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openPack]`.
 - Where a pack's notice lands is the opener's to settle, not the model's (2026-12-12, Phase 4): the pane's
   root, Coaching for the coach's side while the caller is a coach, My sessions for everyone else and for a
   side this build cannot name (`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener`,
@@ -179,7 +187,7 @@ for it.
   "Open my coaching" exactly when the landing would show Coaching and "Open my sessions" otherwise, and follows
   the caller's coach as the store holds it at the moment the card is drawn
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openLabel]`.
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openLabel]`.
 - Main-actor isolated by the target's default.
 - `accept` (2026-12-18, the fixes before the merge) is the word of the caller who tapped. The place is taken before
   the request (`places.stand()`) and `places.isStillCaller(at:orDrop:)` is asked, naming "The acceptance of invite
@@ -203,6 +211,20 @@ for it.
   for the caller who tapped (`lily/Features/Events/Services/EventOpener.swift:open`); `openBooking(for:)` and
   `openPack(for:)` hand on to the notices' opener, which checks the landing it makes after a wait
   (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`); `openTournament(for:)` waits for nothing.
+- An invite the backend no longer honours (2026-12-25). An accept answered `.inviteExpired`, or an event invite's
+  accept answered the group's `BANNED` (restated as `.eventRemoval(.removedByHost)`; a group invite's `BANNED`
+  keeps its meaning), shows its popup, is a verdict like `.inviteNotPending` (no retry is offered) and notes
+  the item refused in the store. `statusCaption(for:)` reads `AppBranding.Inbox.expired` for a pending invite so
+  noted and the invite's own caption otherwise.
+
+- **2026-12-26.** `canModerate` holds for a signed-in caller, with the block list and the report factory wired, about
+  a sender who is not the caller; `canBlock` also needs the sender not blocked yet. `block` calls
+  `BlockListStore.block`, then `InboxStore.dropItems(of:)`, one info line and `InboxStore.reload()`; a refusal
+  is reported to the popup, logged at warning for a full block list or a rate limit and at error otherwise,
+  and drops nothing; a cancellation is quiet
+  [`lily/Features/Inbox/ViewModels/InboxViewModel+Moderation.swift:InboxViewModel.block(_:)`].
+- **2026-12-26.** A tournament invite's accept refused as `BANNED` is `.tournamentRemoval(.byOrganizer)`, which ends
+  the invite: its card reads expired [`lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel`].
 
 ## Side Effects
 
@@ -211,7 +233,7 @@ for it.
 - `myGroups.add(group)` and `myGroups.reload()` (an accept's, and `openGroup`'s for a group not yet held);
   `groupRepository.group(id:)` and `myGroups.add(room)` on an accepted event invite's `syncRoom` (2026-11-15);
   `tournamentChanges.recordChange()`; `eventChanges.recordChange()` (2026-11-15) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`,
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openGroup]`.
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:openGroup]`.
 - Navigation: `navigation.open(chat:)`, `navigation.open(tournament:)`, `navigation.open(event:)` (an accepted event
   invite, 2026-11-15), `navigation.open(group:)` (an ownership
   notice), `navigation.openInChat(_:)` (a match
@@ -223,13 +245,13 @@ for it.
   counter's bump and the log line are the opener's ([Coaches Services](../../Coaches/Services/EGM.md)), none are
   this model's. Since 2026-12-12 (Phase 3) the tap first reads `identity.currentUserID` to pick the role (a
   property read, no network); the four new kinds bring no log line of this model's
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:openBooking]`.
 - `packNotices.open(for:packID:from:)` on a pack notice's tap (2026-12-12, Phase 4), after one read of
   `identity.currentUserID`: the navigation, the bump of the coach-changes counter, the read of the caller's own
   coach and the log lines are the opener's ([Coaches Services](../../Coaches/Services/EGM.md)), none are this
   model's. `pane(for:)` and `openLabel(for:)` read the identity and ask the opener's `pane(for:)`, which reads
   the own-coach store's `isCoach`; nothing is requested, written or logged for them
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`.
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openPack]`.
 - `errorCenter.report(failure)` for every failed answer the read-back did not find landed
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:answer]`.
 - Logging under `.inbox`: info on an accept (group, or tournament with its entry), a decline, a reminder opening a
@@ -251,6 +273,9 @@ for it.
   `myGroups.reload()` that is out by then is Mine's own, whose loader drops an answer for a caller who left
   (`lily/Core/Changes/StoreLoader.swift`) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openGroup]`.
+
+- **2026-12-26.** Network: `PUT` of a block through `BlockListStore.block(userID:)`, then the inbox's newest page
+  [`lily/Features/Inbox/ViewModels/InboxViewModel+Moderation.swift:InboxViewModel.block(_:)`].
 
 ## Verification
 
@@ -336,3 +361,9 @@ for it.
   game opener a reminder goes through. The suites named above build the model with a place keeper. Not pinned by a
   test: an accept that fails after the caller's session (the read-back and the popup are not guarded). The gate:
   the merge gate of 2026-12-18.
+- 2026-12-25: `lilyTests/Inbox/InboxViewModelVerdictTests.swift`.
+
+- **2026-12-26**: `lilyTests/Inbox/InboxViewModelModerationTests.swift` (6:
+  `theMenuIsOfferedAboutSomebodyElseToASignedInCaller`, `aScreenWithoutTheBlockListOffersNoMenu`,
+  `askingRaisesTheSheetForThePersonAndTheAlertForTheSender`, `blockingAnInviterDropsTheirCards`,
+  `theCardsLeaveBeforeTheReloadAnswers`, `aRefusedBlockReachesThePopupAndKeepsTheCards`).

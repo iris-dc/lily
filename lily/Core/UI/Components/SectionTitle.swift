@@ -22,6 +22,7 @@ extension SectionTitle where Trailing == EmptyView {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack {
@@ -30,3 +31,4 @@ extension SectionTitle where Trailing == EmptyView {
         }
     }
 }
+#endif

@@ -45,3 +45,8 @@ are synchronous on purpose (a few kilobytes, read once when the list is built an
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Changes`).
+
+- **2026-12-26, the low bucket (T3).** `FileListSnapshotStore` asks the file system by `URL.diskPath` (the path
+  not percent-encoded), so the format sweep and the session's clear work under a path with a space or a letter
+  outside ASCII [`lily/Core/Changes/Implementations/FileListSnapshotStore.swift:FileListSnapshotStore`]. Test
+  (unrun): `ListSnapshotStoreTests.theSessionEndingClearsADirectoryWhosePathNeedsEncoding`.

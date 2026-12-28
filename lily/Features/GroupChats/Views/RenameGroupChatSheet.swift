@@ -47,9 +47,11 @@ private struct RenameGroupChatForm: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     RenameGroupChatSheet(viewModel: dependencies.makeRenameGroupChatViewModel(
         for: MockGroupChatFixtures.fridayPadel(now: .now)) { _ in },
                          errorCenter: dependencies.errorCenter)
 }
+#endif

@@ -72,6 +72,7 @@ struct CoachOfferControl: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let lesson = CoachOffer(id: "a", name: "Private lesson", minutes: 60, price: nil)
     let extended = CoachOffer(id: "b", name: "Extended session", minutes: 90, price: nil)
@@ -83,3 +84,4 @@ struct CoachOfferControl: View {
         .padding()
     }
 }
+#endif

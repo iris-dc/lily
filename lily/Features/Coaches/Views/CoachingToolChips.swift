@@ -51,13 +51,6 @@ struct CoachingToolChips<Share: View>: View {
     }
 }
 
-extension CoachingToolChips where Share == EmptyView {
-    /// The three alone.
-    init() {
-        self.init { EmptyView() }
-    }
-}
-
 /// A tool chip's face: a small glyph and a word in ink on the app's glass, chip-sized, with a full control's hit
 /// area around it. The word sets the chip's height, so the chips are one height whatever their glyphs.
 struct CoachingToolChipLabel: View {
@@ -74,10 +67,12 @@ struct CoachingToolChipLabel: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
-            CoachingToolChips()
+            CoachingToolChips { EmptyView() }
         }
     }
 }
+#endif

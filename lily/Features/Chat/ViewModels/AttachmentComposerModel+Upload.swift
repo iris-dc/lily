@@ -1,8 +1,9 @@
 import Foundation
 
 /// One attachment's way through the pipeline, holding the collaborators and the owner weakly so that no suspended
-/// prepare, ticket, slot wait or PUT keeps the model alive. The owner is resolved only for the state writes; what
-/// answers once it is gone is dropped and its files deleted.
+/// prepare, ticket, slot wait or PUT keeps the model alive. Both steps run a few at a time (`preparations`,
+/// `slots`). The owner is resolved only for the state writes; what answers once it is gone is dropped and its
+/// files deleted.
 extension AttachmentComposerModel {
     struct AttachmentWork {
         let id: String
@@ -12,6 +13,7 @@ extension AttachmentComposerModel {
         let repository: any ChatRepository
         let uploader: any AttachmentUploader
         let slots: SlotGate
+        let preparations: SlotGate
         let logger: any Logging
         weak var owner: AttachmentComposerModel?
 
@@ -53,12 +55,15 @@ extension AttachmentComposerModel {
             }
         }
 
-        /// The picker's movie copy (`MediaSource.ownedFile`) is removed once the preparer is done with it, whatever the
-        /// outcome.
+        /// One of the few preparations that run at a time. The picker's movie copy (`MediaSource.ownedFile`) is
+        /// removed once the preparer is done with it, whatever the outcome, a slot cancelled while it waited
+        /// included.
         private func prepared(from source: MediaSource) async throws -> AttachmentDraft {
             defer {
                 if let owned = source.ownedFile { try? FileManager.default.removeItem(at: owned) }
             }
+            try await preparations.acquire()
+            defer { preparations.release() }
             return switch source {
             case .image(let data): try await preparer.prepareImage(data, id: id, caps: caps)
             case .video(let url): try await preparer.prepareVideo(at: url, id: id, caps: caps)
@@ -75,6 +80,7 @@ extension AttachmentComposerModel {
                        repository: repository,
                        uploader: uploader,
                        slots: slots,
+                       preparations: preparations,
                        logger: logger,
                        owner: self)
     }

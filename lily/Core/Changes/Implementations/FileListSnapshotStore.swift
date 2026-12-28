@@ -23,7 +23,7 @@ final class FileListSnapshotStore: ListSnapshotStore {
     /// Snapshots an older build wrote mean something else (`AppConfig.Lists.snapshotFormat`): the directory goes, so
     /// no list starts from them.
     private func sweepAnotherFormat() {
-        guard FileManager.default.fileExists(atPath: directory.path()) else { return }
+        guard FileManager.default.fileExists(atPath: directory.diskPath) else { return }
         let found = try? String(contentsOf: formatMarker, encoding: .utf8)
         guard found != String(AppConfig.Lists.snapshotFormat) else { return }
         logger.info(.cache, "List snapshots of format \(found ?? "none") swept for format \(AppConfig.Lists.snapshotFormat)")
@@ -100,7 +100,7 @@ final class FileListSnapshotStore: ListSnapshotStore {
     /// The directory with its format marker, made on the way; a sweep takes both, so the marker is written again.
     private func prepareDirectory() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        if !FileManager.default.fileExists(atPath: formatMarker.path()) {
+        if !FileManager.default.fileExists(atPath: formatMarker.diskPath) {
             try String(AppConfig.Lists.snapshotFormat).write(to: formatMarker, atomically: true, encoding: .utf8)
         }
     }

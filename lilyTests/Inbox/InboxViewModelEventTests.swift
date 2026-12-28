@@ -81,6 +81,22 @@ struct InboxViewModelEventTests {
         #expect(harness.navigation.homePath.isEmpty)
     }
 
+    /// A game withheld while its host is suspended answers the accept as not found. The popup says the game is
+    /// not available; the card keeps its buttons, since the invite stands again once the game is back; nothing
+    /// opens and no list is told.
+    @Test func anInviteIntoAGameThatIsNotThereForTheCallerIsRefusedAndStays() async {
+        let viewModel = await harness.openInbox([invite])
+        harness.inboxRepository.acceptError = AppError.eventNotFound
+
+        await viewModel.accept(invite)
+
+        #expect(harness.presentedError == .eventNotFound)
+        #expect(ErrorMessageMapper.message(for: .eventNotFound)
+                == ErrorMessage(title: "Event not found", body: "This event is no longer available."))
+        #expect(harness.inbox.items.first?.eventInvite?.status == .pending && !viewModel.isBusy(invite))
+        #expect(harness.eventChanges.version == 0 && harness.navigation.homePath.isEmpty)
+    }
+
     @Test func decliningMarksItDeclinedAndOpensNothing() async {
         let viewModel = await harness.openInbox([invite])
 

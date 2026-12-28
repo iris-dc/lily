@@ -165,7 +165,7 @@ struct SessionsAgendaTests {
 
     @Test func aDeletedCoachIsShownAsTheDeletedUser() {
         #expect(booking("a").shownCoachName == "Marta Kowalska")
-        let gone = Booking.fixture(coach: .fixture(deleted: true))
+        let gone = Booking.fixture().withCoachGone()
         #expect(gone.shownCoachName == AppBranding.DeletedUser.name)
     }
 }

@@ -77,6 +77,20 @@ struct ListSnapshotStoreTests {
         #expect(logger.messages(in: .cache).filter { $0.contains("List snapshots cleared") }.count == 1)
     }
 
+    /// A container's path may hold a space or a letter outside ASCII (a simulator under such an account): the
+    /// clear still takes the directory, and does not only say so.
+    @Test func theSessionEndingClearsADirectoryWhosePathNeedsEncoding() {
+        let odd = FileManager.default.temporaryDirectory.appending(path: "List Snapshots ö-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: odd) }
+        let store = FileListSnapshotStore(directory: odd, logger: logger)
+        store.save(events, for: key)
+        #expect(FileManager.default.fileExists(atPath: odd.path(percentEncoded: false)))
+
+        store.sessionDidEnd()
+
+        #expect(!FileManager.default.fileExists(atPath: odd.path(percentEncoded: false)))
+    }
+
     /// A build that reads the snapshots differently sweeps what an older one wrote (`AppConfig.Lists.snapshotFormat`),
     /// marker or none; the current format's are kept, and a save writes the marker again.
     @Test func snapshotsOfAnotherFormatAreSweptWhenTheStoreStarts() throws {

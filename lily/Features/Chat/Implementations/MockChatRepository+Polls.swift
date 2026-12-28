@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Polls and pins as the backend rules them: a vote replaces the caller's choice and moves the room's poll revision, an
 /// anonymous poll keeps its voters, a pin needs an admin outside a conversation, refuses a system row or a deleted
 /// message and posts the note Laurel posts, an unpin posts nothing.
@@ -34,14 +35,30 @@ extension MockChatRepository {
         let caller = PollVoters.Voter(userId: callerID, name: callerName)
         let fixture = pollVoters[messageID] ?? [:]
         return PollVoters(options: poll.options.map { option in
-            let voters = (fixture[option.id] ?? []) + (poll.myVotes.contains(option.id) ? [caller] : [])
+            let voters = (fixture[option.id] ?? []).map(standing) + (poll.myVotes.contains(option.id) ? [caller] : [])
             return PollVoters.Option(id: option.id, voters: voters)
         })
     }
 
+    /// Like the backend: a voter whose account is gone (here: somebody no roster names any more) is answered
+    /// under the placeholder name, never under the one they voted with.
+    private func standing(_ voter: PollVoters.Voter) -> PollVoters.Voter {
+        guard groups.displayName(ofUser: voter.userId) == nil else { return voter }
+        return PollVoters.Voter(userId: voter.userId, name: AppConfig.DisplayName.backendDefault)
+    }
+
+    /// The room's pins as the backend answers them. A pin does not outlive its message, which is gone
+    /// `messageLifetime` after it was sent: such a pin is answered to nobody, counts for nothing against the cap
+    /// and is left out of the list the next pin writes.
+    func standingPins(in groupID: String) -> [PinnedMessage] {
+        let horizon = now().addingTimeInterval(-AppConfig.Chat.Pins.messageLifetime)
+        let sentAt = Dictionary((rooms[groupID] ?? []).map { ($0.id, $0.sentAt) }, uniquingKeysWith: { first, _ in first })
+        return (pins[groupID] ?? []).filter { pin in sentAt[pin.messageId].map { $0 > horizon } ?? true }
+    }
+
     func pin(groupID: String, messageID: String) async throws -> PinList {
         let (group, message) = try await pinTarget(groupID: groupID, messageID: messageID)
-        let current = pins[groupID] ?? []
+        let current = standingPins(in: groupID)
         guard !current.contains(where: { $0.messageId == messageID }) else {
             return PinList(pins: current, channelEpoch: group.channelEpoch)
         }
@@ -63,7 +80,7 @@ extension MockChatRepository {
     func unpin(groupID: String, messageID: String) async throws -> PinList {
         let (group, _) = try await room(groupID)
         try requirePinRights(in: group)
-        pins[groupID]?.removeAll { $0.messageId == messageID }
+        pins[groupID] = standingPins(in: groupID).filter { $0.messageId != messageID }
         return PinList(pins: pins[groupID] ?? [], channelEpoch: group.channelEpoch)
     }
 
@@ -102,3 +119,4 @@ extension MockChatRepository {
         rooms[groupID]?[index] = change(message)
     }
 }
+#endif

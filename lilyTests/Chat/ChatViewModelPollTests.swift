@@ -147,6 +147,28 @@ struct ChatViewModelPollTests {
         #expect(sent.poll == draft && sent.payload.text == nil && sent.payload.poll?.isAnonymous == false)
     }
 
+    /// The sheet has closed when the composer turns out shut: the poll stands as an unsent bubble, and Retry
+    /// sends it once the cooldown is over.
+    @Test func aPollSentDuringTheCooldownIsNotLost() async throws {
+        let (harness, viewModel) = await makeChat()
+        viewModel.draft.text = "too many"
+        harness.chat.sendErrors = [AppError.rateLimited(retryAfter: 20)]
+        await viewModel.send()
+        #expect(viewModel.isCoolingDown)
+        let draft = PollDraft(question: "Which court?", options: ["1", "3"])
+
+        await viewModel.sendPoll(draft)
+
+        let bubble = try #require(viewModel.pending.last)
+        #expect(bubble.poll == draft && bubble.hasFailed && bubble.canRetry, "kept with Retry, not dropped with its sheet")
+        #expect(harness.chat.sentDrafts.count == 1, "nothing goes out while the composer is shut")
+        #expect(harness.chatLogs(.info).filter { $0.contains("kept unsent in group g") }.count == 1)
+
+        harness.clock.advance(by: 21)
+        await viewModel.retry(bubble)
+        #expect(harness.chat.sentDrafts.last?.poll == draft && viewModel.pending.count == 1, "the first line still waits")
+    }
+
     @Test func pollsAreForGroupChatsOnly() async {
         let (_, inGroup) = await makeChat()
         let (harness, inConversation) = await makeChat(.conversationFixture(id: "c"))

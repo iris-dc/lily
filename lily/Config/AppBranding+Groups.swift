@@ -22,7 +22,8 @@ nonisolated extension AppBranding {
         static var unavailable: String { localized("This group is no longer available") }
         static var discoverEmptyTitle: String { localized("Nothing found") }
         static var discoverEmptyMessage: String { localized("Try another name or event type.") }
-        static var eventsEmptyTitle: String { localized("No events yet") }
+        static var discoverLookFurther: String { localized("Keep looking") }
+        static var eventsEmptyTitle: String { AppBranding.Home.noEventsTitle }
         static var eventsSection: String { AppBranding.Events.eventsSection }
         static var membersSection: String { localized("Members") }
         static var bannedSection: String { localized("Banned") }
@@ -143,13 +144,18 @@ nonisolated extension AppBranding {
             static var noMatchesMessage: String { localized("Try another name.") }
             static var loadFailedTitle: String { localized("Couldn't load people") }
 
-            /// Where the caller knows the person from: the shared group's name, or the shared game's title.
+            /// Where the caller knows the person from: the shared group's name, the shared game's title, or the
+            /// tournament they played in until its organiser took them out.
             static func viaGroup(_ name: String) -> String {
                 localized("In \(name)")
             }
 
             static func viaEvent(_ title: String) -> String {
                 localized("Played \(title)")
+            }
+
+            static func viaTournament(_ name: String) -> String {
+                localized("Played in \(name)")
             }
         }
     }

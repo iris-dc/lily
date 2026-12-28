@@ -13,6 +13,10 @@ final class InboxViewModel {
     /// The card whose destination is being opened (a reminder's game, a notice's group or pane); set by the
     /// `+Notices` file too.
     var openingItemID: String?
+    /// The person the report sheet is up for, and the invite sender the block confirmation asks about; set from
+    /// an invite card's menu (`+Moderation`).
+    var reporting: ReportTarget?
+    var blocking: InviteSender?
 
     private let repository: any InboxRepository
     private let opener: EventOpener
@@ -32,6 +36,9 @@ final class InboxViewModel {
     let navigation: AppNavigation
     let errorCenter: ErrorCenter
     let logger: any Logging
+    /// The caller's block list and the report sheet's factory; without them an invite card has no menu.
+    let blocks: BlockListStore?
+    let makeReport: ((ReportTarget) -> ReportViewModel?)?
     private let tryAgainDelay: Duration
     let now: () -> Date
 
@@ -49,8 +56,11 @@ final class InboxViewModel {
          navigation: AppNavigation,
          errorCenter: ErrorCenter,
          logger: any Logging,
+         blocks: BlockListStore? = nil,
+         makeReport: ((ReportTarget) -> ReportViewModel?)? = nil,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
          now: @escaping () -> Date = { .now }) {
+        (self.blocks, self.makeReport) = (blocks, makeReport)
         self.store = store
         self.repository = repository
         self.opener = opener
@@ -215,6 +225,7 @@ final class InboxViewModel {
             }
             let isVerdict = (failure as? AppError)?.isInviteVerdict == true
             logger.log(isVerdict ? .warning : .error, .inbox, "Invite \(item.id) \(verb) failed: \(failure)")
+            if (failure as? AppError)?.endsTheInvite == true { store.noteRefused(item.id) }
             errorCenter.report(failure)
         }
     }
@@ -242,16 +253,29 @@ final class InboxViewModel {
                    apply: { _ in })
     }
 
-    /// The inbox route answers the groups cap and the tournaments cap under one code; the card knows which it is.
+    /// The inbox route answers several things under one code, and the card knows which it is: the groups cap and
+    /// the tournaments cap, and a group's ban, a host's removal from their game and an organiser's from their
+    /// tournament.
     private static func restated(_ error: any Error, for item: InboxItem) -> any Error {
-        guard item.kind == .tournamentInvite, error as? AppError == .membershipLimitReached else { return error }
-        return AppError.tournamentMembershipLimit
+        switch (item.kind, error as? AppError) {
+        case (.tournamentInvite, .membershipLimitReached): AppError.tournamentMembershipLimit
+        case (.eventInvite, .bannedFromGroup): AppError.eventRemoval(.removedByHost)
+        case (.tournamentInvite, .bannedFromGroup): AppError.tournamentRemoval(.byOrganizer)
+        default: error
+        }
     }
 }
 
 private extension AppError {
     /// The backend's word on the invite itself: the card is stale and worth another look.
     var isInviteVerdict: Bool {
-        self == .inviteNotPending || self == .inviteExpired
+        self == .inviteNotPending || endsTheInvite
+    }
+
+    /// The invite cannot be accepted any more, although the backend may go on listing it as pending until its date:
+    /// its sender lost the right to invite or an admin withdrew it (`INVITE_EXPIRED`), or the host of the game or
+    /// the organiser of the tournament took the caller out since.
+    var endsTheInvite: Bool {
+        self == .inviteExpired || self == .eventRemoval(.removedByHost) || self == .tournamentRemoval(.byOrganizer)
     }
 }

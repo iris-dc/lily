@@ -1,7 +1,6 @@
 import XCTest
 
-/// The profile's row into coaching. In its own file because the class is at its length limit; a test declared in
-/// an extension is discovered by XCTest only when it is `@objc`.
+/// The profile's row into coaching. In its own file because the class is at its length limit.
 extension LilyProfileTests {
     /// The door into coaching that is always there: for a caller who is no coach the profile's row reads "Coach on
     /// iskra"; it lowers the sheet, shows the Coaches tab and starts the become-a-coach flow on its first page.

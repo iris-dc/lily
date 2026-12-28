@@ -51,10 +51,10 @@ final class HomeNextSessionViewModel {
     /// answers after the caller's session, which would wait on Home for whoever comes next, or after they moved
     /// on from the card: it would pull them back to Home and lower the sheet they opened. It stands in Chats.
     func message(_ booking: Booking) async {
-        let asked = places.stand()
-        guard asked.userID != nil,
-              let conversation = await messaging.conversation(for: booking, as: .booker),
-              places.stillStands(asked, orDrop: "The conversation about booking \(booking.id)") else { return }
-        navigation.openInHome(ChatDestination(group: conversation))
+        let what = "The conversation about booking \(booking.id)"
+        let conversation = await places.conversation(what, refusingGuests: true) {
+            await messaging.conversation(for: booking, as: .booker)
+        }
+        if let conversation { navigation.openInHome(ChatDestination(group: conversation)) }
     }
 }

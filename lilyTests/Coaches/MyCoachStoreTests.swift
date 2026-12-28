@@ -135,7 +135,8 @@ struct MyCoachStoreTests {
         repository.writeError = AppError.contentRejected
         #expect(await store.save(.fixture()) == .notStored)
         #expect(harness.errorCenter.current?.error == .contentRejected && store.coach?.headline == "Club coach for adults")
-        #expect(harness.logger.count(in: .coaches, at: .error, mentioning: "Saving the coach profile", "failed") == 1)
+        #expect(harness.logger.count(in: .coaches, at: .warning, mentioning: "Saving the coach profile", "failed") == 1)
+        #expect(harness.logger.count(in: .coaches, at: .error) == 0, "a refused text is no fault")
     }
 
     /// A save refused because a pack holds an offer leaves the coach as it was and marks everything of coaches

@@ -8,6 +8,8 @@ final class FakePremiumRepository: PremiumRepository, HoldsRequests {
     var stateResult: Result<PremiumState, AppError> = .success(.none)
     var claimResult: Result<PremiumState, AppError> = .success(.premium(until: PremiumSamples.later))
     var claimFailures: [AppError] = []
+    /// What a claim of one transaction is answered whatever else is scripted, by the transaction as signed.
+    var claimVerdicts: [String: AppError] = [:]
     let hold = RequestHold()
     private(set) var stateCount = 0
     private(set) var claims: [String] = []
@@ -21,6 +23,7 @@ final class FakePremiumRepository: PremiumRepository, HoldsRequests {
     func claim(signedTransaction: String) async throws -> PremiumState {
         claims.append(signedTransaction)
         try await hold.waitOrThrow()
+        if let verdict = claimVerdicts[signedTransaction] { throw verdict }
         if !claimFailures.isEmpty { throw claimFailures.removeFirst() }
         return try claimResult.get()
     }

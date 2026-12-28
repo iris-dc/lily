@@ -82,11 +82,11 @@ extension NewGroupChatViewModelTests {
         harness.repository.members = [.fixture(userId: "u-2"), .fixture(userId: "u-3")]
         viewModel.picker.toggle(ayse)
         viewModel.picker.toggle(noor)
-        chats.addResult = .failure(.userNotFound)
+        chats.addResult = .failure(.overtaken(.personOutOfReach))
         chats.candidatesResult = .success([marta, ayse, noor])
 
         await viewModel.submit()
-        #expect(!viewModel.isDone && harness.presentedError == .userNotFound && opened.values.isEmpty)
+        #expect(!viewModel.isDone && harness.presentedError == .overtaken(.personOutOfReach) && opened.values.isEmpty)
         #expect(harness.store.groups.map(\.id) == [clientID], "Chats lists the chat that exists")
         #expect(chats.candidateRequests.count == 2, "the people are read again")
 

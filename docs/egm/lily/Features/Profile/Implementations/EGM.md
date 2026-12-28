@@ -55,7 +55,7 @@ about the booking uses.
   with `interests` empty (the answer none), or absent (never answered) when the mock was built with `asksInterests`; a
   rename is stored as Laurel's `normalize` stores it (trimmed, the backend's default for a blank whatever the
   `startingName`, the first
-  `AppConfig.DisplayName.length.upperBound` code points); no word filter, since no mock has one
+  `AppConfig.DisplayName.length.upperBound` code points); the reserved names and the link rule are not mirrored
   `[lily/Features/Profile/Implementations/MockProfileRepository.swift:profile]`,
   `[lily/Features/Profile/Implementations/MockProfileRepository.swift:normalized]`; a bio is stored as Laurel's
   `normalizeBio` stores it (trimmed, nothing for a blank, the first `AppConfig.About.maxLength` code points), the name
@@ -220,3 +220,5 @@ about the booking uses.
   found, a repeat answering the profile as stored, the replaced photo's bytes gone, a removal twice),
   `aRenameKeepsThePhoto` and `aGuestIsRefused`. The remote's two fallbacks are pinned through the store
   (`aRefusalIsNotReadBack` and the lost-answer test, [State](../State/EGM.md)).
+
+- **2026-12-26, the low bucket (T3).** `MockProfileRepository` is built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world.

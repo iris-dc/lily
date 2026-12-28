@@ -23,7 +23,7 @@
 - **The Language and Currency cards take a tap anywhere (2026-10-26, on the user's "let me press Language or Currency anywhere on the button, not only on System"; the `Menu` this describes was superseded the same day by the popover entry below).** The cards held the menu in a `Picker(.menu)` (language) or a `Menu` (currency) at the trailing edge, so only the value was the button. `SettingsMenuRow` (`Features/Profile/Views`) now makes the whole `GlassCard` the menu's label (icon, title, the value in white, the chevrons in the accent; `.menuStyle(.button)` and `.buttonStyle(.plain)` so the label keeps its colours), with the `Picker` as the menu's items for their checkmarks; `LanguageRow` and `CurrencyRow` draw their value and items through it. Checked on an iPhone 17 Pro simulator: a tap 8 % into the Language card and one at 40 % of the Currency card open the menus; the cards' glass, edges and colours measured identical before and after; `LilyLanguageTests` and `LilyProfileTests` pass unchanged. Seen in passing, not changed: "NOK · Norwegian Krone" wraps to two lines in the currency menu, and the Contact card's glass is lighter than the two menu cards'.
 - **The settings cards drop their choices down as a popover (2026-10-26, later, on the user's "after I change a language and press the Language button again, the button jumps and blinks a bit", then "no, revert it, now it blinks all the time differently" to a first attempt).** Measured on recordings of the whole-card `Menu` (the state committed as 605a54b): every opening, before and after a pick, was identical; the jump and blink lived in every close without a pick, in every language, and were iOS morphing the menu's label into the menu and back: the card's slot empty for 8 to 11 frames, the card zooming back from about half size with a 3 to 4 pt overshoot, its text re-rasterising, then one frame redrawing the whole card about 14 frames later (the snapshot handing over to the live view). Two attempts kept the `Menu`: a transparent label of the card's size over a plain card read clean on the simulator but "blinks all the time differently" on the phone (reverted, e6c07b0 → 7047260), and the glass kept out of the label showed why: a `GlassCard` under a presented menu loses its material and comes back black until a later redraw (0.7 s once, 4.6 s another time), so on the phone the card under the menu was flashing. So `SettingsChoiceRow` (`Features/Profile/Views`, replacing `SettingsMenuRow`) is a plain `Button` whose label is the glass card, opening a `.popover` kept a popover on iPhone (`presentationCompactAdaptation(.popover)`, as the Explore filter's `FilterDropdownButton`) with the choices (`SettingsChoice<Value>`: value and title) as 44 pt rows on clear glass with `Symbols.chosen` on the current one; a pick or a tap outside closes it. The card is never a menu label, so nothing morphs: on the recording its rims sat on the same pixel rows through 306 frames of opening and closing, with a press highlight and the popover growing from its arrow over about 230 ms. A first cut used the filter's `DropdownPanel` (title and Done) opening downward: nine language rows under a 64 pt title row overflowed the cap, cut a row mid-glyph and lay over the floating tab bar; the list is now rows only, opens upward (`arrowEdge: .bottom`, where Profile has room; it covers the large title but the first letter, as a popover does), takes the card's width up to `dropdownMaxWidth` (measured with `onGeometryChange`; a first cut at the filter's 340 pt sat 15 pt inside the card on each side) and it shows `dropdownRows` (six) whole rows, scaled with the type, with no inner padding, so it ends on a row's edge before it scrolls (with the padding a 4 pt sliver of the seventh row read as a double bottom line); the tokens live in `DesignTokens+Settings.swift`. The pick no longer runs inside `withAnimation`: with Profile relabelling in place, the animation slid the cards' new values into their chevrons over ten frames. `LanguageRow` and `CurrencyRow` hand it their choices and the current value; `LilyLanguageTests` and `LilyProfileTests` pass unchanged (the rows are buttons named by their titles, as the menu items were).
 - **Display name editor (2026-10-31, finding L024; why in `auth-and-backend.md` the same day).** `Features/Profile/{Models/DisplayNameDraft, State/ProfileStore, ViewModels/DisplayNameViewModel, Views/DisplayNameRow, Views/DisplayNameSheet}` over `DraftSheet` (superseded 2026-12-03: `DisplayNameScreen` over `DraftScreen`, pushed inside the profile sheet; `profile-name-cancel` removed); copy in `AppBranding+Profile`, limits in `AppConfig+Profile` (`DisplayName.length` 1...32 code points, `backendDefault` "Player", both Laurel's `profile.*` values), identifiers `profile-name`, `profile-name-field`, `profile-name-save`, `profile-name-cancel`. `SettingsLinkRow` (`Core/UI/Components`; it began in `Features/Profile/Views` and moved in the review the same day, a component two features share belongs with the other shared ones) is the glass link card the display name and the contact rows share; `FeedbackRow` became a thin wrapper over it. The store loads lazily on Profile (`.task(id: user id)`), not in `ShellSync`: nothing else needs the name, so a user who never opens Profile costs no request; a failed load leaves a glyph in the avatar and no name line, and the editor still works, since the write does not need the read. Checked as rendered on an iPhone 17 Pro simulator (default state, the sheet, the renamed header; screenshots under reviews/2026-10-31-display-name/). Review minors folded in the same day: a PUT whose outcome is unknown (`.network`, or the route's fallback `.profileUpdateFailed`, what a 5xx without a code maps to) is settled by reading the profile back (`ProfileStore.renamed(to:despite:)`; Laurel commits before it answers), so a rename that landed closes the sheet with no popup, a read showing another name or failing rethrows the failure, and a refusal is never read back; Save compares the draft with the store's name at the moment it is judged (`DisplayNameViewModel.canSubmit`, no copy of its own), so a name typed before a slow load answered counts as unchanged once the load shows the same name (tests: anUnknownOutcomeIsSettledByReadingTheProfileBack, anUnknownOutcomeWhoseReadBackShowsAnotherNameIsThrown, anUnknownOutcomeWhoseReadBackFailsKeepsTheFailure, aRefusalIsNotReadBack, aLostAnswerWhoseNameLandedClosesTheSheetWithoutAPopup, typingTheLoadedNameBeforeTheLoadAnsweredIsNoChange).
-- **Field hints are `ValidationHint`s (2026-11-01, deep-review finding L552).** Supersedes "the field hints in the accent in the section footers" above: the feedback form's and the display-name sheet's hints are `ValidationHint` (`Core/UI/Components`: the accent on an `exclamationmark.circle.fill` glyph hidden from accessibility, the words in `Color.secondary`); the accent words read 3.03:1 over the aurora, 6.54:1 after (`#99959D` on `#170B10`; the glyph, 3.8 % of the hint's frame, 3.07:1; re-measured 2026-11-02 from a fresh capture with the same figures, `reviews/2026-11-01-wave2/a11y-review/feedback-hint.png` under `~/.claude/projects/-Users-makshr-lily/`). The hierarchical `.secondary` was the first cut and measured 2.64:1: a form footer is already drawn at the secondary level, and a hierarchical style inside it steps down to tertiary, so the component uses the fixed colour. The feedback sheet's Done and Cancel go through `lilyToolbarTextButton()` (Cancel 13.65:1 in its capsule, 2.47:1 before); the Terms sheet's Sign out and links through `lilyTextButton` (Sign out 16.97:1, the links 16.51:1); the Profile "Sign out" glass button keeps the accent by the user's decision (the button moved into Settings as a `lilyTextButton` text action 2026-11-07).
+- **Field hints are `ValidationHint`s (2026-11-01, deep-review finding L552).** Supersedes "the field hints in the accent in the section footers" above: the feedback form's and the display-name sheet's hints are `ValidationHint` (`Core/UI/Components`: the accent on an `exclamationmark.circle.fill` glyph hidden from accessibility, the words in `Color.secondary`); the accent words read 3.03:1 over the aurora, 6.54:1 after (`#99959D` on `#170B10`; the glyph, 3.8 % of the hint's frame, 3.07:1; re-measured 2026-11-02 from a fresh capture with the same figures, `reviews/2026-11-01-wave2/a11y-review/feedback-hint.png` under `~/.claude/projects/<project>/`). The hierarchical `.secondary` was the first cut and measured 2.64:1: a form footer is already drawn at the secondary level, and a hierarchical style inside it steps down to tertiary, so the component uses the fixed colour. The feedback sheet's Done and Cancel go through `lilyToolbarTextButton()` (Cancel 13.65:1 in its capsule, 2.47:1 before); the Terms sheet's Sign out and links through `lilyTextButton` (Sign out 16.97:1, the links 16.51:1); the Profile "Sign out" glass button keeps the accent by the user's decision (the button moved into Settings as a `lilyTextButton` text action 2026-11-07).
 - **Simplify pass (2026-11-02, wave 4 of the 2026-10-31 review: L211, L212, L213, L214, L251).** `FeedbackEnvironment.current(appVersion:languageCode:)` reads `ProcessInfo.processInfo` itself (the `processInfo:` seam was never varied) and `DeviceModel.identifier(environment:)` has no default (every caller passes one); `summary` joins through `AppBranding.Groups.caption` (`FeedbackDraftTests.theSummaryJoinsTheThreeDetails` pins "1.0 (42) · iOS 26.0.1 · iPhone17,1"); the sheet reads `AppBranding.Forms.cancel` directly (the `Events.Create.cancel` alias, which no events view read, is gone) and its chrome is `lilyFormSheet(errorCenter:lockedWhile:)`; `MockFeedbackRepository` keeps `sent` so `AppDependenciesFeedbackTests` can prove the wiring, which its comment now says instead of claiming the other mocks keep their writes. The feedback sheet was checked on the simulator by the independent reviewer, by eye: grabber, Cancel and Send in place (`feedback-sheet.png` under the owner's `reviews/2026-11-02-wave4/L-tourn/shots/`).
 - **The header starts from the last profile shown (2026-11-03, on the user's "when I open Profile for the first time after opening the app, the user's logo blinks and changes its appearance").** The avatar drew the person glyph and the spinner until `GET /api/profile` answered, then swapped to the initials and the name in one frame, once per launch. `ProfileStore` now keeps the last profile it showed in the `ListSnapshotStore` (`AppConfig.Lists.profileSnapshot`, under the user, swept with the session like the lists') and starts from it at launch or, for a user who signed in later, when Profile first asks; the load still runs once and its answer replaces the snapshot (`keep(_:for:)`, shared with a rename). The one swap left, a first launch's, crossfades (`.animation(.easeInOut(fast), value: displayName)` on the header). Tests: `ProfileStoreTests.startsFromTheSnapshotAndStillLoadsOnce`, `aSignInAfterLaunchFindsItsSnapshotOnOpen`.
 - **About you (2026-11-04, on the user's "add description to the user's profile, so that user can add info about
@@ -55,7 +55,7 @@
   the asset catalog, which asks the service for runtimes): lint, 2,599 unit tests in 361 suites, the nine
   `LilyProfileTests` and the four `LilyPeopleTests` on the iPhone 17 Pro simulator. Screenshots (the empty card, the
   sheet empty and typed, the written card, Marta's profile top and bottom) under
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-11-05-about-and-history/`. One finding from them: inside the
+  `~/.claude/projects/<project>/reviews/2026-11-05-about-and-history/`. One finding from them: inside the
   `SettingsLinkRow` label a long subtitle was cut on one line despite `lineLimit(2)` until the `Text` got
   `.fixedSize(horizontal: false, vertical: true)`; with it the bio wraps to two lines and then cuts.
 - **A cleared bio survives the load (2026-11-06, staging review).** `ProfileFieldViewModel.prepare()` refilled the field
@@ -196,7 +196,8 @@
 
 - **Activity rows open the details, say "Ended", and fold both ways (2026-11-26, the user's bug round).** The game
   rows are `NavigationLink`s to `EventDestination` now (the profile stack already registered `.groupDestinations`),
-  the caption led by the new "Ended" marker (`EventSummary.endedCaption`); the mock's history fixtures resolve by id
+  the caption led by the new "Ended" marker (`EventSummary.endedCaption`; since 2026-12-27 "Ended" only once
+  the game is over and "Started" until then, `historyCaption(at:)`: that date); the mock's history fixtures resolve by id
   and get rooms on wiring, so the detail opens on the simulator too. A started game's detail offers no join/leave
   any more (`Participation` gained `now: Date = .now`; the host keeps the hosting notice) — before, a month-old game
   still showed "Leave". Each section's `FoldControls` pair "Show more" with the new "Show less" (`activity-less-games`
@@ -397,7 +398,7 @@
   delete walk `LilySettingsTests.testDeletingTheAccountWalksToTheSignedOutLanding`, whose
   `assertTheDeletePageHasNoWayOut(but:)` pins the lock at the acknowledgment: the bar offers no button, and an
   edge swipe and a drag on the sheet leave the page up. Looked at on the iPhone 17 Pro simulator:
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-03-corrections/shots2/` (`profile`, `page-name`, `page-interests`, `page-delete`, `guest-signin-pushed`).
+  `~/.claude/projects/<project>/reviews/2026-12-03-corrections/shots2/` (`profile`, `page-name`, `page-interests`, `page-delete`, `guest-signin-pushed`).
   Supersedes the "opens a sheet" of the reference above and the `…Sheet` names in the entries of 2026-10-08,
   2026-10-31, 2026-11-04, 2026-11-07, 2026-11-08 and 2026-12-01.
 - **No spinner on the profile's pages (2026-12-10, the owner's report 7: no loading icon anywhere; the rule,
@@ -428,7 +429,7 @@
   person glyph, and the name fades in as the glyph crossfades into the initials (that animation is older).
   A person's page, which the owner's report named, is in `inbox-people-and-push.md`, same date.
   **Not seen:** none of these is among the round's captures
-  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`); the review read the code
+  (`~/.claude/projects/<project>/reviews/2026-12-10-corrections/shots/`); the review read the code
   (`review/r5-groups.md` there) and left one thing for a film: for the quarter second of the delete page's
   cross the first count row is drawn over the leaving messages sentence. If that reads as ghosting, the two
   sentences go outside the fade and only the count rows and the "approximate" line fade.
@@ -542,3 +543,175 @@
   ("Finished", its offer).
   *Still open.* The wait between a row's tap and the session's page (2026-12-14 above); it is listed with the
   wave's other open points in `coaches.md`, same date.
+
+## 2026-12-25: what the delete page claims, what it warns of, and an email the backend takes (review findings LF-01, XB-01, LF-02, XA-01, XB-02, LF-03, XA-03)
+
+- **"Your account was deleted" is said on the backend's word alone (LF-01, XB-01).** The flow read every
+  `.sessionExpired` on `DELETE /api/me` as the deletion landing. Two things answer a 401 there that are no
+  deletion: the security chain, for a token it does not take, and since the token step of this month the client
+  itself, which sends nothing for a caller whose pool session is gone and answers a local 401. Both carry no
+  body. The one 401 that is a deletion is the caller gate's, which Laurel writes itself
+  (`{"code":"UNAUTHENTICATED","message":"This account was deleted"}`; `CallerGate.admit(..., ACCOUNT)` answers it
+  for a completed job only, a claimed or running one still answers the replay 202). So `MeRepository
+  .deleteAccount()` answers a `DeletionClaim` (`.claimed`, `.alreadyDeleted` for `APIError.saysTheAccountIsDeleted`)
+  and throws `.sessionExpired` for every other 401; on that the flow backs out and ends the session as any
+  expired one does (`AccountDeletionSession.endExpiredSession()`), with the session's own popup. The code is
+  told from the message on purpose: the code is the contract. Once the request was accepted, a 401 on the
+  poll's read is still the landing, bare or not: the claim disables the pool user, so a token that cannot be
+  renewed then is the job's doing.
+- **A delete whose answer was lost is asked again, not read back (LF-02).** The finding proposed a bounded
+  read of `GET /api/me`. That read answers 200 while a claimed job runs (`MeController.getMe` asks
+  `describe`, which refuses a completed deletion only), and a job's last look comes two minutes after its claim,
+  so the read would say "not deleted" for exactly the case it was meant to catch. The request itself is the
+  read-back: a replay lands in the job the lost request claimed (202) or is told the account is deleted. The
+  page stays locked and repeats the request `pollInterval` apart, `requestAttempts` (3) in all, for a failure
+  that says nothing of the claim (`DeletionSettle.leavesClaimUnknown`: `.network` and the route's fallback);
+  only when all stay unanswered does it unlock with the popup. A bare 401 after a lost answer is not read as the
+  deletion: a token that could not be had reads `.network` too, so the first request may never have left.
+  What is left: all three requests lost while the first did land ends as before (the page unlocks, the
+  session dies later under "Session expired"); it needs the connection gone for the whole of about ten seconds.
+- **The summary names the coaching the deletion ends (XA-01, XB-02).** `DeletionPlan` decodes
+  `bookingsCancelled` (0 where an older backend sends none) and the page draws a sixth row, "N coaching sessions
+  and requests will be cancelled", under the coaches' own mark. Packs are not counted: Laurel closes them with
+  the account and says so itself ("they are not counted", `BookingCleanup`); a row for them needs a count from
+  the plan. The mock's plan answers two, so the row is on the simulator.
+- **The page warns of Apple's billing before anyone read the caller's Premium (LF-03):** `premium.md`, same date.
+- **The email rule is the backend's (XA-03).** The addresses were put to the library itself: Hibernate
+  Validator 9.1.3, from Laurel's Gradle cache, its `AbstractEmailValidator` called on ninety addresses
+  (`fix/p6-y6b-proofs/email-oracle.txt` in the review folder, the program beside it). It refuses a trailing
+  dot, an empty label or atom (`..`, a dot first or last in either half), `, ; : ( ) < > [ ] " \` outside
+  quotes, a hyphen first or last in a label, a label over 63, a domain over 255 and any character beyond
+  U+FFFF; the app passed all of those but the first-dot cases, and its own test accepted an emoji address.
+  `CredentialsValidator.isValidEmail` now reads the address scalar by scalar as the library's patterns read
+  code points. It stays stricter in three places on purpose (white space, a quoted local part, a domain without
+  a dot or in brackets). **Not mirrored, and not possible without the library's tables:** what `IDN.toASCII`
+  decides of a label outside ASCII (whether it encodes into 63 characters, a code point Unicode 3.2 did not
+  have, a label that mixes writing directions). A registered domain passes all three, so what is left is a
+  mistyped address in a non-Latin script. The same check guards the sign-in form and the reset.
+- **Tests.** `DeleteAccountRequestTests`, `DeleteAccountSessionTests`, `DeleteAccountSubscriptionTests` (new),
+  `RemoteMeRepositoryTests`, `DeletionPlanTests`, `CredentialsValidatorTests` (the oracle's addresses);
+  `LilySettingsTests.testDeletingTheAccountWalksToTheSignedOutLanding` reads the coaching row.
+- **The contact form meets the backend's cap, and names are read as the backend reads them (2026-12-26, step Y7).**
+  `POST /api/feedback` answers `429` after five messages in a day and `409 TRY_AGAIN` when two messages of the
+  account met. `FeedbackViewModel.send` repeats the one `TRY_AGAIN` (`LostRace.attemptTwice`, nothing was
+  stored, so no second item) and logs a used-up allowance or a refused text at warning; the popup names the
+  wait ("That's the limit for now"). `MockFeedbackRepository` takes `AppConfig.Feedback.maxPerDay` (5) within
+  any 24 hours and refuses the next with the wait until the oldest is a day old. The display name is read
+  through `String.asName` (`DisplayNameDraft`): one that shows nothing is "missing" at the field, and its
+  length is the kept form's. Tests: `FeedbackViewModelTests` (3 new), `MockFeedbackRepositoryTests` (new),
+  `NameRuleTests` (new, 12).
+- **The delete page counts the packs of sessions too (2026-12-26, part 11; compiled, not run).**
+  `GET /api/me/deletion-plan` carries `packsClosed`: packs asked for or sold that still wait or hold a session.
+  `DeletionPlan.packsClosed` reads 0 from a backend without the key, and the page draws a seventh row under the
+  coaching row ("%lld session packs and pack requests will be closed", plural forms in seven languages, machine
+  written: they owe a native read; mark `playerPack`). The mock plan answers one. Tests: `DeletionPlanTests`,
+  `DeleteAccountViewModelTests.thePacksTheDeletionClosesHaveTheirRow`, `SettingsConfigTests`.
+
+- **The deletion's wait asks less and less often (2026-12-26, LF-14, part 11; compiled, not run).** The locked
+  page read `GET /api/me` every two seconds for as long as the job ran: thirty requests a minute from every
+  phone waiting on a slow or stuck job. The waits are now 2, 4, 8, 16 and then 30 seconds for good
+  (`AppConfig.AccountDeletion.pollWait(after:)`). Still open, the owner's: after a couple of minutes, say that
+  the deletion is under way and offer a way off the page (new copy, and what the button does while the tokens
+  still live). `DeleteAccountPollPaceTests`.
+
+- **A suspended account's bio: refused by the backend, said as that in the editor (2026-12-26, XC-10; the owner's
+  answer A3: the bio is refused and hidden, a rename stays allowed).** Laurel's half (`fix/answers-laurel.md` of
+  the review's folder): `PUT /api/profile` with a bio that is not blank answers `403 ACCOUNT_SUSPENDED` for a
+  suspended account; `{displayName}` alone, `{bio: ""}` and `{interests}` still succeed; `GET /api/users/{id}`
+  carries no `bio` for such an account, while its own `GET /api/profile` still does.
+  - Nothing had to change for the refusal to be shown: the code was mapped already (`BackendErrorCode
+    .accountSuspended`), the store never reads back after a refusal, and the editor reports what the store throws,
+    so the popup reads "Account suspended / This account was suspended for breaking the terms of use. Contact
+    support@iskra.red." The app writes each field alone (`ProfileUpdateRequest`, pinned by
+    `RemoteProfileRepositoryTests`), so a rename never carries a bio and is never refused for one; another
+    person's profile draws no bio when the field is absent (`UserProfileView`).
+  - What changed: (1) the bio editor expects this refusal, so its log line is a warning
+    (`ProfileField.expects`, the bio alone: a rename refused as suspended would be a fault and stays an error).
+    (2) After such a refusal the line under the field no longer says "Shown on your profile to other players.",
+    which is not true of this account, but "While your account is suspended, other players don't see this text.
+    You can remove it, but not change it." (`ProfileFieldViewModel.isRefusedAsSuspended`, until a save lands;
+    `AppBranding.About.suspendedFooter`, seven languages). The app learns of a suspension only from a refused
+    write (no payload carries the account's standing), so before the first refused save the ordinary line stands.
+  - Not mirrored in the mock world: no mock account is suspended, so the line is reached only against a Laurel
+    with a suspended account (admin CLI `suspend`). `AboutViewModelTests` (three new cases),
+    `DisplayNameViewModelTests.aRenameRefusedForASuspendedAccountIsShownAndLoggedAsAFault`. Written, not run.
+  - Checked against Laurel's finished half (2026-12-26, the night; its branch at `9ec9cef`): the refusal is
+    `403 ACCOUNT_SUSPENDED` and nothing else, which is the one code the editor reads
+    (`RemoteProfileRepositoryTests.aSuspendedAccountsBioIsRefusedUnderItsOwnCode`: the wire answer becomes
+    `.accountSuspended`, the bio's editor expects it and the name's does not, another `403` is not it).
+
+## 2026-12-26: the contract of the profile's views is rewritten in the present tense (review finding LDOC-13, the owner's answer A24)
+
+The owner decided on the review's finding LDOC-13: a contract (`EGM.md`) over 50 KB does not fit in one read, so
+each is rewritten from the code in the present tense (what stands today, no dates), its history moves to the
+notes, and from now on a contract is rewritten, never appended to. The moved file is an append-only history kept
+for its reasons and dates; its superseded entries are not marked reliably, so the code and the present contract win
+over it.
+
+- **`lily/Features/Profile/Views`.** The contract at `docs/egm/lily/Features/Profile/Views/EGM.md` was rewritten
+  (59 KB to 20 KB); its history is at `docs/notes/egm-history/Features-Profile-Views.md`. One rule of the old
+  contract is between two repositories and is kept here, not there: the in-app privacy policy and terms
+  (`AppBranding.Privacy`, `AppBranding.Terms`) mirror the pages Laurel serves, so a change to either side lands in
+  both.
+
+## 2026-12-27: coming back to Activity keeps the pages read (the final review's Y-UI-02)
+
+`ActivityScreen` reloads on every return from a page a row opened (its task restarts). Since the past games
+come a page at a time, that reload read the first page and replaced the held games with it: a reader who had
+read on to game 53 and opened it came back to a list that ended at game 50, the place lost and every further
+page a tap again. `ActivityViewModel.load()` now renews the first page in place once a later page was read
+(`holdsLaterPages`): the fresh page's games replace the held ones of the same id, a game that began since comes
+on top, every other held game stays and the cursor stands, so "Show more" reads on from where the reader was.
+A history that holds its first page alone still takes the page as it reads now, with its cursor (a game that
+left it leaves the list), and the retry starts over because nothing is held then. A game that left the
+history further down stays in the list until the screen is opened again; a tap on it opens the game, which
+says what became of it. `ActivityPagingTests`: `aReloadKeepsThePagesReadAndRenewsTheFirst` (in place of
+`aReloadStartsOver`, which pinned the loss), `aReloadOfTheFirstPageAloneTakesItAsItReadsNow`,
+`aFailedReloadKeepsThePagesRead`.
+
+## 2026-12-27, the second round: a history row says "Ended" only once the game is over (the rendered screens' doubt)
+
+- **What was seen.** `-mock-begun-game`: a game that began an hour before, with no finish, read "Ended ·
+  Football · Dec 27, 2026" in Activity (`final-review/shots/small/05-activity.png` of the review folder).
+- **The rule that worded it.** `ActivityScreen` marked every row (`marksEnded: true`), and the history is
+  `scope=past`: every game of the caller's that has started. So any game read "Ended" from its first minute,
+  one with a finish two hours ahead included.
+- **What "over" is on either side.** Nothing. Laurel stores a game's finish, checks it against the start and
+  its window and hands it back; it decides nothing by it. Its one clock rule is the start: `joined` and
+  `upcoming` list `startsAt >= now`, `past` is the rest, and a begun game refuses a join, an invite, a removal
+  and a moved start (`EVENT_STARTED`). The app is the same (`Participation`, `EventPermissions.canInvite`,
+  `EventPeopleViewModel.canRemove`) and shows the finish as "Until ...". A finish is optional.
+- **The words now.** A row is led by "Ended" once the game is over and by "Started" until then: all the
+  history's own rule says of a game is that it began. Over is past its finish; with no finish stored, a day
+  past its start (`EventSummary.isOver(at:)`, `AppConfig.Activity.gameWithoutFinishLasts`). The day is this
+  note's choice, not a rule found anywhere: with none, a game without a finish would read "Started" for good,
+  and the owner asked for "Ended" on these rows (2026-11-26). It errs towards "Started", which is never false.
+  It is one constant, the owner's to change. `EventSummary` keeps `endsAt` where it is made of a whole game
+  (the history's rows; the backend's own summary on a profile has none, and those rows carry no marker).
+  `SharedEventRow` takes the moment a history row is read at (`historyAt`) in place of `marksEnded`, and
+  `ActivityViewModel.moment` is its clock.
+- **Copy.** One new key, "Started", in seven languages (ru "Началась", es "Iniciado", fr "Commencée", uk
+  "Розпочалася", pl "Rozpoczęta", pt "Iniciado", in the gender "Ended" has in each): a native read is owed.
+- **Tests.** `ActivityViewModelTests.aHistoryRowSaysEndedOnlyOnceTheGameIsOver` (no finish: "Started" at one
+  hour and at twenty-three, "Ended" at twenty-four; a finish two hours in: "Started" before it, "Ended" at it),
+  `aRowOfTheHistoryKeepsTheGamesFinish`; `LilyEventEditTests.testAGameThatBeganKeepsItsStartAndTakesANewTitle`
+  reads "Started" on the begun game's row, `LilyProfileTests.testActivityOnProfileListsPastGames` still reads
+  "Ended" on a game two days old.
+- **The settings cards' lists open where they have room (2026-12-27, the final review's screens; supersedes
+  "opens upward" in the entry of 2026-10-26 for a card with no room over it).** The lists were settled on
+  Profile, where the cards stand under the header: upward, six whole rows. Since the cards moved to Settings
+  (2026-11-07) Language is the first thing under the title there, and the system kept the list over the card in
+  the 121 pt it found: two rows and a cut third of eight, over the title and the back button; Currency showed
+  four and a half. Not this branch's doing (`SettingsChoiceRow` is as on `staging`). The row now works out its
+  placement (`ChoiceListPlacement.resolve`): upward while every row it would show fits over the card, as
+  settled; else to the side that holds more whole rows, with as many as fit, so it still ends on a row's edge.
+  It reads the card's frame in the window, the window's height and its foot inset, and keeps two reserves
+  (`dropdownHeadReserve` 96, `dropdownFootReserve` 32; measured in the profile sheet on an iPhone 17 Pro: the
+  sheet's top 65 pt down, the system's gap 8, the arrow 14.5). The placement and the width are worked out in
+  the body and handed to the popover as values, the rule of 2026-12-26 this row was named under. Seen on the
+  simulator: on Settings both lists drop under their cards with six whole rows, title and back button free
+  (`lily-b-r2-settings-language.png`, `lily-b-r2-settings-currency.png` in the final review's folder); on the
+  guest's Profile both still open upward with six (`lily-b-r2-guest-language.png`). Not seen: an iPad, a
+  rotation, an accessibility type size (the rule for it is unit-tested only). Tests: `ChoiceListPlacementTests`;
+  the walks `LilySettingsTests.testPickingALanguageInSettingsRelabelsItInPlace`, `LilyLanguageTests` and
+  `LilyProfileTests.testPickingACurrencyOnProfileChangesThePriceFieldsSymbol` pick from the lists.

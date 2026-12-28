@@ -70,7 +70,7 @@ struct RemoteTournamentRepositoryTests {
 
         _ = try await repository.start(id: "t")
         _ = try await repository.report(id: "t", matchID: "r01p001", scoreA: 3, scoreB: 1)
-        _ = try await repository.confirm(id: "t", matchID: "r01p001")
+        _ = try await repository.confirm(id: "t", matchID: "r01p001", scoreA: 3, scoreB: 1)
         _ = try await repository.dispute(id: "t", matchID: "r01p001")
         _ = try await repository.walkover(id: "t", matchID: "r01p001", winnerEntryID: "e1")
         let place = EventLocation(name: "Table two", coordinate: Coordinate(latitude: 52.54, longitude: 13.41))
@@ -84,6 +84,7 @@ struct RemoteTournamentRepositoryTests {
                           "POST /api/tournaments/t/matches/r01p001/walkover", "PUT /api/tournaments/t/matches/r01p001/schedule",
                           "POST /api/tournaments/t/cancel"])
         #expect(client.requests[1].body as? MatchResultPayload == MatchResultPayload(scoreA: 3, scoreB: 1))
+        #expect(client.requests[2].body as? MatchResultPayload == MatchResultPayload(scoreA: 3, scoreB: 1), "the score seen")
         #expect(client.requests[4].body as? WalkoverPayload == WalkoverPayload(winnerEntryId: "e1"))
         #expect(client.requests[5].body as? MatchSchedulePayload == MatchSchedulePayload(schedule: schedule))
     }

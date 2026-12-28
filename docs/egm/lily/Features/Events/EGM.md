@@ -17,10 +17,14 @@ Since 2026-12-22 an `EventParticipant` carries the person's photo (`avatar`), an
 rows of "Who's in" draw it over the initials; the mock answers the caller's own photo off the mock world's bucket
 and a drawn portrait for the others (`docs/notes/photos.md`; Models, Implementations and Views carry the entries).
 
+Since 2026-12-26 the caller's own games (`joined`, `past`) are read a page at a time
+(`EventRepository.page(of:after:)`, on demand, never in a loop at launch), and a game that began keeps its start:
+the edit form shows it and offers no picker (Interfaces, Implementations, ViewModels and Views carry the entries).
+
 ## Subdirectories & Boundaries
 
-- Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `EventRepository` (seven `async throws` calls answering
-  the server-side `SportEvent`), `EventFilterStore` (synchronous `load`/`save`/`clear`) and `EventDraftEditing`
+- Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `EventRepository` (nine `async throws` calls since
+  `page(of:after:)` of 2026-12-26, answering the server-side `SportEvent`), `EventFilterStore` (synchronous `load`/`save`/`clear`) and `EventDraftEditing`
   (the `DraftSubmitting` refinement the shared form is generic over). Protocols only, no side effects.
 - Models: [./Models/EGM.md](./Models/EGM.md) - the wire-shaped `SportEvent` and payloads with hand-written tolerant
   decoding, `WireNamedKind` enums with `unknown(String)`, `EventDraft` validation against `AppConfig.Events` limits,

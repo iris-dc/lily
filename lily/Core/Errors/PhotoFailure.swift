@@ -25,8 +25,10 @@ nonisolated enum PhotoFailure: Equatable, Sendable, CaseIterable {
 
 nonisolated extension PhotoFailure {
     /// A refusal the screen expects (a picture over its cap, one that is no picture, photos switched off, no
-    /// place left, a reported photo taken down meanwhile), which logs at warning; anything else is a fault.
+    /// place left, a reported photo taken down meanwhile, the day's uploads used up), which logs at warning;
+    /// anything else is a fault.
     static func isExpected(_ error: any Error) -> Bool {
+        if (error as? AppError)?.isRateLimit == true { return true }
         guard case AppError.photo(let failure) = error else { return false }
         return [.tooLarge, .notAPicture, .disabled, .limitReached, .gone].contains(failure)
     }

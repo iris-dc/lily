@@ -42,6 +42,7 @@ struct CognitoAuthServiceResetTests {
         (.limitExceeded, .tooManyAttempts), (.network, .network),
         (.notAuthorized, .recovery(.resetFailed)), (.userNotConfirmed, .recovery(.resetFailed)),
         (.sessionExpired, .recovery(.resetFailed)), (.other("InternalErrorException"), .recovery(.resetFailed)),
+        (.userDisabled, .recovery(.accountDisabled)),
     ]
 
     @Test(arguments: requestRefusals)
@@ -81,6 +82,7 @@ struct CognitoAuthServiceResetTests {
         (.notAuthorized, .recovery(.resetFailed)), (.userNotConfirmed, .recovery(.resetFailed)),
         (.usernameExists, .recovery(.resetFailed)), (.invalidParameter, .recovery(.passwordNotAccepted)),
         (.sessionExpired, .recovery(.resetFailed)), (.other("InternalErrorException"), .recovery(.resetFailed)),
+        (.userDisabled, .recovery(.accountDisabled)),
     ]
 
     /// An address without an account reads as a code that did not match, as the pool answers it; a refused reset

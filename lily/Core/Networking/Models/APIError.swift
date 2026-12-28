@@ -15,6 +15,12 @@ nonisolated enum APIError: Error, Equatable, Sendable {
 }
 
 nonisolated extension APIError {
+    /// The backend refused the request for its token, or for the lack of one.
+    var isUnauthorized: Bool {
+        guard case .http(let status, _, _) = self else { return false }
+        return status == AppConfig.API.unauthorizedStatus
+    }
+
     /// The seconds a `Retry-After` header names: whole, not negative and no more than `AppConfig.Waits.longest`.
     /// Anything else (an HTTP date, a fraction, a sign, a list, an exponent, `inf`, a run of digits no wait can be)
     /// is read as no header, so nothing a server or a proxy in front of it writes there reaches the arithmetic

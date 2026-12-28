@@ -8,11 +8,33 @@ extension View {
     }
 }
 
-/// An item push never moves the stack's bound path, so no prune ever frees the chat's tab-bar hide; the cleared item
-/// binding is the pop signal instead — SwiftUI nils it on the pop alone, never on a tab switch, never under a cover,
-/// both of which fire `onDisappear` while the chat keeps its place. The chat registers its hide under this
-/// presenter's token (`\.tabBarHideToken`) and the clearing releases it.
+/// The room named by `item` goes onto the path of the stack the opener stands on, as a `ChatDestination` like a
+/// room opened from the Chats list, and the item is cleared at once: it only says which room was asked for. The
+/// chat's own links (its info button, a sender's name) are value links, and inside a page pushed by an item
+/// binding they resolve under that page, so the chat is never pushed that way where a path is at hand.
 private struct InPlaceChatPush: ViewModifier {
+    @Binding var item: SportGroup?
+    let dependencies: AppDependencies
+    @Environment(\.stackPush) private var stackPush
+
+    func body(content: Content) -> some View {
+        if let stackPush {
+            content.onChange(of: item) { _, room in
+                guard let room else { return }
+                stackPush(ChatDestination(group: room))
+                item = nil
+            }
+        } else {
+            content.modifier(ItemChatPush(item: $item, dependencies: dependencies))
+        }
+    }
+}
+
+/// For a stack that binds no path (a preview's): an item push never moves a bound path, so no prune ever frees the
+/// chat's tab-bar hide; the cleared item binding is the pop signal instead — SwiftUI nils it on the pop alone,
+/// never on a tab switch, never under a cover, both of which fire `onDisappear` while the chat keeps its place.
+/// The chat registers its hide under this presenter's token (`\.tabBarHideToken`) and the clearing releases it.
+private struct ItemChatPush: ViewModifier {
     @Binding var item: SportGroup?
     let dependencies: AppDependencies
     @Environment(\.tabBarHiding) private var hiding

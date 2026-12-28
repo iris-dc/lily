@@ -38,6 +38,15 @@ in [ViewModels](../ViewModels/EGM.md). Failures surface as `AppError`.
   through `DraftSubmitting` (`lily/Core/UI/Interfaces/DraftSubmitting.swift`) it is class-bound and `Observable`
   and carries `issues: [Issue]`, `isSubmitting`, `canSubmit`, `isDone`, `prepare() async`, `submit() async`
   [`lily/Features/Groups/Interfaces/GroupDraftEditing.swift`:`GroupDraftEditing`].
+- Since 2026-12-25: `protocol PendingInviteRepository`: `pendingInvites(groupID:) async throws -> [PendingInvite]?`
+  (newest first, never paged; `nil` from a backend that does not serve the list) and
+  `withdrawInvite(groupID:userID:) async throws` (nothing pending for the person is no failure). Anyone below an
+  admin is refused [`lily/Features/Groups/Interfaces/PendingInviteRepository.swift:PendingInviteRepository`].
+
+- **2026-12-25** (LF-01, XB-01). `MeRepository.deleteAccount() async throws -> DeletionClaim`, `@discardableResult`
+  (`lily/Features/Groups/Interfaces/MeRepository.swift:MeRepository.deleteAccount`): `.claimed` for the 202,
+  `.alreadyDeleted` for the caller gate's own 401; any other 401 throws `.sessionExpired`. This supersedes "the
+  backend's categorical 401 arrives as `.sessionExpired`, which callers treat as landed" for the delete request.
 
 ## Invariants
 

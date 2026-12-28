@@ -2,8 +2,7 @@ import XCTest
 
 /// A group chat's invite link on the API's host (`AppConfig.AssociatedLinks.formerHost`), where links are in
 /// people's hands: the app writes none there and opens each one as it opens the site's. The token mirrors
-/// `MockGroupChatFixtures`: "Morning runners" is a chat the caller is not in. A test in an extension is discovered
-/// only when `@objc`.
+/// `MockGroupChatFixtures`: "Morning runners" is a chat the caller is not in.
 extension LilyGroupChatTests {
     private static let runnersLinkOnTheFormerHost = "https://api.iskra.red/join#MockMorningRunnersLink"
 

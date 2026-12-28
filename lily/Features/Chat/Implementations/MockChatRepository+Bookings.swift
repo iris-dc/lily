@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rows a mock conversation carries for the sessions and the packs of sessions asked between its two people
 /// (`booking_requested`, `booking_update` and `pack_update` rows, and the coach's invitation), split from
 /// `MockChatRepository.swift` under the type-body limit. Which rows a booking has earned is `MockBookingRows`,
@@ -91,3 +92,4 @@ extension MockChatRepository {
         logger.debug(.chat, "Mock \(posting.event.wireName) row added to conversation \(groupID) for pack \(pack.id)")
     }
 }
+#endif

@@ -13,7 +13,7 @@ enum CoachVenueIDs {
 }
 
 /// A coach without a venue against the mock world: Jonas, who is found by the area he works in and agrees a
-/// place with each client. A test in an extension is discovered only when `@objc`.
+/// place with each client.
 extension LilyCoachBookingTests {
     /// Find lists Jonas with a distance like any coach. His page says that the place is to be agreed and how
     /// far he is, with no map and nothing that leads to Maps. A session is asked of him as of anyone: the request

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The bookings of a mock run. The caller's own, as the person who booked: a request waiting with Marta, a confirmed
 /// session with Aylin, a session with Marta that ended yesterday and is not reviewed yet, a confirmed session with
 /// Marta later on Aylin's Saturday, for which Marta proposed a start an hour later, and a session with Marta six
@@ -253,3 +254,4 @@ nonisolated extension MockCoachFixtures {
         String(format: "9e771e00-0000-4000-8000-%012d", number)
     }
 }
+#endif

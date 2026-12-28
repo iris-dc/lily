@@ -1,7 +1,8 @@
 import Testing
 @testable import lily
 
-/// What the Chats split view may keep in its detail column: the inbox always, a room only while Mine lists it.
+/// What the Chats split view may keep in its detail column: the inbox always, a room only while it is among the
+/// rooms it is handed (`MyGroupsStore.heldRooms`: what Mine lists and what an answer merely stopped listing).
 struct ConversationSelectionTests {
     private let groups = [SportGroup.fixture(id: "kickers"), SportGroup.fixture(id: "runners")]
 

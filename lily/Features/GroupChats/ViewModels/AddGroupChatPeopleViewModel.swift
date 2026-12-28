@@ -44,7 +44,7 @@ final class AddGroupChatPeopleViewModel {
                          logger: logger,
                          tryAgainDelay: tryAgainDelay,
                          report: { errorCenter.report($0) },
-                         isExpected: { $0 == .groupChatFull || $0 == .userNotFound })
+                         isExpected: { $0 == .groupChatFull || $0 == .overtaken(.personOutOfReach) })
     }
 
     /// The picker never holds more than fits, so nothing here needs a hint.
@@ -71,7 +71,7 @@ final class AddGroupChatPeopleViewModel {
             do {
                 finish(with: try await repository.add(userIDs: userIDs, to: chat.id))
                 logger.info(.groups, "Group chat \(chat.id) took \(userIDs.count) more people (\(chat.memberCount) members)")
-            } catch let error as AppError where error == .groupChatFull || error == .userNotFound {
+            } catch let error as AppError where error == .groupChatFull || error == .overtaken(.personOutOfReach) {
                 isStale = true
                 throw error
             }

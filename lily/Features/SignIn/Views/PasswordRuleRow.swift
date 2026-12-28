@@ -65,6 +65,7 @@ extension PasswordRuleRow where Action == Never {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.xl) {
@@ -75,3 +76,4 @@ extension PasswordRuleRow where Action == Never {
         .padding()
     }
 }
+#endif

@@ -168,6 +168,11 @@ final class LilyCoachesTests: LilyUITestCase {
         }
         XCTAssertTrue(app.staticTexts["Paid on the spot"].exists, "the prices say how they are paid")
 
+        // Marta works at a venue: the map that hands it to Maps stands under the prices.
+        let map = app.buttons[CoachVenueIDs.coachMap]
+        dragUpUntilExists(map)
+        XCTAssertTrue(map.exists, "a coach with a venue shows the map that leads to Maps")
+
         let seeAll = app.buttons[CoachIDs.reviewsSeeAll]
         dragUpUntilExists(seeAll, maxDrags: 8)
         scrollUntilHittable(seeAll, maxSwipes: 4)

@@ -107,7 +107,7 @@ struct ChatViewModelOutboxTests {
         viewModel.attachments.add(imageData: Data(repeating: 1, count: 300))
         await settle(until: { viewModel.canSend })
         let files = try #require(viewModel.attachments.drafts.first).localFiles
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.attachmentTypeNotAllowed]
         await viewModel.send()
         #expect(viewModel.pending.map(\.hasFailed) == [true])
         #expect(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path()) })

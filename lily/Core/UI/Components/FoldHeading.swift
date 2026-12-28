@@ -79,6 +79,7 @@ private struct FoldChevron: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .leading) {
@@ -87,3 +88,4 @@ private struct FoldChevron: View {
         }
     }
 }
+#endif

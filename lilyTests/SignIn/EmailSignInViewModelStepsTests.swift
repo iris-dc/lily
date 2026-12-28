@@ -40,6 +40,34 @@ extension EmailSignInViewModelTests {
         #expect(harness.auth.confirmations == [FakeAuthService.ConfirmationRequest(email: credentials.email, code: "123456")])
     }
 
+    /// The pool mails nothing when it refuses a sign-in as unconfirmed, and the sign-up's code may be days old:
+    /// the step asks for a new one itself, once, so "We sent a code" is true.
+    @Test func anUnconfirmedSignInAsksForAFreshCode() async {
+        let harness = SessionHarness()
+        harness.auth.signInResult = .failure(.emailNotConfirmed)
+        let viewModel = makeViewModel(harness)
+
+        viewModel.submit()
+        await viewModel.submitTask?.value
+
+        #expect(viewModel.mode == .confirm && harness.auth.resendEmails == [credentials.email])
+        #expect(!viewModel.canResend, "a code is on its way: the next one waits out the pause")
+        #expect(harness.errorCenter.current == nil)
+    }
+
+    /// Confirmed since on another device: nothing is left to confirm, and one tap on Sign in finishes.
+    @Test func anUnconfirmedSignInOfAnAccountConfirmedMeanwhileReturnsToSignIn() async {
+        let harness = SessionHarness()
+        harness.auth.signInResult = .failure(.emailNotConfirmed)
+        harness.auth.resendError = .recovery(.alreadyConfirmed)
+        let viewModel = makeViewModel(harness)
+
+        viewModel.submit()
+        await viewModel.submitTask?.value
+
+        #expect(viewModel.mode == .signIn && viewModel.email == credentials.email)
+    }
+
     // MARK: The pause between two mails
 
     private func onTheCodeStepOfASignUp(_ harness: SessionHarness) async -> EmailSignInViewModel {

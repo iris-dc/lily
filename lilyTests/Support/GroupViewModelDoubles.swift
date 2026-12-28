@@ -4,9 +4,16 @@ import Foundation
 @MainActor
 final class SpyPasteboard: Pasteboard {
     private(set) var copied: [String] = []
+    /// What was copied as a secret, with the time it may stay; it counts among `copied` too.
+    private(set) var secrets: [(text: String, lifetime: TimeInterval)] = []
 
     func copy(_ text: String) {
         copied.append(text)
+    }
+
+    func copy(secret text: String, for lifetime: TimeInterval) {
+        copied.append(text)
+        secrets.append((text, lifetime))
     }
 }
 
@@ -38,6 +45,8 @@ final class GroupHarness {
     let logger = SpyLogger()
     let recorder = SpyInteractionRecorder()
     let pasteboard = SpyPasteboard()
+    /// The rooms a group's detail ended on this device.
+    let rooms = SpyRoomEnding()
     let navigation = AppNavigation()
     let bookingNotices = SpyBookingNoticeOpener()
     let packNotices = SpyPackNoticeOpener()
@@ -116,6 +125,7 @@ final class GroupHarness {
                                     repository: repository,
                                     identity: identity,
                                     store: store,
+                                    rooms: rooms,
                                     errorCenter: errorCenter,
                                     recorder: recorder,
                                     logger: logger,

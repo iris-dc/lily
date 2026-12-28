@@ -33,7 +33,8 @@ struct CoachPageShareTests {
                            errorCenter: errorCenter,
                            recorder: SpyInteractionRecorder(),
                            logger: logger,
-                           cache: cache)
+                           cache: cache,
+                           geocoder: MockGeocodingService())
     }
 
     /// A tap on the bar's share, as the page's view performs it: a link goes to the app's presenter.
@@ -140,15 +141,5 @@ struct CoachPageShareTests {
         tapShare(on: page)
 
         #expect(page.share == .sheet && stage.links.isEmpty)
-    }
-
-    /// An account that is gone has no link, for a visitor as for the coach themselves.
-    @Test func aCoachWhoseAccountIsGoneHasNothingToPassOn() {
-        let gone = Coach.fixture(deleted: true)
-        #expect(makePage(CoachDestination(coach: gone)).share == .none)
-
-        identity.currentUserID = "coach-1"
-        let own = makePage(CoachDestination(coach: gone)).share
-        #expect(own == .none && !own.isOffered, "the bar holds no share at all")
     }
 }

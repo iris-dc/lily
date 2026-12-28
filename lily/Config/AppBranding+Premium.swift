@@ -80,5 +80,11 @@ nonisolated extension AppBranding {
             cancel it in your Apple account first.
             """)
         }
+        static var deletionWarningIfSubscribed: String {
+            localized("""
+            If you have a Premium subscription, Apple bills it. Deleting your account does not cancel it: \
+            cancel it in your Apple account first.
+            """)
+        }
     }
 }

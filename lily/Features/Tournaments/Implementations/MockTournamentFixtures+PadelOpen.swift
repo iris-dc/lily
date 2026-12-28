@@ -4,7 +4,9 @@ import Foundation
 /// the caller is invited into (`MockInboxFixtures`) and not in. Private, so it never reaches Explore and nothing but
 /// the accepted invite puts it on Home; a file of its own so the main fixture file stays under the length limit.
 nonisolated extension MockTournamentFixtures {
+    /// In every configuration: `entryID(tournamentID:index:)` names it, and the landing's cup is built through that.
     static let padelOpenID = "mock-tournament-padel-open"
+    #if DEBUG
     static let padelOpenName = "Padel Open"
     static let padelOpenOrganizer = "Noor"
     /// The players in registration order; the organiser plays too.
@@ -40,4 +42,5 @@ nonisolated extension MockTournamentFixtures {
                                     createdAt: createdAt)
         return TournamentDetail(tournament: tournament, entries: entries)
     }
+    #endif
 }

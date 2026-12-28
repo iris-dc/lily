@@ -1,10 +1,12 @@
 import Foundation
 
+#if DEBUG
 /// The start and the results, with the backend's refusals in the backend's order: a signed-in caller, the tournament
 /// under way (`MATCH_NOT_READY` whoever asks), a match the id names (`MATCH_NOT_FOUND`), then who the caller is
 /// (`NOT_IN_MATCH`), then what the match can take. A result, confirmation or walkover that already stands by the
 /// caller's own hand is a repeat and answers the detail without a write; a dispute never is. What a start draws and what
-/// a settled result moves is `TournamentDetail.starting` and `.settling`'s.
+/// a settled result moves is `TournamentDetail.starting` and `.settling`'s. The organiser's correction of a result
+/// that stands is in the `+Corrections` file.
 extension MockTournamentRepository {
     func start(id: String) async throws -> TournamentDetail {
         let detail = try organized(id)
@@ -38,11 +40,18 @@ extension MockTournamentRepository {
         return resolved(settle(scored, in: detail))
     }
 
-    func confirm(id: String, matchID: String) async throws -> TournamentDetail {
+    /// The score named is the one its sender saw: a report that says something else is not confirmed unseen.
+    func confirm(id: String, matchID: String, scoreA: Int, scoreB: Int) async throws -> TournamentDetail {
+        let range = AppConfig.Tournaments.scoreRange
+        guard range.contains(scoreA), range.contains(scoreB) else { throw AppError.tournamentActionFailed }
         let (detail, match) = try runningMatch(id, matchID)
         try requireSideOrOrganizer(match, in: detail)
-        if repeatsConfirm(match) { return replayed(detail, "confirmation", matchID) }
+        if repeatsResult(match, scoreA, scoreB) { return replayed(detail, "confirmation", matchID) }
         try requireReportedByTheOtherSide(match, in: detail)
+        guard match.scoreA == scoreA, match.scoreB == scoreB else {
+            logger.info(.tournaments, "Mock match \(matchID) of \(id): the report is not the one the caller saw")
+            throw AppError.overtaken(.reportChanged)
+        }
         logger.info(.tournaments, "Mock match \(matchID) of \(id) confirmed")
         return resolved(settle(match.confirming(by: MockTournamentFixtures.callerMarker, at: now()), in: detail))
     }
@@ -93,7 +102,7 @@ extension MockTournamentRepository {
         return (detail, match)
     }
 
-    private func requireOrganizer(of detail: TournamentDetail) throws {
+    func requireOrganizer(of detail: TournamentDetail) throws {
         guard detail.tournament.isOrganized(by: MockTournamentFixtures.callerMarker) else { throw AppError.notOrganizer }
     }
 
@@ -127,16 +136,12 @@ extension MockTournamentRepository {
         standsByCaller(match, as: .confirmed) && match.scoreA == scoreA && match.scoreB == scoreB
     }
 
-    private func repeatsConfirm(_ match: TournamentMatch) -> Bool {
-        standsByCaller(match, as: .confirmed)
-    }
-
     private func repeatsWalkover(_ match: TournamentMatch, _ winnerEntryID: String) -> Bool {
         standsByCaller(match, as: .walkover) && match.winnerEntryId == winnerEntryID
     }
 
     /// A repeat is answered with the detail as it stands, as the backend answers a replay: no write, no change.
-    private func replayed(_ detail: TournamentDetail, _ write: String, _ matchID: String) -> TournamentDetail {
+    func replayed(_ detail: TournamentDetail, _ write: String, _ matchID: String) -> TournamentDetail {
         logger.info(.tournaments, "Mock \(write) for match \(matchID) of \(detail.id) repeated; answering the detail")
         return resolved(detail)
     }
@@ -156,3 +161,4 @@ extension MockTournamentRepository {
         return settled
     }
 }
+#endif

@@ -63,7 +63,7 @@ struct PackRequestSheet: View {
     private var summary: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Label(viewModel.coach.shownName, systemImage: DesignTokens.Symbols.profile)
+                Label(viewModel.coach.displayName, systemImage: DesignTokens.Symbols.profile)
                 Label(AppBranding.Groups.caption([viewModel.offer.name, viewModel.offer.lengthText]),
                       systemImage: DesignTokens.Symbols.coachOffers)
                 Label(viewModel.pack.termsLine, systemImage: DesignTokens.Symbols.playerPack)
@@ -81,7 +81,7 @@ struct PackRequestSheet: View {
     /// of a session that is called off.
     private var terms: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            term(Copy.approval(viewModel.coach.shownName))
+            term(Copy.approval(viewModel.coach.displayName))
             term(Copy.payment)
             term(Copy.goesBack)
         }
@@ -114,6 +114,7 @@ struct PackRequestSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -126,3 +127,4 @@ struct PackRequestSheet: View {
             }
     }
 }
+#endif

@@ -4,13 +4,11 @@ import XCTest
 /// and `AppBranding+Photos.swift` (the test target cannot import the app).
 enum PhotoIDs {
     static let profilePhoto = "profile-photo"
-    static let profilePage = "profile-photo-page"
     static let profileLibrary = "profile-photo-library"
     static let profileRemove = "profile-photo-remove"
     static let cropArea = "photo-crop-area"
     static let cropUse = "photo-crop-use"
     static let coachRow = "coach-photos-row"
-    static let coachPage = "coach-photos-page"
     static let coachAdd = "coach-photos-add"
     static let coachLibrary = "coach-photos-library"
     static let coachCount = "coach-photos-count"
@@ -19,7 +17,6 @@ enum PhotoIDs {
     static let coachCover = "coach-photo-cover"
     static let pageCover = "coach-page-cover"
     static let viewer = "photo-viewer"
-    static let viewerClose = "photo-viewer-close"
     static let viewerMenu = "photo-viewer-menu"
     static let viewerReport = "photo-viewer-report"
     static let viewerCount = "photo-viewer-count"

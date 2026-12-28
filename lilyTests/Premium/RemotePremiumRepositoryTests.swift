@@ -17,10 +17,11 @@ struct RemotePremiumRepositoryTests {
         #expect(request.method == .get && request.path == "/api/me/premium" && request.queryItems.isEmpty)
     }
 
-    @Test func aBackendWithoutTheRouteHasNoPremiumToReport() async throws {
+    /// "No member" would draw the offer, and the same backend could not activate what it sold.
+    @Test func aBackendWithoutTheRouteLeavesTheStateUnknown() async {
         client.error = APIError.http(status: 404, body: APIErrorBody(code: "NOT_FOUND", message: "m"), retryAfter: nil)
 
-        #expect(try await repository.state() == .none)
+        await #expect(throws: AppError.premium(.unavailable)) { try await repository.state() }
     }
 
     @Test func aFailedReadIsPremiumUnavailable() async {

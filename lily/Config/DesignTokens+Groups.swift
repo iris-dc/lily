@@ -8,6 +8,8 @@ nonisolated extension DesignTokens.Symbols {
     static let send = "paperplane.fill"
     /// Inviting a person directly (no links or codes).
     static let invite = "person.badge.plus"
+    /// The invites of a group that nobody answered yet.
+    static let pendingInvites = "person.badge.clock"
     /// The invite sheet's name search.
     static let search = "magnifyingglass"
     static let report = "flag"

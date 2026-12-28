@@ -145,11 +145,7 @@ struct CoachingScheduleView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .failed:
-            EmptyStateView.loadFailed(title: ErrorMessageMapper.message(for: .scheduleUnavailable).title,
-                                      message: AppBranding.Groups.loadFailedMessage,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await viewModel.reload() }
-            }
+            EmptyStateView.loadFailed(for: .scheduleUnavailable) { await viewModel.reload() }
         }
     }
 
@@ -171,12 +167,12 @@ struct CoachingScheduleView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(spoken(start, booking.shownBookerName, Copy.requested))
-            .accessibilityIdentifier(identifier("requested", day, row))
+            .accessibilityIdentifier(identifier(.requested, day, row))
         case .booked(let booking, let start):
             block(CoachSlotCell.Look.booked, of: booking, at: start)
                 .accessibilityElement()
                 .accessibilityLabel(spoken(start, booking.shownBookerName, Copy.booked))
-                .accessibilityIdentifier(identifier("booked", day, row))
+                .accessibilityIdentifier(identifier(.booked, day, row))
         case .proposed(let booking, let start):
             Button {
                 Task { await viewModel.tap(day: day, row: row) }
@@ -185,7 +181,7 @@ struct CoachingScheduleView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(spoken(start, booking.shownBookerName, Copy.proposed))
-            .accessibilityIdentifier(identifier("proposed", day, row))
+            .accessibilityIdentifier(identifier(.proposed, day, row))
         case .free, .taken:
             CoachSlotCell(look: .closed)
                 .accessibilityHidden(true)
@@ -206,7 +202,7 @@ struct CoachingScheduleView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(spoken(start ?? viewModel.grid?.instant(day: day, row: row), isOpen ? Copy.open : Copy.closed))
-            .accessibilityIdentifier(identifier(isOpen ? "open" : "closed", day, row))
+            .accessibilityIdentifier(identifier(isOpen ? .open : .closed, day, row))
         } else if isOpen {
             CoachSlotCell(look: .taken, label: label)
                 .accessibilityHidden(true)
@@ -230,14 +226,16 @@ struct CoachingScheduleView: View {
         return AppBranding.Groups.caption([when].compactMap { $0 } + parts)
     }
 
-    private func identifier(_ state: String, _ day: Int, _ row: ClockTime) -> String {
-        AccessibilityIdentifiers.coachHours(state, day: day, time: row.wireText)
+    private func identifier(_ cell: AccessibilityIdentifiers.CoachHoursCell, _ day: Int, _ row: ClockTime) -> String {
+        AccessibilityIdentifiers.coachHours(cell, day: day, time: row.wireText)
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         CoachingScheduleView(viewModel: dependencies.makeCoachingScheduleViewModel(), store: dependencies.myCoach)
     }
 }
+#endif

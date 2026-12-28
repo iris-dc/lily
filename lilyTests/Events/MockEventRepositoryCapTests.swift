@@ -4,8 +4,8 @@ import Testing
 
 /// The mock holds a host to the backend's cap on upcoming events (`EVENT_LIMIT`): the games the caller hosts that
 /// start after now are counted, a new one over the cap is refused, a replay never is, and a game that has started
-/// gives its place back. A game starts as it does on the backend, by the clock passing its start: no edit can move
-/// a start behind now.
+/// gives its place back for good. A game starts as it does on the backend, by the clock passing its start: no edit
+/// can move a start behind now, and none moves the start of a game that began.
 @MainActor
 struct MockEventRepositoryCapTests {
     private let clock = DateClock()
@@ -71,34 +71,25 @@ struct MockEventRepositoryCapTests {
         await #expect(throws: AppError.eventLimit) { try await repository.create(newDraft()) }
     }
 
-    /// An edit that moves a started game ahead of now takes a place: at the cap it is refused and the game stays as
-    /// it was; an edit that leaves a game upcoming takes none and goes through.
-    @Test func movingAStartedGameAheadOfNowIsRefusedAtTheCap() async throws {
+    /// A game that began keeps its start: no edit brings it back among the upcoming, so it never takes a place
+    /// again, at the cap or below it. An edit that leaves a game upcoming takes none and goes through.
+    @Test func aStartedGameNeverComesBackToTakeAPlace() async throws {
         let drafts = try await hostTheMost()
         let first = try await repository.event(id: try #require(drafts.first).clientId)
         clock.advance(by: 2 * .hour)
-        _ = try await repository.create(newDraft())
         var ahead = EventDraft(editing: first)
         ahead.startsAt = clock.now.addingTimeInterval(.day)
 
-        await #expect(throws: AppError.eventLimit) { try await repository.update(id: first.id, ahead) }
+        await #expect(throws: AppError.overtaken(.eventBegan)) { try await repository.update(id: first.id, ahead) }
         #expect(try await repository.event(id: first.id).startsAt == first.startsAt)
+        _ = try await repository.create(newDraft())
+        await #expect(throws: AppError.eventLimit, "the place it gave back is taken once") {
+            try await repository.create(newDraft())
+        }
 
         let upcoming = try await repository.event(id: try #require(drafts.last).clientId)
         var retitled = EventDraft(editing: upcoming)
         retitled.title = "Retitled"
         #expect(try await repository.update(id: upcoming.id, retitled).title == "Retitled")
-    }
-
-    /// Below the cap the same edit goes through: the started game is upcoming again and counts.
-    @Test func belowTheCapAStartedGameMovesAheadAndCountsAgain() async throws {
-        let drafts = try await hostTheMost()
-        let first = try await repository.event(id: try #require(drafts.first).clientId)
-        clock.advance(by: 2 * .hour)
-        var ahead = EventDraft(editing: first)
-        ahead.startsAt = clock.now.addingTimeInterval(.day)
-
-        #expect(try await repository.update(id: first.id, ahead).startsAt == ahead.startsAt)
-        await #expect(throws: AppError.eventLimit) { try await repository.create(newDraft()) }
     }
 }

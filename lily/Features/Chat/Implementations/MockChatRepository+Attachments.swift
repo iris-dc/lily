@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The attachment routes of the mock chat, over the shared `MockAttachmentStore`: a ticket for any member whose
 /// request passes the backend's policy, a link for any attachment of a message the caller can see.
 extension MockChatRepository {
@@ -30,3 +31,4 @@ extension MockChatRepository {
         try attachments.stored(refs, groupID: groupID, uploader: callerID, now: now())
     }
 }
+#endif

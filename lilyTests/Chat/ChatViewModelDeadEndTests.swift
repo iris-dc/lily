@@ -3,9 +3,9 @@ import Testing
 @testable import lily
 
 /// A failed bubble offers Retry only where another try of the same message can go through. Refusals no repeat
-/// changes (the word filter or the room's rules refuse what the message says or carries) leave it Delete alone,
-/// under a sentence that says why; a room the sender is out of takes the bubble with it; every other failure keeps
-/// Retry.
+/// changes (the room takes no attachment of that kind or size, or no poll) leave it Delete alone, under a sentence
+/// that says why; a room the sender is out of takes the bubble with it; every other failure keeps Retry. What a
+/// message says is never a reason: nothing judges its words.
 @MainActor
 struct ChatViewModelDeadEndTests {
     private let group = SportGroup.fixture(id: "g", channelEpoch: 1, role: .member)
@@ -20,8 +20,7 @@ struct ChatViewModelDeadEndTests {
         return (harness, viewModel)
     }
 
-    @Test(arguments: [AppError.contentRejected, .attachmentTypeNotAllowed, .attachmentTooLarge(caps: .group),
-                      .pollsNotAllowed])
+    @Test(arguments: [AppError.attachmentTypeNotAllowed, .attachmentTooLarge(caps: .group), .pollsNotAllowed])
     func aRefusalNoRepeatChangesLeavesDeleteAlone(refusal: AppError) async throws {
         let (harness, viewModel) = await failedSend(with: [refusal])
         let bubble = try #require(viewModel.pending.first)
@@ -35,6 +34,21 @@ struct ChatViewModelDeadEndTests {
 
         viewModel.discard(bubble)
         #expect(viewModel.pending.isEmpty)
+    }
+
+    /// A bubble that cannot go again still gives its words: they go to the pasteboard, to be sent another way; a
+    /// bubble without words (pictures alone, a poll) has none to give.
+    @Test func aFailedBubblesWordsCanBeCopied() async throws {
+        let (harness, viewModel) = await failedSend(with: [.attachmentTypeNotAllowed])
+        let bubble = try #require(viewModel.pending.first)
+
+        viewModel.copyWords(of: bubble)
+        #expect(harness.pasteboard.copied == ["hello"])
+
+        var poll = MessageDraft()
+        poll.poll = PollDraft(question: "Which court?", options: ["1", "3"])
+        viewModel.copyWords(of: PendingMessage(draft: poll, sentAt: harness.clock.now))
+        #expect(harness.pasteboard.copied == ["hello"])
     }
 
     /// A send refused because the sender is out of the room, or the room is gone: the popup says so, the room is

@@ -2,7 +2,7 @@ import XCTest
 
 /// The cards of the Coaching pane as the coach meets them, against the mock coach's world: a card is one tap to
 /// its session, its actions are one family with a tap room of their own, and the chips over the week stand
-/// centred. A test in an extension is discovered only when `@objc`.
+/// centred.
 extension LilyCoachingTests {
     /// The name at the head of a request's card opens the session's page, not the person's profile, and so does
     /// the card's own edge under its buttons; the way to the person is the page's header, which opens their

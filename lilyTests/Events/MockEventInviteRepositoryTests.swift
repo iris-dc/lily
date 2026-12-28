@@ -59,12 +59,49 @@ struct MockEventInviteRepositoryTests {
         let hostID = MockGroupFixtures.memberID(for: "Marta")
 
         await #expect(throws: AppError.inviteeAlreadyJoined) { try await invites.invite(groupID: sunset, userID: hostID) }
-        await #expect(throws: AppError.userNotFound) { try await invites.invite(groupID: sunset, userID: "nobody") }
+        await #expect(throws: AppError.overtaken(.personOutOfReach)) {
+            try await invites.invite(groupID: sunset, userID: "nobody")
+        }
+        await #expect(throws: AppError.inviteUnavailable, "the backend's 400 for a self-invite, before any read") {
+            try await invites.invite(groupID: "nope", userID: TestFixtures.user.id)
+        }
         await #expect(throws: AppError.cannotInviteToEvent) { try await invites.candidates(groupID: unjoined) }
         await #expect(throws: AppError.eventNotFound) { try await invites.candidates(groupID: "nope") }
 
         identity.currentUserID = nil
         await #expect(throws: AppError.sessionExpired) { try await invites.candidates(groupID: sunset) }
+    }
+
+    /// The host's candidates carry whom they took out of the game, as met in that game, so a removal by mistake is
+    /// theirs to undo: the person may share nothing else with them. A player of somebody else's game is offered
+    /// nobody that game's host took out, and cannot reach them.
+    @Test func theHostIsOfferedWhomTheyTookOut() async throws {
+        let groups = MockGroupRepository(identity: identity, logger: logger) { now }
+        let events = MockEventRepository(now: now, identity: identity, logger: logger, hostedGame: .upcoming)
+        events.rooms = groups
+        let invites = MockEventInviteRepository(groups: groups, events: events, identity: identity, logger: logger) { now }
+        let hosted = MockEventFixtures.hostedGameID
+        // Somebody the caller shares nothing with: named by the roster of a group the caller is not in.
+        let stranger = "mock-user-zofia"
+        groups.rosters[MockGroupFixtures.climbingID, default: []]
+            .append(GroupMember(userId: stranger, displayName: "Zofia", role: .member, joinedAt: now))
+        #expect(try await invites.candidates(groupID: hosted).contains { $0.userId == stranger } == false, "the premise")
+
+        events.noteRemovedByHost(stranger, from: hosted)
+        events.noteRemovedByHost(stranger, from: sunset)
+
+        let candidates = try await invites.candidates(groupID: hosted)
+        let offered = try #require(candidates.first { $0.userId == stranger })
+        #expect(offered.via == .event && offered.caption == "Played Thursday futsal" && !offered.isInvited)
+        #expect(candidates.map(\.displayName) == candidates.map(\.displayName).sorted(), "by name among the rest")
+        let sent = try await invites.invite(groupID: hosted, userID: stranger)
+        #expect(sent.inviteeUserId == stranger)
+        #expect(try await invites.candidates(groupID: hosted).first { $0.userId == stranger }?.isInvited == true)
+
+        #expect(try await invites.candidates(groupID: sunset).contains { $0.userId == stranger } == false)
+        await #expect(throws: AppError.overtaken(.personOutOfReach)) {
+            try await invites.invite(groupID: sunset, userID: stranger)
+        }
     }
 
     /// Once the game started the sends close (`EVENT_STARTED`) though the caller still participates; the list still
@@ -75,6 +112,8 @@ struct MockEventInviteRepositoryTests {
 
         let candidate = try #require(try await invites.candidates(groupID: sunset).first)
         await #expect(throws: AppError.eventStarted) { try await invites.invite(groupID: sunset, userID: candidate.userId) }
-        await #expect(throws: AppError.userNotFound) { try await invites.invite(groupID: sunset, userID: "nobody") }
+        await #expect(throws: AppError.overtaken(.personOutOfReach)) {
+            try await invites.invite(groupID: sunset, userID: "nobody")
+        }
     }
 }

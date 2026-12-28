@@ -17,4 +17,8 @@ nonisolated extension AccessibilityIdentifiers {
     static func inboxDecline(_ id: String) -> String {
         "inbox-decline-\(id)"
     }
+
+    /// The items of an invite card's long-press menu: reporting and blocking its sender.
+    static let inboxReportSender = "inbox-report-sender"
+    static let inboxBlockSender = "inbox-block-sender"
 }

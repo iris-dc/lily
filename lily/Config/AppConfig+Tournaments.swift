@@ -13,7 +13,6 @@ nonisolated extension AppConfig {
         /// capped lower (`maxEntriesRoundRobin`).
         static let entriesRange = 2...64
         static let maxEntriesRoundRobin = 12
-        static let minEntriesSingleElimination = 2
         static let minEntriesRoundRobin = 3
         /// Open tournaments one may organise; the backend's cap.
         static let maxOrganizedOpen = 10
@@ -22,6 +21,9 @@ nonisolated extension AppConfig {
         /// entry routes.
         static let maxPerUser = 20
         static let scoreRange = 0...999
+        /// How long after a tournament's end its organiser may still correct a result; the backend's
+        /// `tournaments.correction-window`.
+        static let correctionWindow: TimeInterval = 7 * .day
         /// How many details the session keeps for a detail's first frame, and how many one list answer may fetch
         /// ahead (the caller's own open team tournaments only).
         static let detailCacheLimit = 30
@@ -45,7 +47,7 @@ nonisolated extension AppConfig {
         /// The fewest entries a format starts with, and the least its cap may be set to.
         static func minEntries(for format: TournamentFormat) -> Int {
             switch format {
-            case .singleElimination, .unknown: minEntriesSingleElimination
+            case .singleElimination, .unknown: entriesRange.lowerBound
             case .roundRobin: minEntriesRoundRobin
             }
         }
@@ -94,6 +96,22 @@ nonisolated extension AppConfig.API.Paths {
         "\(tournamentEntryMembers(id: id, entryID: entryID))/manual"
     }
 
+    /// `DELETE` takes a player out of the room of a tournament past registration (the player themselves, or the
+    /// organiser); `POST` brings back a player who left by themselves. The entry and the matches stand either way.
+    static func tournamentRoomMember(id: String, userID: String) -> String {
+        "\(tournament(id: id))/room/members/\(userID)"
+    }
+
+    /// `GET`: the organiser's own removals from that room that still stand, the organiser's alone to read.
+    static func tournamentRoomRemovals(id: String) -> String {
+        "\(tournament(id: id))/room/removals"
+    }
+
+    /// `DELETE`: the organiser takes back their removal of `userID`, who may then come back by themselves.
+    static func tournamentRoomRemoval(id: String, userID: String) -> String {
+        "\(tournamentRoomRemovals(id: id))/\(userID)"
+    }
+
     static func tournamentStart(id: String) -> String {
         "\(tournament(id: id))/start"
     }
@@ -120,6 +138,10 @@ nonisolated extension AppConfig.API.Paths {
 
     static func matchWalkover(id: String, matchID: String) -> String {
         "\(tournamentMatch(id: id, matchID: matchID))/walkover"
+    }
+
+    static func matchCorrection(id: String, matchID: String) -> String {
+        "\(tournamentMatch(id: id, matchID: matchID))/correction"
     }
 
     static func matchSchedule(id: String, matchID: String) -> String {

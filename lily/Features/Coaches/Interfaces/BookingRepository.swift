@@ -16,8 +16,7 @@ protocol BookingRepository {
     func booking(id: String) async throws -> Booking
     /// The coach confirms a request before its start. With a `message` the person who booked gets it in the
     /// conversation of the two, after the confirmation; a blank one counts as none, and a repeat of an approval
-    /// that landed sends nothing more. A message the word filter refuses is `.contentRejected`, and nothing is
-    /// approved.
+    /// that landed sends nothing more. The message is stored as written: no rule judges what it says.
     func approve(id: String, message: String?) async throws -> Booking
     /// The coach turns a request down before its start; the time is free again.
     func decline(id: String) async throws -> Booking

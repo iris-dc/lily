@@ -77,6 +77,8 @@ nonisolated enum TournamentStatus: WireNamedKind {
 
     /// Nothing more happens to a completed or cancelled tournament.
     var isOver: Bool { self == .completed || self == .cancelled }
+    /// Entries no longer change: under way or over. A status this build does not know is neither.
+    var isPastRegistration: Bool { self == .inProgress || isOver }
 }
 
 /// An entry's standing: `withdrawn` is kept for an entry taken out after the start, which the bracket must still name.

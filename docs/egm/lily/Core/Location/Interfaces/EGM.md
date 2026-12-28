@@ -65,3 +65,15 @@ logic can be tested against a scripted source.
 - Verification: `./scripts/ci.sh unit`; the conformers are pinned through their callers
   (`lilyTests/Coaches/CoachPageAreaTests.swift`, with `FakeGeocodingService.localityResult` / `localityError` in
   `lilyTests/Support/LocationDoubles.swift`). What MapKit answers for a real spot is checked on a device only.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `GeocodingService.coordinate(for:near:)` is removed: its one caller, `PlaceResolver`, ran only for a
+  draft whose place was chosen and had a spot, so no typed name was ever looked up. The protocol is
+  `placeName(for:)`, `localityName(for:)` and `suggestions(for:near:)`
+  [`lily/Core/Location/Interfaces/GeocodingService.swift:GeocodingService`].
+- Invariants: `localityName` is now the one requirement that throws (`AppError.network`, `CancellationError`);
+  what the sections above say of "the forward lookup" describes code that is gone.
+- Side Effects: none in this directory.
+- Verification: `lilyTests/Location/PlaceSuggestionTests.swift`, `lilyTests/Events/PlaceResolverTests.swift`
+  (written, not run); `FakeGeocodingService` lost its forward-lookup script and gained `whileNameIsAsked`.

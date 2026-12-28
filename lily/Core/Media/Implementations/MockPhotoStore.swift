@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The mock world's bucket: what the mock uploader put there waits under its upload id until a mock repository
 /// makes it a stored photo, served at a `mock://photos/…` address by `MockPhotoFetcher`. The people and coaches of
 /// the mock world get drawn stand-ins (`MockPhotoArt`), made when first asked for.
@@ -143,3 +144,4 @@ struct MockPhotoUploader: PhotoUploading {
         store.receive(ticket.uploadId, photo: bytes, thumbnail: thumbnail)
     }
 }
+#endif

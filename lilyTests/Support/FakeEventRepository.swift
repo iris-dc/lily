@@ -25,6 +25,10 @@ final class FakeEventRepository: EventRepository, HoldsRequests {
     /// Answered by `participants(eventId:)`, which honours `thrownError` first like `events` and `event`.
     var participantsResult: Result<[EventParticipant], AppError> = .success([])
     let hold = RequestHold()
+    /// The pages of a paged list by the cursor that asks for them (`nil`: the first); see `page(of:after:)`.
+    var pagesByCursor: [String?: Page<SportEvent>] = [:]
+    /// The cursor each `page(of:after:)` carried, `nil` included, in call order.
+    private(set) var requestedCursors: [String?] = []
     private(set) var requestedScopes: [EventScope] = []
     /// The position each `events(in:near:)` carried, `nil` included, in call order.
     private(set) var requestedPositions: [Coordinate?] = []
@@ -32,6 +36,9 @@ final class FakeEventRepository: EventRepository, HoldsRequests {
     private(set) var participantsRequests: [String] = []
     private(set) var joinedEventIDs: [String] = []
     private(set) var leftEventIDs: [String] = []
+    /// Thrown by `removeParticipant` when set; otherwise it answers the stored event with one participant fewer.
+    var removalError: (any Error)?
+    private(set) var removals: [(eventID: String, userID: String)] = []
     private(set) var createdDrafts: [EventDraft] = []
     private(set) var updatedDrafts: [(id: String, draft: EventDraft)] = []
 
@@ -41,6 +48,14 @@ final class FakeEventRepository: EventRepository, HoldsRequests {
         try await hold.waitOrThrow()
         if let thrownError { throw thrownError }
         return try result.get()
+    }
+
+    /// A page is asked like the list (recorded, held and failed the same way, with no position), then answered
+    /// from `pagesByCursor` when the cursor has a script, else with `result` as the one page.
+    func page(of scope: EventScope, after cursor: String?) async throws -> Page<SportEvent> {
+        requestedCursors.append(cursor)
+        let whole = try await events(in: scope, near: nil)
+        return pagesByCursor[cursor] ?? Page(items: whole)
     }
 
     /// Answers from `result` like `events(in:near:)`, so a test sets the "server state" once for both.
@@ -66,6 +81,14 @@ final class FakeEventRepository: EventRepository, HoldsRequests {
     func leave(eventId: String) async throws -> SportEvent {
         leftEventIDs.append(eventId)
         return try await participationResult(for: eventId, delta: -1, isJoined: false)
+    }
+
+    func removeParticipant(eventId: String, userId: String) async throws -> SportEvent {
+        removals.append((eventId, userId))
+        try await hold.waitOrThrow()
+        if let removalError { throw removalError }
+        let event = try stored(eventId)
+        return event.updatingParticipation(count: event.participantCount - 1, isJoined: event.participates)
     }
 
     func create(_ draft: EventDraft) async throws -> SportEvent {

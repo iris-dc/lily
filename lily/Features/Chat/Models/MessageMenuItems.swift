@@ -10,7 +10,6 @@ nonisolated struct MessageMenuItems: Equatable, Sendable {
         case unpin
         case retractVote
         case delete
-        case report
         case block
     }
 
@@ -44,7 +43,7 @@ nonisolated struct MessageMenuItems: Equatable, Sendable {
         }
         if canRetractVote { enabled.append(.retractVote) }
         if canDelete { enabled.append(.delete) }
-        if !isOwn && !message.isDeleted { enabled += [.report, .block] }
+        if !isOwn && !message.isDeleted { enabled.append(.block) }
         return MessageMenuItems(enabled: enabled)
     }
 }

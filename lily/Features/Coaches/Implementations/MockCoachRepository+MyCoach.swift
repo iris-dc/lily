@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The caller's own coach in the mock: the profile, the schedule and the per-date hours, by the backend's rules.
 extension MockCoachRepository: MyCoachRepository {
     func coach() async throws -> Coach? {
@@ -112,3 +113,4 @@ extension MockCoachRepository: MyCoachRepository {
         return own
     }
 }
+#endif

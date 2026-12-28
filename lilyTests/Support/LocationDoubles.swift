@@ -53,19 +53,16 @@ final class FakeLocationService: LocationService, HoldsRequests {
     }
 }
 
-/// Scriptable `GeocodingService`: forward answers `coordinateResult` (or throws `coordinateError`), reverse
-/// `nameResult`, the locality `localityResult` (or throws `localityError`), suggestions `suggestionsResult`;
-/// every request and the bias it carried is recorded.
+/// Scriptable `GeocodingService`: a spot's name is `nameResult`, the locality `localityResult` (or throws
+/// `localityError`), suggestions `suggestionsResult`; every request and the bias it carried is recorded.
 @MainActor
 final class FakeGeocodingService: GeocodingService {
-    var coordinateResult: Coordinate?
-    var coordinateError: (any Error)?
     var nameResult: String?
+    /// Called while a spot's name is being asked for, for a geocoder that takes its time.
+    var whileNameIsAsked: (() async -> Void)?
     var localityResult: String?
     var localityError: (any Error)?
     var suggestionsResult: [PlaceSuggestion] = []
-    private(set) var geocodedNames: [String] = []
-    private(set) var geocodedBiases: [Coordinate?] = []
     private(set) var reversedCoordinates: [Coordinate] = []
     /// The spots whose locality was asked for, in order.
     private(set) var localityCoordinates: [Coordinate] = []
@@ -80,15 +77,9 @@ final class FakeGeocodingService: GeocodingService {
         return suggestionsResult
     }
 
-    func coordinate(for name: String, near bias: Coordinate?) async throws -> Coordinate? {
-        geocodedNames.append(name)
-        geocodedBiases.append(bias)
-        if let coordinateError { throw coordinateError }
-        return coordinateResult
-    }
-
     func placeName(for coordinate: Coordinate) async -> String? {
         reversedCoordinates.append(coordinate)
+        await whileNameIsAsked?()
         return nameResult
     }
 

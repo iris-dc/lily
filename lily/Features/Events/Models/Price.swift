@@ -43,14 +43,34 @@ nonisolated struct Price: Hashable, Codable, Sendable {
         amount.formatted(inputFormat.locale(locale))
     }
 
-    /// Reads typed text as an amount. The whole trimmed text must be one number in the locale's form, so a stray or
-    /// foreign separator, a symbol or a code is unreadable rather than misread (a lenient parse reads en_US "5,50" as
-    /// 550); empty, unreadable or negative text is no amount.
+    /// Reads typed text as an amount. The whole trimmed text must be one number in the locale's form, so a stray
+    /// separator, a symbol or a code is unreadable rather than misread (a lenient parse reads en_US "5,50" as 550);
+    /// empty, unreadable or negative text is no amount. The other of "." and "," is read as the decimal mark where
+    /// it can be nothing else (`withForeignDecimalMark`): the decimal pad's one separator key is the device
+    /// region's, which the locale of a language fixed in the app need not share (French on an English Canadian phone).
     static func parseAmount(_ text: String, locale: Locale = AppLocale.locale) -> Decimal? {
         let trimmed = text.trimmed
-        guard let amount = trimmed.wholeMatch(of: inputFormat.locale(locale))?.output, amount >= 0 else { return nil }
+        let format = inputFormat.locale(locale)
+        let amount = trimmed.wholeMatch(of: format)?.output
+            ?? withForeignDecimalMark(trimmed, locale: locale)?.wholeMatch(of: format)?.output
+        guard let amount, amount >= 0 else { return nil }
         return amount
     }
+
+    /// `text` with its one "." or "," that is not the locale's decimal mark turned into it, when at most two
+    /// characters follow: a group is three digits, so such a mark can only be a decimal one. Three or more after it
+    /// ("1,500") stay unreadable, since they could be either.
+    private static func withForeignDecimalMark(_ text: String, locale: Locale) -> String? {
+        guard let own = locale.decimalSeparator else { return nil }
+        let foreign = text.indices.filter { index in padMarks.contains { $0 != own && $0 == String(text[index]) } }
+        guard foreign.count == 1, let mark = foreign.first,
+              text.distance(from: text.index(after: mark), to: text.endIndex) < digitsInAGroup else { return nil }
+        return text.replacingCharacters(in: mark...mark, with: own)
+    }
+
+    /// The separators a decimal pad types, one or the other by the device's region.
+    private static let padMarks = [".", ","]
+    private static let digitsInAGroup = 3
 
     /// What the backend accepts for a typed amount: below its integer-digit limit and at most two decimals; a minus
     /// is unreadable text, refused by `parseAmount`.

@@ -3703,42 +3703,42 @@
         }
       }
     },
-    "Every message, group and profile can be reported from within the app, and you can block any user so their messages no longer reach you. Reports are reviewed and acted on within 24 hours; a moderator may delete content, remove or ban members, delete groups and events, and suspend accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as the privacy policy describes.": {
+    "Every group and profile can be reported from within the app, and you can block any user so their messages no longer reach you. A chat message cannot be reported, and no moderator reads or removes one: a message is removed by its author or by an admin of its chat. Reports are reviewed and acted on within 24 hours; a moderator may delete groups, events, tournaments and reviews, remove photos, remove or ban members, and suspend accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as the privacy policy describes.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На любое сообщение, группу или профиль можно пожаловаться прямо в приложении, а любого пользователя — заблокировать, чтобы его сообщения до вас больше не доходили. Жалобы рассматриваются, и меры принимаются в течение 24 часов; модератор может удалять контент, исключать или блокировать участников, удалять группы и события и приостанавливать аккаунты. Действия модераторов, а также удаления событий и аккаунтов записываются в журнал аудита, как описано в политике конфиденциальности."
+            "value": "На любую группу или профиль можно пожаловаться прямо в приложении, а любого пользователя — заблокировать, чтобы его сообщения до вас больше не доходили. На сообщение в чате пожаловаться нельзя, и ни один модератор не читает и не удаляет такие сообщения: сообщение удаляет его автор или администратор этого чата. Жалобы рассматриваются, и меры принимаются в течение 24 часов; модератор может удалять группы, события, турниры и отзывы, убирать фото, исключать или блокировать участников и приостанавливать аккаунты. Действия модераторов, а также удаления событий и аккаунтов записываются в журнал аудита, как описано в политике конфиденциальности."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cualquier mensaje, grupo o perfil puede denunciarse desde la propia app, y puedes bloquear a cualquier usuario para que sus mensajes dejen de llegarte. Las denuncias se revisan y se actúa sobre ellas en un plazo de 24 horas; un moderador puede eliminar contenido, expulsar o vetar miembros, eliminar grupos y eventos, y suspender cuentas. Las acciones de los moderadores, y las eliminaciones de eventos y cuentas, se registran en un registro de auditoría, como describe la política de privacidad."
+            "value": "Cualquier grupo o perfil puede denunciarse desde la propia app, y puedes bloquear a cualquier usuario para que sus mensajes dejen de llegarte. Un mensaje de chat no puede denunciarse, y ningún moderador lo lee ni lo elimina: un mensaje lo elimina su autor o un administrador de su chat. Las denuncias se revisan y se actúa sobre ellas en un plazo de 24 horas; un moderador puede eliminar grupos, eventos, torneos y reseñas, retirar fotos, expulsar o vetar miembros, y suspender cuentas. Las acciones de los moderadores, y las eliminaciones de eventos y cuentas, se registran en un registro de auditoría, como describe la política de privacidad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque message, groupe et profil peut être signalé depuis l’app, et vous pouvez bloquer n’importe quel utilisateur pour que ses messages ne vous parviennent plus. Les signalements sont examinés et traités sous 24 heures ; un modérateur peut supprimer des contenus, exclure ou bannir des membres, supprimer des groupes et des événements, et suspendre des comptes. Les actions des modérateurs, ainsi que les suppressions d’événements et de comptes, sont consignées dans un journal d’audit, comme le décrit la politique de confidentialité."
+            "value": "Chaque groupe et profil peut être signalé depuis l’app, et vous pouvez bloquer n’importe quel utilisateur pour que ses messages ne vous parviennent plus. Un message d’une discussion ne peut pas être signalé, et aucun modérateur ne le lit ni ne le supprime : un message est supprimé par son auteur ou par un admin de sa discussion. Les signalements sont examinés et traités sous 24 heures ; un modérateur peut supprimer des groupes, des événements, des tournois et des avis, retirer des photos, exclure ou bannir des membres, et suspendre des comptes. Les actions des modérateurs, ainsi que les suppressions d’événements et de comptes, sont consignées dans un journal d’audit, comme le décrit la politique de confidentialité."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "На будь-яке повідомлення, групу чи профіль можна поскаржитися прямо в застосунку, а будь-якого користувача — заблокувати, щоб його повідомлення до вас більше не доходили. Скарги розглядаються, і заходи вживаються протягом 24 годин; модератор може видаляти контент, виключати чи блокувати учасників, видаляти групи й події та призупиняти акаунти. Дії модераторів, а також видалення подій і акаунтів записуються до журналу аудиту, як описано в політиці конфіденційності."
+            "value": "На будь-яку групу чи профіль можна поскаржитися прямо в застосунку, а будь-якого користувача — заблокувати, щоб його повідомлення до вас більше не доходили. На повідомлення в чаті поскаржитися не можна, і жоден модератор не читає й не видаляє таких повідомлень: повідомлення видаляє його автор або адміністратор цього чату. Скарги розглядаються, і заходи вживаються протягом 24 годин; модератор може видаляти групи, події, турніри й відгуки, прибирати фото, виключати чи блокувати учасників та призупиняти акаунти. Дії модераторів, а також видалення подій і акаунтів записуються до журналу аудиту, як описано в політиці конфіденційності."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każdą wiadomość, grupę i profil można zgłosić bezpośrednio w aplikacji, a każdego użytkownika zablokować, by jego wiadomości już do Ciebie nie docierały. Zgłoszenia są rozpatrywane, a działania podejmowane w ciągu 24 godzin; moderator może usuwać treści, usuwać lub blokować członków, usuwać grupy i wydarzenia oraz zawieszać konta. Działania moderatorów oraz usunięcia wydarzeń i kont są zapisywane w dzienniku audytu, jak opisuje polityka prywatności."
+            "value": "Każdą grupę i profil można zgłosić bezpośrednio w aplikacji, a każdego użytkownika zablokować, by jego wiadomości już do Ciebie nie docierały. Wiadomości na czacie nie można zgłosić i żaden moderator jej nie czyta ani nie usuwa: wiadomość usuwa jej autor albo administrator tego czatu. Zgłoszenia są rozpatrywane, a działania podejmowane w ciągu 24 godzin; moderator może usuwać grupy, wydarzenia, turnieje i opinie, usuwać zdjęcia, usuwać lub blokować członków oraz zawieszać konta. Działania moderatorów oraz usunięcia wydarzeń i kont są zapisywane w dzienniku audytu, jak opisuje polityka prywatności."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qualquer mensagem, grupo ou perfil pode ser denunciado dentro da app, e pode bloquear qualquer utilizador para que as mensagens dele deixem de lhe chegar. As denúncias são analisadas e tratadas num prazo de 24 horas; um moderador pode apagar conteúdo, remover ou banir membros, apagar grupos e eventos, e suspender contas. As ações dos moderadores, e as eliminações de eventos e contas, são registadas num registo de auditoria, como descreve a política de privacidade."
+            "value": "Qualquer grupo ou perfil pode ser denunciado dentro da app, e pode bloquear qualquer utilizador para que as mensagens dele deixem de lhe chegar. Uma mensagem numa conversa não pode ser denunciada, e nenhum moderador a lê nem a remove: uma mensagem é removida pelo seu autor ou por um administrador dessa conversa. As denúncias são analisadas e tratadas num prazo de 24 horas; um moderador pode apagar grupos, eventos, torneios e avaliações, remover fotos, remover ou banir membros, e suspender contas. As ações dos moderadores, e as eliminações de eventos e contas, são registadas num registo de auditoria, como descreve a política de privacidade."
           }
         }
       }
@@ -3903,46 +3903,6 @@
         }
       }
     },
-    "The terms of use changed": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las condiciones de uso cambiaron"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les conditions d’utilisation ont changé"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warunki korzystania zmieniły się"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os termos de utilização mudaram"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Условия использования изменились"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Умови використання змінилися"
-          }
-        }
-      }
-    },
     "When these terms change, we update them here. By continuing to use iskra after a change you agree to the updated terms.": {
       "localizations": {
         "ru": {
@@ -4023,42 +3983,42 @@
         }
       }
     },
-    "You are responsible for what you post: event details, group names and descriptions, your display name, your \"about you\" text and your messages. iskra has zero tolerance for objectionable content and abusive users: harassment, threats, hate speech, sexual content, spam and impersonation are not allowed. Content that breaks these rules is removed and the accounts behind it are suspended or removed without notice.": {
+    "You are responsible for what you post: event details, group names and descriptions, your display name, your \"about you\" text and your messages. iskra has zero tolerance for objectionable content and abusive users: harassment, threats, hate speech, sexual content, spam and impersonation are not allowed. Groups, events, tournaments, reviews and photos that break these rules are removed, and accounts that break them, in a chat too, are suspended or removed without notice.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы отвечаете за то, что публикуете: детали событий, названия и описания групп, ваше отображаемое имя, текст «о себе» и ваши сообщения. iskra не допускает неприемлемый контент и агрессивных пользователей: травля, угрозы, язык вражды, сексуальный контент, спам и выдача себя за других запрещены. Контент, нарушающий эти правила, удаляется, а стоящие за ним аккаунты приостанавливаются или удаляются без предупреждения."
+            "value": "Вы отвечаете за то, что публикуете: детали событий, названия и описания групп, ваше отображаемое имя, текст «о себе» и ваши сообщения. iskra не допускает неприемлемый контент и агрессивных пользователей: травля, угрозы, язык вражды, сексуальный контент, спам и выдача себя за других запрещены. Группы, события, турниры, отзывы и фото, нарушающие эти правила, удаляются, а аккаунты, которые их нарушают, в том числе в чате, приостанавливаются или удаляются без предупреждения."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eres responsable de lo que publicas: los detalles de los eventos, los nombres y descripciones de los grupos, tu nombre visible, tu texto sobre ti y tus mensajes. iskra tiene tolerancia cero con el contenido inaceptable y los usuarios abusivos: el acoso, las amenazas, el discurso de odio, el contenido sexual, el spam y la suplantación de identidad no están permitidos. El contenido que incumple estas normas se elimina y las cuentas responsables se suspenden o se eliminan sin previo aviso."
+            "value": "Eres responsable de lo que publicas: los detalles de los eventos, los nombres y descripciones de los grupos, tu nombre visible, tu texto sobre ti y tus mensajes. iskra tiene tolerancia cero con el contenido inaceptable y los usuarios abusivos: el acoso, las amenazas, el discurso de odio, el contenido sexual, el spam y la suplantación de identidad no están permitidos. Los grupos, eventos, torneos, reseñas y fotos que incumplen estas normas se eliminan, y las cuentas que las incumplen, también en un chat, se suspenden o se eliminan sin previo aviso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous êtes responsable de ce que vous publiez : les détails des événements, les noms et descriptions des groupes, votre nom affiché, votre texte à propos de vous et vos messages. iskra applique une tolérance zéro envers les contenus répréhensibles et les utilisateurs abusifs : le harcèlement, les menaces, les discours haineux, les contenus sexuels, le spam et l’usurpation d’identité sont interdits. Les contenus qui enfreignent ces règles sont supprimés et les comptes concernés sont suspendus ou supprimés sans préavis."
+            "value": "Vous êtes responsable de ce que vous publiez : les détails des événements, les noms et descriptions des groupes, votre nom affiché, votre texte à propos de vous et vos messages. iskra applique une tolérance zéro envers les contenus répréhensibles et les utilisateurs abusifs : le harcèlement, les menaces, les discours haineux, les contenus sexuels, le spam et l’usurpation d’identité sont interdits. Les groupes, événements, tournois, avis et photos qui enfreignent ces règles sont supprimés, et les comptes qui les enfreignent, y compris dans une discussion, sont suspendus ou supprimés sans préavis."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ви відповідаєте за те, що публікуєте: деталі подій, назви й описи груп, ваше видиме ім’я, текст «про себе» та ваші повідомлення. iskra не допускає неприйнятний контент і агресивних користувачів: цькування, погрози, мова ворожнечі, сексуальний контент, спам і видавання себе за інших заборонені. Контент, що порушує ці правила, видаляється, а відповідальні за нього акаунти призупиняються або видаляються без попередження."
+            "value": "Ви відповідаєте за те, що публікуєте: деталі подій, назви й описи груп, ваше видиме ім’я, текст «про себе» та ваші повідомлення. iskra не допускає неприйнятний контент і агресивних користувачів: цькування, погрози, мова ворожнечі, сексуальний контент, спам і видавання себе за інших заборонені. Групи, події, турніри, відгуки й фото, що порушують ці правила, видаляються, а акаунти, які їх порушують, зокрема й у чаті, призупиняються або видаляються без попередження."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odpowiadasz za to, co publikujesz: szczegóły wydarzeń, nazwy i opisy grup, swoją widoczną nazwę, tekst o Tobie i swoje wiadomości. iskra nie toleruje nieakceptowalnych treści ani agresywnych użytkowników: nękanie, groźby, mowa nienawiści, treści seksualne, spam i podszywanie się pod innych są zabronione. Treści łamiące te zasady są usuwane, a stojące za nimi konta są zawieszane lub usuwane bez ostrzeżenia."
+            "value": "Odpowiadasz za to, co publikujesz: szczegóły wydarzeń, nazwy i opisy grup, swoją widoczną nazwę, tekst o Tobie i swoje wiadomości. iskra nie toleruje nieakceptowalnych treści ani agresywnych użytkowników: nękanie, groźby, mowa nienawiści, treści seksualne, spam i podszywanie się pod innych są zabronione. Grupy, wydarzenia, turnieje, opinie i zdjęcia łamiące te zasady są usuwane, a konta, które je łamią, także na czacie, są zawieszane lub usuwane bez ostrzeżenia."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "É responsável pelo que publica: os detalhes dos eventos, os nomes e descrições dos grupos, o seu nome visível, o seu texto sobre si e as suas mensagens. A iskra tem tolerância zero com conteúdo censurável e utilizadores abusivos: assédio, ameaças, discurso de ódio, conteúdo sexual, spam e falsidade de identidade não são permitidos. O conteúdo que viola estas regras é removido e as contas por trás dele são suspensas ou removidas sem aviso."
+            "value": "É responsável pelo que publica: os detalhes dos eventos, os nomes e descrições dos grupos, o seu nome visível, o seu texto sobre si e as suas mensagens. A iskra tem tolerância zero com conteúdo censurável e utilizadores abusivos: assédio, ameaças, discurso de ódio, conteúdo sexual, spam e falsidade de identidade não são permitidos. Os grupos, eventos, torneios, avaliações e fotos que violam estas regras são removidos, e as contas que as violam, também numa conversa, são suspensas ou removidas sem aviso."
           }
         }
       }
@@ -8423,6 +8383,286 @@
         }
       }
     },
+    "You can't enter this tournament": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом турнире нельзя участвовать"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes inscribirte en este torneo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas vous inscrire à ce tournoi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не можете взяти участь у цьому турнірі"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz dołączyć do tego turnieju"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode entrar neste torneio"
+          }
+        }
+      }
+    },
+    "The organiser removed you from this tournament.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор исключил вас из этого турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El organizador te ha expulsado de este torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’organisateur vous a retiré de ce tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Організатор видалив вас із цього турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizator usunął Cię z tego turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O organizador removeu você deste torneio."
+          }
+        }
+      }
+    },
+    "You can't join this team": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В эту команду нельзя вступить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes unirte a este equipo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas rejoindre cette équipe"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не можете приєднатися до цієї команди"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz dołączyć do tej drużyny"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode entrar nesta equipe"
+          }
+        }
+      }
+    },
+    "Its captain or the organiser removed you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас исключил капитан команды или организатор."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su capitán o el organizador te ha expulsado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son capitaine ou l’organisateur vous a retiré."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас видалив капітан команди або організатор."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunął Cię jej kapitan lub organizator."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O capitão da equipe ou o organizador removeu você."
+          }
+        }
+      }
+    },
+    "You can't change this team": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эту команду нельзя изменить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes cambiar este equipo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas modifier cette équipe"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не можете змінювати цю команду"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz zmieniać tej drużyny"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode alterar esta equipe"
+          }
+        }
+      }
+    },
+    "Only its captain or the organiser can add or remove players.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлять и удалять игроков могут только капитан команды и организатор."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo su capitán o el organizador pueden añadir o quitar jugadores."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seuls son capitaine ou l’organisateur peuvent ajouter ou retirer des joueurs."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додавати й видаляти гравців можуть лише капітан команди та організатор."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodawać i usuwać graczy mogą tylko kapitan drużyny i organizator."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o capitão da equipe ou o organizador podem adicionar ou remover jogadores."
+          }
+        }
+      }
+    },
+    "They were removed from this tournament or banned from its group.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого человека исключили из турнира или заблокировали в его группе."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fue expulsado de este torneo o bloqueado en su grupo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne a été retirée de ce tournoi ou bannie de son groupe."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цю людину видалили з турніру або заблокували в його групі."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba została usunięta z tego turnieju lub zablokowana w jego grupie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta pessoa foi removida deste torneio ou banida do grupo dele."
+          }
+        }
+      }
+    },
     "Entries": {
       "localizations": {
         "ru": {
@@ -10787,6 +11027,46 @@
         }
       }
     },
+    "The app's own messages": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщения самого приложения"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensajes de la propia app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages de l’application elle-même"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повідомлення самого застосунку"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiadomości od samej aplikacji"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens do próprio app"
+          }
+        }
+      }
+    },
     "Invites and reminders for your events show up here.": {
       "localizations": {
         "ru": {
@@ -12911,6 +13191,166 @@
           "stringUnit": {
             "state": "translated",
             "value": "Partida não está pronta"
+          }
+        }
+      }
+    },
+    "The score changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Счёт изменился"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El resultado ha cambiado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le score a changé"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рахунок змінився"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wynik się zmienił"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resultado mudou"
+          }
+        }
+      }
+    },
+    "A different score was reported meanwhile. Check it before you confirm.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тем временем сообщили другой счёт. Проверьте его, прежде чем подтверждать."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mientras tanto se informó otro resultado. Revísalo antes de confirmar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre score a été signalé entre-temps. Vérifiez-le avant de confirmer."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тим часом повідомили інший рахунок. Перевірте його, перш ніж підтверджувати."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W międzyczasie zgłoszono inny wynik. Sprawdź go, zanim potwierdzisz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entretanto foi comunicado outro resultado. Verifique-o antes de confirmar."
+          }
+        }
+      }
+    },
+    "The winner can't change": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Победителя уже не изменить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El ganador ya no puede cambiar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le vainqueur ne peut plus changer"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переможця вже не змінити"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwycięzcy nie można już zmienić"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vencedor já não pode mudar"
+          }
+        }
+      }
+    },
+    "The next match was already played on this result.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующий матч уже сыгран по этому результату."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El siguiente partido ya se jugó con este resultado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le match suivant a déjà été joué sur ce résultat."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наступний матч уже зіграно за цим результатом."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następny mecz został już rozegrany na podstawie tego wyniku."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O jogo seguinte já foi disputado com este resultado."
           }
         }
       }
@@ -16487,6 +16927,46 @@
         }
       }
     },
+    "Played in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вместе в %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jugó en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A joué dans %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разом у %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grał w %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jogou em %@"
+          }
+        }
+      }
+    },
     "Players": {
       "localizations": {
         "ru": {
@@ -16527,42 +17007,42 @@
         }
       }
     },
-    "Please rephrase": {
+    "That can't be used here": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Измените текст"
+            "value": "Это здесь использовать нельзя"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reformula el texto"
+            "value": "Eso no se puede usar aquí"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veuillez reformuler"
+            "value": "Impossible d’utiliser cela ici"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перефразуйте"
+            "value": "Це тут не можна використати"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przeredaguj tekst"
+            "value": "Tego nie można tu użyć"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reformule o texto"
+            "value": "Isso não pode ser usado aqui"
           }
         }
       }
@@ -17087,6 +17567,86 @@
         }
       }
     },
+    "Correct result": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исправить результат"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir resultado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corriger le résultat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виправити результат"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popraw wynik"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigir resultado"
+          }
+        }
+      }
+    },
+    "You can correct this result. The tournament's chat will show the change.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы можете исправить этот результат. Изменение появится в чате турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes corregir este resultado. El cambio aparecerá en el chat del torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez corriger ce résultat. Le changement apparaîtra dans la discussion du tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви можете виправити цей результат. Зміна з’явиться в чаті турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Możesz poprawić ten wynik. Zmiana pojawi się na czacie turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode corrigir este resultado. A alteração aparecerá na conversa do torneio."
+          }
+        }
+      }
+    },
     "Registration": {
       "localizations": {
         "ru": {
@@ -17367,6 +17927,606 @@
         }
       }
     },
+    "Pending invites": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидающие приглашения"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitaciones pendientes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitations en attente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрошення, що очікують"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oczekujące zaproszenia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convites pendentes"
+          }
+        }
+      }
+    },
+    "No pending invites": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет ожидающих приглашений"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay invitaciones pendientes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune invitation en attente"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає запрошень, що очікують"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak oczekujących zaproszeń"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem convites pendentes"
+          }
+        }
+      }
+    },
+    "Invites that nobody has answered yet show up here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь появятся приглашения, на которые ещё не ответили."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen las invitaciones que aún no tienen respuesta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les invitations restées sans réponse apparaissent ici."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут з’являтимуться запрошення, на які ще не відповіли."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutaj pojawią się zaproszenia, na które nikt jeszcze nie odpowiedział."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os convites ainda sem resposta aparecem aqui."
+          }
+        }
+      }
+    },
+    "Couldn't load the invites": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить приглашения"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las invitaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les invitations"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося завантажити запрошення"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać zaproszeń"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar os convites"
+          }
+        }
+      }
+    },
+    "Invited by %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправитель: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invita %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyée par %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відправник: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaprasza %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado por %@"
+          }
+        }
+      }
+    },
+    "Withdraw the invite for %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отозвать приглашение для %@?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Retirar la invitación de %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer l’invitation de %@ ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкликати запрошення для %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wycofać zaproszenie dla %@?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar o convite de %@?"
+          }
+        }
+      }
+    },
+    "Remove %@ from the event?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %@ из события?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Expulsar a %@ del evento?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer %@ de l’événement ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити %@ з події?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć %@ z wydarzenia?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover %@ do evento?"
+          }
+        }
+      }
+    },
+    "They can join again only if you invite them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуться можно будет только по вашему приглашению."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo podrá volver a unirse si le invitas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne ne pourra revenir que sur votre invitation."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернутися можна буде лише за вашим запрошенням."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba dołączy ponownie tylko wtedy, gdy ją zaprosisz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só poderá voltar a entrar se a convidar."
+          }
+        }
+      }
+    },
+    "You can't join this event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "К этому событию нельзя присоединиться"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes unirte a este evento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas rejoindre cet événement"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не можете приєднатися до цієї події"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz dołączyć do tego wydarzenia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode entrar neste evento"
+          }
+        }
+      }
+    },
+    "The host removed you from this event.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор исключил вас из этого события."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El organizador te ha expulsado de este evento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’organisateur vous a retiré de cet événement."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Організатор видалив вас із цієї події."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizator usunął Cię z tego wydarzenia."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O organizador removeu você deste evento."
+          }
+        }
+      }
+    },
+    "They're no longer in this event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот человек больше не участвует в событии"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no participa en este evento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne ne participe plus à cet événement"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина більше не бере участі в події"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba nie bierze już udziału w wydarzeniu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa já não está neste evento"
+          }
+        }
+      }
+    },
+    "They had already left.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот человек уже покинул событие."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya se había ido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne était déjà partie."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина вже покинула подію."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba już wcześniej opuściła wydarzenie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tinha saído."
+          }
+        }
+      }
+    },
+    "Nobody can be removed from it any more.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалять участников уже нельзя."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no se puede expulsar a nadie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus personne ne peut en être retiré."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видаляти учасників уже не можна."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można już nikogo z niego usunąć."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já não é possível remover ninguém."
+          }
+        }
+      }
+    },
+    "This event is no longer available.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это событие больше недоступно."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este evento ya no está disponible."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet événement n’est plus disponible."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця подія більше недоступна."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To wydarzenie nie jest już dostępne."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este evento já não está disponível."
+          }
+        }
+      }
+    },
+    "You'll leave its events and tournaments, and the ones you host or run in it will be cancelled.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы выйдете из событий и турниров группы, а те, что вы в ней организуете, будут отменены."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saldrás de sus eventos y torneos, y los que organizas en él se cancelarán."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous quitterez ses événements et ses tournois, et ceux que vous y organisez seront annulés."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви вийдете з подій і турнірів групи, а ті, які ви в ній організовуєте, буде скасовано."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opuścisz jej wydarzenia i turnieje, a te, które w niej organizujesz, zostaną odwołane."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai sair dos eventos e torneios do grupo, e os que organiza nele serão cancelados."
+          }
+        }
+      }
+    },
     "Remove %@ from the tournament?": {
       "localizations": {
         "ru": {
@@ -17607,42 +18767,42 @@
         }
       }
     },
-    "Report message": {
+    "Report person": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пожаловаться на сообщение"
+            "value": "Пожаловаться на человека"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Denunciar mensaje"
+            "value": "Denunciar persona"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signaler le message"
+            "value": "Signaler la personne"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поскаржитися на повідомлення"
+            "value": "Поскаржитися на людину"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zgłoś wiadomość"
+            "value": "Zgłoś osobę"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Denunciar mensagem"
+            "value": "Denunciar pessoa"
           }
         }
       }
@@ -20487,42 +21647,42 @@
         }
       }
     },
-    "That text contains words or links we don't allow.": {
+    "Names and descriptions can't contain links, and a few names are reserved for iskra.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В тексте есть запрещённые слова или ссылки."
+            "value": "В именах, названиях и описаниях не может быть ссылок, а некоторые имена зарезервированы за iskra."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ese texto contiene palabras o enlaces que no permitimos."
+            "value": "Los nombres y las descripciones no pueden contener enlaces, y algunos nombres están reservados para iskra."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce texte contient des mots ou des liens que nous n’autorisons pas."
+            "value": "Les noms et les descriptions ne peuvent pas contenir de liens, et quelques noms sont réservés à iskra."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У тексті є слова або посилання, які в нас заборонені."
+            "value": "В іменах, назвах і описах не може бути посилань, а деякі імена зарезервовано за iskra."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ten tekst zawiera słowa lub linki, na które nie pozwalamy."
+            "value": "Nazwy i opisy nie mogą zawierać linków, a niektóre nazwy są zarezerwowane dla iskra."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esse texto contém palavras ou links que não permitimos."
+            "value": "Os nomes e as descrições não podem conter links, e alguns nomes estão reservados à iskra."
           }
         }
       }
@@ -20967,6 +22127,86 @@
         }
       }
     },
+    "You can't reach this person": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот человек вам недоступен"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes contactar con esta persona"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas joindre cette personne"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина вам недоступна"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba jest dla ciebie niedostępna"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível contactar esta pessoa"
+          }
+        }
+      }
+    },
+    "You no longer share a group, a tournament, a chat or an event with them, or their account is gone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас больше нет общей группы, турнира, чата или события, либо этот аккаунт удалён."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no compartes con esta persona ningún grupo, torneo, chat ni evento, o su cuenta ya no existe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous n’avez plus de groupe, de tournoi, de discussion ni d’événement en commun, ou son compte n’existe plus."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас більше немає спільної групи, турніру, чату чи події, або цей обліковий запис видалено."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie macie już wspólnej grupy, turnieju, czatu ani wydarzenia albo konto tej osoby już nie istnieje."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já não partilham nenhum grupo, torneio, conversa ou evento, ou a conta desta pessoa já não existe."
+          }
+        }
+      }
+    },
     "They're already in this group": {
       "localizations": {
         "ru": {
@@ -21123,46 +22363,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta conta foi suspensa por violar os termos de utilização. Contacte %@."
-          }
-        }
-      }
-    },
-    "This event no longer exists. Pull to refresh the list.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Этого события больше нет. Потяните вниз, чтобы обновить список."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este evento ya no existe. Desliza para actualizar la lista."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cet événement n’existe plus. Tirez pour actualiser la liste."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цієї події більше немає. Потягніть, щоб оновити список."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To wydarzenie już nie istnieje. Pociągnij, aby odświeżyć listę."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este evento já não existe. Puxe para atualizar a lista."
           }
         }
       }
@@ -22763,6 +23963,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tente outro nome ou tipo de evento."
+          }
+        }
+      }
+    },
+    "Keep looking": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать дальше"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir buscando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chercher encore"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шукати далі"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukaj dalej"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar a procurar"
           }
         }
       }
@@ -24687,7 +25927,7 @@
         }
       }
     },
-    "You can have at most %lld conversations.": {
+    "You've started %lld conversations, the most an account can start.": {
       "localizations": {
         "ru": {
           "variations": {
@@ -24695,25 +25935,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можно вести не более %lld чата."
+                  "value": "Вы начали %lld чат: больше с одного аккаунта начать нельзя."
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можно вести не более %lld чатов."
+                  "value": "Вы начали %lld чата: больше с одного аккаунта начать нельзя."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можно вести не более %lld чатов."
+                  "value": "Вы начали %lld чатов: больше с одного аккаунта начать нельзя."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можно вести не более %lld чатов."
+                  "value": "Вы начали %lld чатов: больше с одного аккаунта начать нельзя."
                 }
               }
             }
@@ -24725,13 +25965,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Puedes tener como máximo %lld conversación."
+                  "value": "Has iniciado %lld conversación, el máximo que puede iniciar una cuenta."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Puedes tener como máximo %lld conversaciones."
+                  "value": "Has iniciado %lld conversaciones, el máximo que puede iniciar una cuenta."
                 }
               }
             }
@@ -24743,13 +25983,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Vous pouvez avoir %lld conversation au plus."
+                  "value": "Vous avez démarré %lld conversation, le maximum pour un compte."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Vous pouvez avoir %lld conversations au plus."
+                  "value": "Vous avez démarré %lld conversations, le maximum pour un compte."
                 }
               }
             }
@@ -24761,25 +26001,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можна мати щонайбільше %lld розмову."
+                  "value": "Ви почали %lld розмову: більше з одного облікового запису почати не можна."
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можна мати щонайбільше %lld розмови."
+                  "value": "Ви почали %lld розмови: більше з одного облікового запису почати не можна."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можна мати щонайбільше %lld розмов."
+                  "value": "Ви почали %lld розмов: більше з одного облікового запису почати не можна."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Можна мати щонайбільше %lld розмов."
+                  "value": "Ви почали %lld розмов: більше з одного облікового запису почати не можна."
                 }
               }
             }
@@ -24791,25 +26031,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Możesz mieć najwyżej %lld rozmowę."
+                  "value": "Masz już %lld rozpoczętą rozmowę: więcej z jednego konta rozpocząć nie można."
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Możesz mieć najwyżej %lld rozmowy."
+                  "value": "Masz już %lld rozpoczęte rozmowy: więcej z jednego konta rozpocząć nie można."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Możesz mieć najwyżej %lld rozmów."
+                  "value": "Masz już %lld rozpoczętych rozmów: więcej z jednego konta rozpocząć nie można."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Możesz mieć najwyżej %lld rozmów."
+                  "value": "Masz już %lld rozpoczętej rozmowy: więcej z jednego konta rozpocząć nie można."
                 }
               }
             }
@@ -24821,13 +26061,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Pode ter no máximo %lld conversa."
+                  "value": "Iniciou %lld conversa, o máximo que uma conta pode iniciar."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Pode ter no máximo %lld conversas."
+                  "value": "Iniciou %lld conversas, o máximo que uma conta pode iniciar."
                 }
               }
             }
@@ -25103,42 +26343,42 @@
         }
       }
     },
-    "You have too many conversations": {
+    "You can't start more conversations": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У вас слишком много чатов"
+            "value": "Больше чатов начать нельзя"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tienes demasiadas conversaciones"
+            "value": "No puedes iniciar más conversaciones"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous avez trop de conversations"
+            "value": "Vous ne pouvez plus démarrer de conversations"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У вас забагато розмов"
+            "value": "Більше розмов почати не можна"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masz zbyt wiele rozmów"
+            "value": "Nie możesz rozpocząć więcej rozmów"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tem demasiadas conversas"
+            "value": "Não pode iniciar mais conversas"
           }
         }
       }
@@ -29417,86 +30657,6 @@
         }
       }
     },
-    "Couldn't find this place": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось найти это место"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo encontrar este lugar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible de trouver ce lieu"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не вдалося знайти це місце"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie udało się znaleźć tego miejsca"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível encontrar este lugar"
-          }
-        }
-      }
-    },
-    "Check the place name, or set the spot on the map.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте название места или отметьте точку на карте."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa el nombre del lugar o marca el punto en el mapa."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez le nom du lieu ou placez le point sur la carte."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевірте назву місця або позначте точку на карті."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprawdź nazwę miejsca albo zaznacz punkt na mapie."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira o nome do lugar ou marque o ponto no mapa."
-          }
-        }
-      }
-    },
     "Open in Maps": {
       "localizations": {
         "ru": {
@@ -30687,6 +31847,338 @@
         }
       }
     },
+    "%lld coaching sessions and requests will be cancelled": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coaching session or request will be cancelled"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coaching sessions and requests will be cancelled"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занятие с тренером или заявка на него будет отменено"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занятия с тренером и заявки на них будут отменены"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занятий с тренером и заявок на них будут отменены"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занятий с тренером и заявок на них будут отменены"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sesión o solicitud de entrenamiento será cancelada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sesiones y solicitudes de entrenamiento serán canceladas"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld séance ou demande de coaching sera annulée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld séances et demandes de coaching seront annulées"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заняття з тренером або заявку на нього буде скасовано"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заняття з тренером і заявки на них буде скасовано"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занять з тренером і заявок на них буде скасовано"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld занять з тренером і заявок на них буде скасовано"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trening z trenerem lub prośba o niego zostanie odwołany"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld treningi z trenerem i prośby o nie zostaną odwołane"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld treningów z trenerem i próśb o nie zostanie odwołanych"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld treningu z trenerem i prośby o niego zostanie odwołane"
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessão ou pedido de treino será cancelado"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessões e pedidos de treino serão cancelados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld session packs and pack requests will be closed": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session pack or pack request will be closed"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session packs and pack requests will be closed"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакет занятий или заявка на него будет закрыт"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакета занятий и заявки на них будут закрыты"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакетов занятий и заявок на них будут закрыты"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакетов занятий и заявок на них будут закрыты"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld paquete de sesiones o solicitud de paquete será cerrado"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld paquetes de sesiones y solicitudes de paquete serán cerrados"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld forfait ou demande de forfait sera clôturé"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld forfaits et demandes de forfait seront clôturés"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакет занять або заявку на нього буде закрито"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакети занять і заявки на них буде закрито"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакетів занять і заявок на них буде закрито"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld пакетів занять і заявок на них буде закрито"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pakiet treningów lub prośba o pakiet zostanie zamknięty"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pakiety treningów i prośby o pakiet zostaną zamknięte"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pakietów treningów i próśb o pakiet zostanie zamkniętych"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pakietu treningów i prośby o pakiet zostanie zamknięte"
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pacote de sessões ou pedido de pacote será fechado"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pacotes de sessões e pedidos de pacote serão fechados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "These counts are approximate.": {
       "localizations": {
         "ru": {
@@ -31527,42 +33019,42 @@
         }
       }
     },
-    "If you allow notifications, we store your device's push token, together with its platform, the app's version and the language it shows, so notifications arrive and are worded in your language. A device's record is removed 180 days after its last registration — the app refreshes the registration while you stay signed in — and all your devices are deleted when you delete your account.": {
+    "If you allow notifications, we store your device's push token, together with its platform, the app's version, the language it shows, whether the app is a development or a production build, and the kinds of notification you switched off, so notifications arrive, are worded in your language and leave out what you muted. A device's record is removed 90 days after its last registration — the app refreshes the registration while you stay signed in — and all your devices are deleted when you delete your account.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если вы разрешили уведомления, мы храним push-токен вашего устройства вместе с его платформой, версией приложения и языком, на котором оно показывается, чтобы уведомления доставлялись и были сформулированы на вашем языке. Запись об устройстве удаляется через 180 дней после последней регистрации — приложение обновляет регистрацию, пока вы остаётесь в системе, — а все ваши устройства удаляются при удалении аккаунта."
+            "value": "Если вы разрешили уведомления, мы храним push-токен вашего устройства вместе с его платформой, версией приложения, языком, на котором оно показывается, тем, тестовая это сборка приложения или рабочая, и видами уведомлений, которые вы отключили, чтобы уведомления доставлялись, были сформулированы на вашем языке и не включали того, что вы отключили. Запись об устройстве удаляется через 90 дней после последней регистрации — приложение обновляет регистрацию, пока вы остаётесь в системе, — а все ваши устройства удаляются при удалении аккаунта."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si permites las notificaciones, guardamos el token push de tu dispositivo, junto con su plataforma, la versión de la app y el idioma en que se muestra, para que las notificaciones lleguen y estén redactadas en tu idioma. El registro de un dispositivo se elimina 180 días después de su última inscripción — la app renueva la inscripción mientras sigas con la sesión iniciada — y todos tus dispositivos se eliminan cuando eliminas tu cuenta."
+            "value": "Si permites las notificaciones, guardamos el token push de tu dispositivo, junto con su plataforma, la versión de la app, el idioma en que se muestra, si la app es una compilación de desarrollo o de producción y los tipos de notificación que desactivaste, para que las notificaciones lleguen, estén redactadas en tu idioma y no incluyan lo que silenciaste. El registro de un dispositivo se elimina 90 días después de su última inscripción — la app renueva la inscripción mientras sigas con la sesión iniciada — y todos tus dispositivos se eliminan cuando eliminas tu cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si vous autorisez les notifications, nous conservons le jeton push de votre appareil, avec sa plateforme, la version de l’app et la langue qu’elle affiche, pour que les notifications arrivent et soient rédigées dans votre langue. L’enregistrement d’un appareil est supprimé 180 jours après sa dernière inscription — l’app renouvelle l’inscription tant que vous restez connecté — et tous vos appareils sont supprimés quand vous supprimez votre compte."
+            "value": "Si vous autorisez les notifications, nous conservons le jeton push de votre appareil, avec sa plateforme, la version de l’app, la langue qu’elle affiche, le fait qu’il s’agisse d’une version de développement ou de production, et les types de notification que vous avez désactivés, pour que les notifications arrivent, soient rédigées dans votre langue et laissent de côté ce que vous avez coupé. L’enregistrement d’un appareil est supprimé 90 jours après sa dernière inscription — l’app renouvelle l’inscription tant que vous restez connecté — et tous vos appareils sont supprimés quand vous supprimez votre compte."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Якщо ви дозволили сповіщення, ми зберігаємо push-токен вашого пристрою разом із його платформою, версією застосунку та мовою, якою він показується, щоб сповіщення надходили й були сформульовані вашою мовою. Запис про пристрій видаляється через 180 днів після останньої реєстрації — застосунок оновлює реєстрацію, поки ви залишаєтеся в системі, — а всі ваші пристрої видаляються разом з акаунтом."
+            "value": "Якщо ви дозволили сповіщення, ми зберігаємо push-токен вашого пристрою разом із його платформою, версією застосунку, мовою, якою він показується, тим, тестова це збірка застосунку чи робоча, і видами сповіщень, які ви вимкнули, щоб сповіщення надходили, були сформульовані вашою мовою й не містили того, що ви вимкнули. Запис про пристрій видаляється через 90 днів після останньої реєстрації — застосунок оновлює реєстрацію, поки ви залишаєтеся в системі, — а всі ваші пристрої видаляються разом з акаунтом."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeśli zezwolisz na powiadomienia, przechowujemy token push Twojego urządzenia wraz z jego platformą, wersją aplikacji i językiem, w którym jest wyświetlana, aby powiadomienia docierały i były sformułowane w Twoim języku. Wpis urządzenia jest usuwany 180 dni po jego ostatniej rejestracji — aplikacja odnawia rejestrację, dopóki sesja pozostaje aktywna — a wszystkie Twoje urządzenia są usuwane wraz z usunięciem konta."
+            "value": "Jeśli zezwolisz na powiadomienia, przechowujemy token push Twojego urządzenia wraz z jego platformą, wersją aplikacji, językiem, w którym jest wyświetlana, informacją, czy aplikacja jest wersją deweloperską, czy produkcyjną, oraz rodzajami powiadomień wyłączonych przez Ciebie, aby powiadomienia docierały, były sformułowane w Twoim języku i pomijały to, co wyciszono. Wpis urządzenia jest usuwany 90 dni po jego ostatniej rejestracji — aplikacja odnawia rejestrację, dopóki sesja pozostaje aktywna — a wszystkie Twoje urządzenia są usuwane wraz z usunięciem konta."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se permitir notificações, guardamos o token push do seu dispositivo, juntamente com a sua plataforma, a versão da app e o idioma em que ela se mostra, para que as notificações cheguem e venham redigidas no seu idioma. O registo de um dispositivo é removido 180 dias após a última inscrição — a app renova a inscrição enquanto mantiver sessão iniciada — e todos os seus dispositivos são apagados quando apaga a sua conta."
+            "value": "Se permitir notificações, guardamos o token push do seu dispositivo, juntamente com a sua plataforma, a versão da app, o idioma em que ela se mostra, se a app é uma versão de desenvolvimento ou de produção e os tipos de notificação que desativou, para que as notificações cheguem, venham redigidas no seu idioma e deixem de fora o que silenciou. O registo de um dispositivo é removido 90 dias após a última inscrição — a app renova a inscrição enquanto mantiver sessão iniciada — e todos os seus dispositivos são apagados quando apaga a sua conta."
           }
         }
       }
@@ -31767,42 +33259,42 @@
         }
       }
     },
-    "An abuse report, including a copy of a reported message or review so it can be judged even after a deletion, is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
+    "An abuse report, including a copy of a reported review so it can be judged even after a deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one, and no moderator reads a chat. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Жалоба на нарушение, включая копию сообщения или отзыва, на которые пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
+            "value": "Жалоба на нарушение, включая копию отзыва, на который пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. На сообщение в чате пожаловаться нельзя, поэтому ни одна жалоба не содержит его копии, и ни один модератор не читает чаты. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una denuncia de abuso, incluida una copia del mensaje o de la reseña denunciados para poder revisarla incluso tras una eliminación, se conserva 180 días. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
+            "value": "Una denuncia de abuso, incluida una copia de la reseña denunciada para poder revisarla incluso tras una eliminación, se conserva 180 días. Un mensaje de chat no puede denunciarse, así que ninguna denuncia guarda una copia de un mensaje, y ningún moderador lee un chat. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un signalement d’abus, y compris une copie du message ou de l’avis signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
+            "value": "Un signalement d’abus, y compris une copie de l’avis signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Un message d’une discussion ne peut pas être signalé, donc aucun signalement n’en contient de copie, et aucun modérateur ne lit une discussion. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скарга на порушення, включно з копією повідомлення або відгуку, на які поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
+            "value": "Скарга на порушення, включно з копією відгуку, на який поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. На повідомлення в чаті поскаржитися не можна, тому жодна скарга не містить його копії, і жоден модератор не читає чатів. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej wiadomości lub opinii, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
+            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej opinii, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Wiadomości na czacie nie można zgłosić, więc żadne zgłoszenie nie zawiera jej kopii, a żaden moderator nie czyta czatów. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma denúncia de abuso, incluindo uma cópia da mensagem ou da avaliação denunciada para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
+            "value": "Uma denúncia de abuso, incluindo uma cópia da avaliação denunciada para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. Uma mensagem numa conversa não pode ser denunciada, por isso nenhuma denúncia guarda uma cópia de uma mensagem, e nenhum moderador lê uma conversa. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
           }
         }
       }
@@ -31927,42 +33419,42 @@
         }
       }
     },
-    "Our servers keep operational logs for debugging and abuse protection; they can include your account identifier and, when a request is refused for being too frequent, your network address. They are deleted after about two weeks.": {
+    "Our servers keep operational logs for debugging and abuse protection; they can include your account identifier and, when a request is refused for being too frequent, your network address. They are deleted after about two weeks. The load balancer in front of the servers keeps a line for every request for 30 days: when it came, the network address it came from, the address it asked for — which can carry the rounded position and the words of a search sent with it, and your device's push token when the app unregisters it — and the name and version of the software that sent it. It does not record the sign-in token.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наши серверы ведут эксплуатационные журналы для отладки и защиты от злоупотреблений; в них могут попадать идентификатор вашего аккаунта и, когда запрос отклонён как слишком частый, ваш сетевой адрес. Они удаляются примерно через две недели."
+            "value": "Наши серверы ведут эксплуатационные журналы для отладки и защиты от злоупотреблений; в них могут попадать идентификатор вашего аккаунта и, когда запрос отклонён как слишком частый, ваш сетевой адрес. Они удаляются примерно через две недели. Балансировщик нагрузки перед серверами хранит по строке на каждый запрос в течение 30 дней: когда он пришёл, с какого сетевого адреса, какой адрес был запрошен — в нём могут быть округлённое местоположение и слова поискового запроса, отправленные вместе с ним, а ещё push-токен вашего устройства, когда приложение отменяет его регистрацию, — а также название и версию программы, которая его отправила. Токен входа в эти записи не попадает."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nuestros servidores mantienen registros operativos para la depuración y la protección frente a abusos; pueden incluir el identificador de tu cuenta y, cuando una solicitud se rechaza por demasiado frecuente, tu dirección de red. Se eliminan al cabo de unas dos semanas."
+            "value": "Nuestros servidores mantienen registros operativos para la depuración y la protección frente a abusos; pueden incluir el identificador de tu cuenta y, cuando una solicitud se rechaza por demasiado frecuente, tu dirección de red. Se eliminan al cabo de unas dos semanas. El balanceador de carga situado delante de los servidores guarda una línea por cada solicitud durante 30 días: cuándo llegó, la dirección de red desde la que llegó, la dirección que pidió — que puede llevar la posición redondeada y las palabras de una búsqueda enviadas con ella, y el token push de tu dispositivo cuando la app anula su registro — y el nombre y la versión del software que la envió. No registra el token de inicio de sesión."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nos serveurs tiennent des journaux opérationnels pour le débogage et la protection contre les abus ; ils peuvent contenir l’identifiant de votre compte et, quand une requête est refusée pour excès de fréquence, votre adresse réseau. Ils sont supprimés au bout d’environ deux semaines."
+            "value": "Nos serveurs tiennent des journaux opérationnels pour le débogage et la protection contre les abus ; ils peuvent contenir l’identifiant de votre compte et, quand une requête est refusée pour excès de fréquence, votre adresse réseau. Ils sont supprimés au bout d’environ deux semaines. Le répartiteur de charge placé devant les serveurs conserve une ligne par requête pendant 30 jours : le moment où elle est arrivée, l’adresse réseau d’où elle venait, l’adresse demandée — qui peut contenir la position arrondie et les mots d’une recherche envoyés avec elle, et le jeton push de votre appareil quand l’app annule son enregistrement — ainsi que le nom et la version du logiciel qui l’a envoyée. Il n’enregistre pas le jeton de connexion."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наші сервери ведуть експлуатаційні журнали для налагодження й захисту від зловживань; до них можуть потрапляти ідентифікатор вашого акаунта і, коли запит відхилено як надто частий, ваша мережева адреса. Вони видаляються приблизно за два тижні."
+            "value": "Наші сервери ведуть експлуатаційні журнали для налагодження й захисту від зловживань; до них можуть потрапляти ідентифікатор вашого акаунта і, коли запит відхилено як надто частий, ваша мережева адреса. Вони видаляються приблизно за два тижні. Балансувальник навантаження перед серверами зберігає по рядку на кожен запит протягом 30 днів: коли він надійшов, з якої мережевої адреси, яку адресу було запитано — у ній можуть бути округлене розташування та слова пошукового запиту, надіслані разом із ним, а ще push-токен вашого пристрою, коли застосунок скасовує його реєстрацію, — а також назву й версію програми, яка його надіслала. Токен входу до цих записів не потрапляє."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nasze serwery prowadzą dzienniki operacyjne do debugowania i ochrony przed nadużyciami; mogą one zawierać identyfikator Twojego konta oraz, gdy żądanie zostaje odrzucone jako zbyt częste, Twój adres sieciowy. Są usuwane po około dwóch tygodniach."
+            "value": "Nasze serwery prowadzą dzienniki operacyjne do debugowania i ochrony przed nadużyciami; mogą one zawierać identyfikator Twojego konta oraz, gdy żądanie zostaje odrzucone jako zbyt częste, Twój adres sieciowy. Są usuwane po około dwóch tygodniach. Równoważnik obciążenia przed serwerami przechowuje po jednym wierszu na każde żądanie przez 30 dni: kiedy nadeszło, z jakiego adresu sieciowego, o jaki adres pytało — może on zawierać zaokrągloną pozycję i słowa wyszukiwania wysłane razem z nim, a także token push Twojego urządzenia, gdy aplikacja je wyrejestrowuje — oraz nazwę i wersję oprogramowania, które je wysłało. Nie zapisuje tokenu logowania."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os nossos servidores mantêm registos operacionais para depuração e proteção contra abusos; podem incluir o identificador da sua conta e, quando um pedido é recusado por ser demasiado frequente, o seu endereço de rede. São apagados ao fim de cerca de duas semanas."
+            "value": "Os nossos servidores mantêm registos operacionais para depuração e proteção contra abusos; podem incluir o identificador da sua conta e, quando um pedido é recusado por ser demasiado frequente, o seu endereço de rede. São apagados ao fim de cerca de duas semanas. O balanceador de carga à frente dos servidores guarda uma linha por cada pedido durante 30 dias: quando chegou, o endereço de rede de onde veio, o endereço que pediu — que pode conter a posição arredondada e as palavras de uma pesquisa enviadas com ele, e o token push do seu dispositivo quando a app anula o registo dele — e o nome e a versão do software que o enviou. Não regista o token de início de sessão."
           }
         }
       }
@@ -32087,42 +33579,42 @@
         }
       }
     },
-    "We do not sell your data, and the app contains no third-party advertising or tracking. We use two processors: Amazon Web Services, which hosts the service, and Apple, which delivers push notifications and provides the app's maps — the map screens load Apple Maps, and when you set an event's place, the place name you type is sent from your device to Apple's Maps service to find it. What you post is visible to other users according to where you post it: a public group or event is visible to anyone, a private group only to its members.": {
+    "We do not sell your data, and the app contains no third-party advertising or tracking. We use two processors: Amazon Web Services, which hosts the service, and Apple, which delivers push notifications and provides the app's maps — the map screens load Apple Maps, and when you set a place for an event, a group, a tournament or your coaching, what you type is sent from your device to Apple's Maps service to find it, together with the area around the spot already set or, if you gave the app location access, around your position, so that nearby places come first. A spot you set on the map is sent as coordinates so it can be named, and a coach's page asks the same service for the name of the town the coach works in. What you post is visible to other users according to where you post it: a public group or event is visible to anyone, a private group only to its members.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Мы не продаём ваши данные, и в приложении нет сторонней рекламы или трекинга. Мы используем двух обработчиков: Amazon Web Services, на котором размещён сервис, и Apple, которая доставляет push-уведомления и предоставляет карты приложения — экраны карт загружают Apple Maps, а когда вы задаёте место события, введённое вами название места отправляется с вашего устройства в сервис Apple Maps для поиска. То, что вы публикуете, видно другим пользователям в зависимости от того, где вы это публикуете: открытая группа или событие видны всем, закрытая группа — только её участникам."
+            "value": "Мы не продаём ваши данные, и в приложении нет сторонней рекламы или трекинга. Мы используем двух обработчиков: Amazon Web Services, на котором размещён сервис, и Apple, которая доставляет push-уведомления и предоставляет карты приложения — экраны карт загружают Apple Maps, а когда вы задаёте место для события, группы, турнира или своих занятий как тренер, введённый вами текст отправляется с вашего устройства в сервис Apple Maps для поиска вместе с областью вокруг уже выбранной точки или, если вы дали приложению доступ к геопозиции, вокруг вашего местоположения, чтобы ближайшие места шли первыми. Точка, которую вы ставите на карте, отправляется в виде координат, чтобы получить её название, а страница тренера запрашивает у того же сервиса название города, в котором работает тренер. То, что вы публикуете, видно другим пользователям в зависимости от того, где вы это публикуете: открытая группа или событие видны всем, закрытая группа — только её участникам."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No vendemos tus datos, y la app no contiene publicidad ni rastreo de terceros. Usamos dos encargados del tratamiento: Amazon Web Services, que aloja el servicio, y Apple, que entrega las notificaciones push y proporciona los mapas de la app — las pantallas de mapa cargan Apple Maps, y cuando fijas el lugar de un evento, el nombre del lugar que escribes se envía desde tu dispositivo al servicio de mapas de Apple para encontrarlo. Lo que publicas es visible para otros usuarios según dónde lo publiques: un grupo o evento público lo ve cualquiera; un grupo privado, solo sus miembros."
+            "value": "No vendemos tus datos, y la app no contiene publicidad ni rastreo de terceros. Usamos dos encargados del tratamiento: Amazon Web Services, que aloja el servicio, y Apple, que entrega las notificaciones push y proporciona los mapas de la app — las pantallas de mapa cargan Apple Maps, y cuando fijas un lugar para un evento, un grupo, un torneo o tus entrenamientos, lo que escribes se envía desde tu dispositivo al servicio de mapas de Apple para encontrarlo, junto con la zona que rodea el punto ya fijado o, si diste a la app acceso a la ubicación, la que rodea tu posición, para que los lugares cercanos salgan primero. Un punto que fijas en el mapa se envía como coordenadas para poder darle nombre, y la página de un entrenador pide al mismo servicio el nombre de la localidad donde trabaja. Lo que publicas es visible para otros usuarios según dónde lo publiques: un grupo o evento público lo ve cualquiera; un grupo privado, solo sus miembros."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nous ne vendons pas vos données, et l’app ne contient ni publicité ni pistage tiers. Nous utilisons deux sous-traitants : Amazon Web Services, qui héberge le service, et Apple, qui remet les notifications push et fournit les cartes de l’app — les écrans de carte chargent Apple Maps, et quand vous définissez le lieu d’un événement, le nom de lieu que vous saisissez est envoyé depuis votre appareil au service de cartes d’Apple pour le trouver. Ce que vous publiez est visible des autres utilisateurs selon l’endroit où vous le publiez : un groupe ou un événement public est visible de tous, un groupe privé seulement de ses membres."
+            "value": "Nous ne vendons pas vos données, et l’app ne contient ni publicité ni pistage tiers. Nous utilisons deux sous-traitants : Amazon Web Services, qui héberge le service, et Apple, qui remet les notifications push et fournit les cartes de l’app — les écrans de carte chargent Apple Maps, et quand vous définissez un lieu pour un événement, un groupe, un tournoi ou votre coaching, ce que vous saisissez est envoyé depuis votre appareil au service de cartes d’Apple pour le trouver, avec la zone autour du point déjà défini ou, si vous avez accordé à l’app l’accès à la localisation, autour de votre position, afin que les lieux proches apparaissent en premier. Un point que vous placez sur la carte est envoyé sous forme de coordonnées pour pouvoir être nommé, et la page d’un coach demande au même service le nom de la ville où il exerce. Ce que vous publiez est visible des autres utilisateurs selon l’endroit où vous le publiez : un groupe ou un événement public est visible de tous, un groupe privé seulement de ses membres."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ми не продаємо ваші дані, і в застосунку немає сторонньої реклами чи трекінгу. Ми використовуємо двох обробників: Amazon Web Services, де розміщено сервіс, і Apple, яка доставляє push-сповіщення та надає карти застосунку — екрани карт завантажують Apple Maps, а коли ви задаєте місце події, введена вами назва місця надсилається з вашого пристрою в сервіс карт Apple для пошуку. Те, що ви публікуєте, бачать інші користувачі залежно від того, де ви це публікуєте: відкриту групу чи подію бачить будь-хто, закриту групу — лише її учасники."
+            "value": "Ми не продаємо ваші дані, і в застосунку немає сторонньої реклами чи трекінгу. Ми використовуємо двох обробників: Amazon Web Services, де розміщено сервіс, і Apple, яка доставляє push-сповіщення та надає карти застосунку — екрани карт завантажують Apple Maps, а коли ви задаєте місце для події, групи, турніру чи своїх занять як тренер, введений вами текст надсилається з вашого пристрою в сервіс карт Apple для пошуку разом з областю навколо вже вибраної точки або, якщо ви надали застосунку доступ до геопозиції, навколо вашого розташування, щоб найближчі місця були першими. Точка, яку ви ставите на карті, надсилається як координати, щоб отримати її назву, а сторінка тренера запитує в того самого сервісу назву міста, де працює тренер. Те, що ви публікуєте, бачать інші користувачі залежно від того, де ви це публікуєте: відкриту групу чи подію бачить будь-хто, закриту групу — лише її учасники."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nie sprzedajemy Twoich danych, a aplikacja nie zawiera reklam ani śledzenia stron trzecich. Korzystamy z dwóch podmiotów przetwarzających: Amazon Web Services, który hostuje serwis, oraz Apple, które dostarcza powiadomienia push i zapewnia mapy aplikacji — ekrany map ładują Apple Maps, a gdy ustawiasz miejsce wydarzenia, wpisana przez Ciebie nazwa miejsca jest wysyłana z Twojego urządzenia do serwisu map Apple, aby je znaleźć. To, co publikujesz, widzą inni użytkownicy zależnie od tego, gdzie to publikujesz: grupę lub wydarzenie publiczne widzi każdy, grupę prywatną — tylko jej członkowie."
+            "value": "Nie sprzedajemy Twoich danych, a aplikacja nie zawiera reklam ani śledzenia stron trzecich. Korzystamy z dwóch podmiotów przetwarzających: Amazon Web Services, który hostuje serwis, oraz Apple, które dostarcza powiadomienia push i zapewnia mapy aplikacji — ekrany map ładują Apple Maps, a gdy ustawiasz miejsce wydarzenia, grupy, turnieju lub swoich treningów jako trener, wpisany przez Ciebie tekst jest wysyłany z Twojego urządzenia do serwisu map Apple, aby je znaleźć, razem z obszarem wokół już ustawionego punktu albo, jeśli aplikacja ma dostęp do lokalizacji, wokół Twojej pozycji, tak aby pobliskie miejsca były pierwsze. Punkt ustawiony przez Ciebie na mapie jest wysyłany jako współrzędne, aby można go było nazwać, a strona trenera pyta ten sam serwis o nazwę miejscowości, w której trener pracuje. To, co publikujesz, widzą inni użytkownicy zależnie od tego, gdzie to publikujesz: grupę lub wydarzenie publiczne widzi każdy, grupę prywatną — tylko jej członkowie."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não vendemos os seus dados, e a app não contém publicidade nem rastreio de terceiros. Usamos dois subcontratantes: a Amazon Web Services, que aloja o serviço, e a Apple, que entrega as notificações push e fornece os mapas da app — os ecrãs de mapa carregam o Apple Maps, e quando define o local de um evento, o nome do local que escreve é enviado do seu dispositivo para o serviço de mapas da Apple para o encontrar. O que publica é visível para outros utilizadores conforme onde o publica: um grupo ou evento público é visível para qualquer pessoa, um grupo privado apenas para os seus membros."
+            "value": "Não vendemos os seus dados, e a app não contém publicidade nem rastreio de terceiros. Usamos dois subcontratantes: a Amazon Web Services, que aloja o serviço, e a Apple, que entrega as notificações push e fornece os mapas da app — os ecrãs de mapa carregam o Apple Maps, e quando define um local para um evento, um grupo, um torneio ou os seus treinos, o que escreve é enviado do seu dispositivo para o serviço de mapas da Apple para o encontrar, juntamente com a zona à volta do ponto já definido ou, se deu à app acesso à localização, à volta da sua posição, para que os locais próximos apareçam primeiro. Um ponto que define no mapa é enviado como coordenadas para poder receber um nome, e a página de um treinador pede ao mesmo serviço o nome da localidade onde ele trabalha. O que publica é visível para outros utilizadores conforme onde o publica: um grupo ou evento público é visível para qualquer pessoa, um grupo privado apenas para os seus membros."
           }
         }
       }
@@ -35877,42 +37369,242 @@
         }
       }
     },
-    "This event has invited as many people as it can.": {
+    "Its start can't change any more.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В это событие уже приглашено максимальное число людей."
+            "value": "Время начала уже не изменить."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este evento ya ha invitado a todas las personas que puede."
+            "value": "Su inicio ya no puede cambiar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet événement a déjà invité autant de personnes qu'il le peut."
+            "value": "Son début ne peut plus changer."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У цю подію вже запрошено максимальну кількість людей."
+            "value": "Час початку вже не змінити."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To wydarzenie zaprosiło już tyle osób, ile może."
+            "value": "Jego początku nie można już zmienić."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este evento já convidou todas as pessoas que pode."
+            "value": "O seu início já não pode mudar."
+          }
+        }
+      }
+    },
+    "The start can't move again yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время начала пока нельзя менять снова"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El inicio aún no puede cambiar otra vez"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le début ne peut pas encore changer de nouveau"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Час початку поки не можна змінювати знову"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Początku nie można jeszcze ponownie zmienić"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O início ainda não pode mudar outra vez"
+          }
+        }
+      }
+    },
+    "This event's start has changed as often as it can in a day.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время начала этого события уже меняли столько раз, сколько можно за сутки."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El inicio de este evento ya ha cambiado todas las veces posibles en un día."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le début de cet événement a déjà changé autant de fois que possible en une journée."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Час початку цієї події вже змінювали стільки разів, скільки можна за добу."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Początek tego wydarzenia zmieniono już tyle razy, ile można w ciągu doby."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O início deste evento já mudou todas as vezes possíveis num dia."
+          }
+        }
+      }
+    },
+    "Your other changes can still be saved with the start as it was.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные изменения можно сохранить с прежним временем начала."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus otros cambios se pueden guardar con el inicio como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos autres modifications peuvent être enregistrées avec le début d’origine."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші зміни можна зберегти з попереднім часом початку."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozostałe zmiany można zapisać z dotychczasowym początkiem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As outras alterações podem ser guardadas com o início como estava."
+          }
+        }
+      }
+    },
+    "The event has started, so its start can't change.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие уже началось, поэтому время начала изменить нельзя."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El evento ya ha comenzado, así que su inicio no se puede cambiar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’événement a commencé, son début ne peut donc plus changer."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подія вже розпочалася, тому час початку змінити не можна."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wydarzenie już się rozpoczęło, więc jego początku nie można zmienić."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O evento já começou, por isso o seu início não pode mudar."
+          }
+        }
+      }
+    },
+    "This event has invited as many people as it can, or isn't taking new people at the moment.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В это событие уже приглашено максимальное число людей, или оно сейчас не принимает новых участников."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este evento ya ha invitado a todas las personas que puede, o no admite a nadie nuevo por ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet événement a déjà invité autant de personnes qu'il le peut, ou n'accueille personne de nouveau pour le moment."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цю подію вже запрошено максимальну кількість людей, або вона зараз не приймає нових учасників."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To wydarzenie zaprosiło już tyle osób, ile może, albo na razie nie przyjmuje nowych osób."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este evento já convidou todas as pessoas que pode, ou não aceita ninguém novo de momento."
           }
         }
       }
@@ -37285,6 +38977,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Encerrado"
+          }
+        }
+      }
+    },
+    "Started": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Началась"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commencée"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розпочалася"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozpoczęta"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciado"
           }
         }
       }
@@ -49915,7 +51647,7 @@
         }
       }
     },
-    "%lld+ going": {
+    "%lld+ joined": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -61159,6 +62891,46 @@
         }
       }
     },
+    "If you have a Premium subscription, Apple bills it. Deleting your account does not cancel it: cancel it in your Apple account first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если у вас есть подписка Premium, её списывает Apple. Удаление аккаунта её не отменяет: сначала отмените её в своём аккаунте Apple."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si tienes una suscripción Premium, la cobra Apple. Eliminar tu cuenta no la cancela: cancélala antes en tu cuenta de Apple."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous avez un abonnement Premium, il est facturé par Apple. Supprimer votre compte ne l'annule pas : annulez-le d'abord dans votre compte Apple."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якщо у вас є підписка Premium, її списує Apple. Видалення акаунта її не скасовує: спершу скасуйте її у своєму акаунті Apple."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli masz subskrypcję Premium, rozlicza ją Apple. Usunięcie konta jej nie anuluje: najpierw anuluj ją na swoim koncie Apple."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se tiver uma subscrição Premium, é a Apple que a cobra. Eliminar a conta não a cancela: cancele-a primeiro na sua conta Apple."
+          }
+        }
+      }
+    },
     "Nothing to restore": {
       "localizations": {
         "ru": {
@@ -62001,6 +63773,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tirar uma foto"
+          }
+        }
+      }
+    },
+    "No access to the camera": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа к камере"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin acceso a la cámara"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d'accès à l'appareil photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає доступу до камери"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak dostępu do aparatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem acesso à câmara"
+          }
+        }
+      }
+    },
+    "The camera is turned off for iskra in the system settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера для iskra выключена в настройках системы."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara está desactivada para iskra en los ajustes del sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil photo est désactivé pour iskra dans les réglages du système."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камеру для iskra вимкнено в налаштуваннях системи."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparat jest wyłączony dla iskra w ustawieniach systemu."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmara está desativada para a iskra nas definições do sistema."
           }
         }
       }
@@ -65793,6 +67645,1286 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Rejoin chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуться в чат"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver al chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir dans la discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернутися до чату"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wróć do czatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar à conversa"
+          }
+        }
+      }
+    },
+    "Remove from chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из чата"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expulsar del chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer de la discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити з чату"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń z czatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover da conversa"
+          }
+        }
+      }
+    },
+    "Leave this tournament's chat?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покинуть чат этого турнира?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Salir del chat de este torneo?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter la discussion de ce tournoi ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покинути чат цього турніру?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opuścić czat tego turnieju?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair da conversa deste torneio?"
+          }
+        }
+      }
+    },
+    "You stay in the tournament and keep your matches. You can rejoin the chat later.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы остаётесь в турнире, и ваши матчи сохраняются. В чат можно вернуться позже."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigues en el torneo y conservas tus partidos. Puedes volver al chat más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous restez dans le tournoi et gardez vos matchs. Vous pourrez revenir dans la discussion plus tard."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви залишаєтеся в турнірі, і ваші матчі зберігаються. До чату можна повернутися пізніше."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostajesz w turnieju i zachowujesz swoje mecze. Do czatu możesz wrócić później."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você continua no torneio e mantém suas partidas. Pode voltar à conversa depois."
+          }
+        }
+      }
+    },
+    "They stay in the tournament and keep their matches, but can't come back to the chat until you let them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот человек останется в турнире и сохранит свои матчи, но не сможет вернуться в чат, пока вы не разрешите."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguirá en el torneo y conservará sus partidos, pero no podrá volver al chat hasta que se lo permitas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne reste dans le tournoi et garde ses matchs, mais ne pourra pas revenir dans la discussion tant que vous ne l’y autorisez pas."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина залишиться в турнірі та збереже свої матчі, але не зможе повернутися до чату, доки ви не дозволите."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba zostaje w turnieju i zachowuje swoje mecze, ale nie będzie mogła wrócić do czatu, dopóki jej na to nie pozwolisz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pessoa continua no torneio e mantém suas partidas, mas não poderá voltar à conversa até que você permita."
+          }
+        }
+      }
+    },
+    "You can't rejoin this chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этот чат нельзя вернуться"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes volver a este chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez pas revenir dans cette discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не можете повернутися до цього чату"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz wrócić do tego czatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode voltar a esta conversa"
+          }
+        }
+      }
+    },
+    "You were removed from this tournament's chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас исключили из чата этого турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te han expulsado del chat de este torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On vous a retiré de la discussion de ce tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас видалили з чату цього турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunięto Cię z czatu tego turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removeram você da conversa deste torneio."
+          }
+        }
+      }
+    },
+    "Not in this chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не в этом чате"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuera de este chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas dans cette discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не в цьому чаті"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poza tym czatem"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fora desta conversa"
+          }
+        }
+      }
+    },
+    "You're not in this tournament's chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас нет в чате этого турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No estás en el chat de este torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous n’êtes pas dans la discussion de ce tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас немає в чаті цього турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie jesteś w czacie tego turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você não está na conversa deste torneio."
+          }
+        }
+      }
+    },
+    "This person is not in the tournament's chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого человека нет в чате турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona no está en el chat del torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne n’est pas dans la discussion du tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цієї людини немає в чаті турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tej osoby nie ma w czacie turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta pessoa não está na conversa do torneio."
+          }
+        }
+      }
+    },
+    "Registration is still open": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регистрация ещё открыта"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La inscripción sigue abierta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les inscriptions sont encore ouvertes"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Реєстрація ще відкрита"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejestracja wciąż trwa"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As inscrições ainda estão abertas"
+          }
+        }
+      }
+    },
+    "Until the tournament starts, its chat comes and goes with your entry.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока турнир не начался, его чат связан с вашей заявкой: он появляется и исчезает вместе с ней."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta que empiece el torneo, su chat va unido a tu inscripción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tant que le tournoi n’a pas commencé, sa discussion va de pair avec votre inscription."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доки турнір не розпочався, його чат пов’язаний із вашою заявкою: він з’являється і зникає разом із нею."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopóki turniej się nie zacznie, jego czat jest powiązany z Twoim zgłoszeniem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até o torneio começar, a conversa dele acompanha a sua inscrição."
+          }
+        }
+      }
+    },
+    "The organiser can't leave their own tournament's chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор не может покинуть чат своего турнира."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El organizador no puede salir del chat de su propio torneo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’organisateur ne peut pas quitter la discussion de son propre tournoi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Організатор не може покинути чат власного турніру."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizator nie może opuścić czatu własnego turnieju."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O organizador não pode sair da conversa do próprio torneio."
+          }
+        }
+      }
+    },
+    "This account can't sign in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этот аккаунт нельзя войти"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede iniciar sesión con esta cuenta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion impossible avec ce compte"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цей акаунт не можна увійти"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na to konto nie można się zalogować"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível entrar nesta conta"
+          }
+        }
+      }
+    },
+    "It was suspended or is being deleted. To appeal a suspension, write to %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он заблокирован или удаляется. Чтобы оспорить блокировку, напишите на %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fue suspendida o se está eliminando. Para recurrir una suspensión, escribe a %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a été suspendu ou est en cours de suppression. Pour contester une suspension, écrivez à %@."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Його заблоковано або видаляють. Щоб оскаржити блокування, напишіть на %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostało zawieszone lub jest usuwane. Aby odwołać się od zawieszenia, napisz na %@."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foi suspensa ou está a ser apagada. Para contestar uma suspensão, escreva para %@."
+          }
+        }
+      }
+    },
+    "While your account is suspended, other players don't see this text. You can remove it, but not change it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока ваш аккаунт заблокирован, другие игроки не видят этот текст. Его можно удалить, но не изменить."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mientras tu cuenta esté suspendida, los demás jugadores no ven este texto. Puedes borrarlo, pero no cambiarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tant que votre compte est suspendu, les autres joueurs ne voient pas ce texte. Vous pouvez le supprimer, mais pas le modifier."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поки ваш акаунт заблоковано, інші гравці не бачать цей текст. Його можна видалити, але не змінити."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopóki twoje konto jest zawieszone, inni gracze nie widzą tego tekstu. Możesz go usunąć, ale nie zmienić."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquanto a sua conta estiver suspensa, os outros jogadores não veem este texto. Pode removê-lo, mas não alterá-lo."
+          }
+        }
+      }
+    },
+    "Coaching.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Занятия с тренером."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrenadores y sesiones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coaching."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заняття з тренером."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treningi z trenerem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treinadores e sessões."
+          }
+        }
+      }
+    },
+    "If you offer coaching, we store your coach page: its headline and text, your sports, the area you coach in (a place name and a spot on the map), a meeting point, your time zone, your offers with their prices and your hours. A listed page is shown to anyone, also to people who are not signed in. When you ask a coach for a session or a pack of sessions, we store the request — who asked whom, the offer, the time, the price and the note you write with it — and the answers to it; after a session, the notes and homework the coach writes for you, and the review you leave (stars, tags and text), which is shown on the coach's page under your name. Only the coach and the client see a session and its notes. A session that took place is kept without a fixed term, as part of both people's history; a cancelled session and an unanswered request are removed 90 days after their date, a declined or withdrawn request after 7 days, and a closed pack after 90 days.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если вы предлагаете занятия как тренер, мы храним вашу страницу тренера: заголовок и текст, ваши виды спорта, район, где вы тренируете (название места и точку на карте), место встречи, ваш часовой пояс, ваши предложения с ценами и ваши часы. Опубликованную страницу видит любой, в том числе те, кто не вошёл в аккаунт. Когда вы просите тренера о занятии или пакете занятий, мы храним заявку — кто к кому обратился, предложение, время, цену и заметку, которую вы к ней пишете, — и ответы на неё; после занятия — заметки и домашнее задание, которые тренер пишет для вас, и отзыв, который вы оставляете (звёзды, метки и текст): он показывается на странице тренера под вашим именем. Занятие и заметки к нему видят только тренер и клиент. Состоявшееся занятие хранится без определённого срока как часть истории обоих; отменённое занятие и заявка, оставшаяся без ответа, удаляются через 90 дней после их даты, отклонённая или отозванная заявка — через 7 дней, закрытый пакет — через 90 дней."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si ofreces entrenamientos, guardamos tu página de entrenador: su titular y su texto, tus deportes, la zona donde entrenas (un nombre de lugar y un punto en el mapa), un punto de encuentro, tu zona horaria, tus ofertas con sus precios y tus horas. Una página publicada la ve cualquiera, también quien no ha iniciado sesión. Cuando pides a un entrenador una sesión o un paquete de sesiones, guardamos la solicitud — quién se la pidió a quién, la oferta, la hora, el precio y la nota que escribes con ella — y sus respuestas; después de una sesión, las notas y la tarea para casa que el entrenador escribe para ti, y la reseña que dejas (estrellas, etiquetas y texto), que se muestra en la página del entrenador con tu nombre. Solo el entrenador y el cliente ven una sesión y sus notas. Una sesión que tuvo lugar se conserva sin plazo fijo, como parte del historial de ambos; una sesión cancelada y una solicitud sin respuesta se eliminan 90 días después de su fecha, una solicitud rechazada o retirada a los 7 días, y un paquete cerrado a los 90 días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous proposez du coaching, nous conservons votre page de coach : son titre et son texte, vos sports, le secteur où vous exercez (un nom de lieu et un point sur la carte), un point de rendez-vous, votre fuseau horaire, vos offres avec leurs prix et vos horaires. Une page publiée est visible de tous, y compris des personnes non connectées. Quand vous demandez à un coach une séance ou un forfait de séances, nous conservons la demande — qui a demandé à qui, l’offre, l’heure, le prix et la note que vous y joignez — ainsi que les réponses ; après une séance, les notes et les exercices que le coach rédige pour vous, et l’avis que vous laissez (étoiles, étiquettes et texte), affiché sur la page du coach sous votre nom. Seuls le coach et le client voient une séance et ses notes. Une séance qui a eu lieu est conservée sans durée fixe, comme partie de l’historique des deux ; une séance annulée et une demande restée sans réponse sont supprimées 90 jours après leur date, une demande refusée ou retirée au bout de 7 jours, et un forfait clos au bout de 90 jours."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якщо ви пропонуєте заняття як тренер, ми зберігаємо вашу сторінку тренера: заголовок і текст, ваші види спорту, район, де ви тренуєте (назву місця й точку на карті), місце зустрічі, ваш часовий пояс, ваші пропозиції з цінами та ваші години. Опубліковану сторінку бачить будь-хто, зокрема ті, хто не ввійшов в акаунт. Коли ви просите тренера про заняття чи пакет занять, ми зберігаємо заявку — хто до кого звернувся, пропозицію, час, ціну й нотатку, яку ви до неї пишете, — і відповіді на неї; після заняття — нотатки й домашнє завдання, які тренер пише для вас, і відгук, який ви залишаєте (зірки, мітки й текст): його показано на сторінці тренера під вашим іменем. Заняття й нотатки до нього бачать лише тренер і клієнт. Заняття, що відбулося, зберігається без визначеного строку як частина історії обох; скасоване заняття й заявка без відповіді видаляються через 90 днів після їхньої дати, відхилена чи відкликана заявка — через 7 днів, закритий пакет — через 90 днів."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli oferujesz treningi jako trener, przechowujemy Twoją stronę trenera: jej nagłówek i tekst, Twoje dyscypliny, okolicę, w której trenujesz (nazwę miejsca i punkt na mapie), miejsce spotkania, Twoją strefę czasową, Twoje oferty z cenami i Twoje godziny. Opublikowaną stronę widzi każdy, także osoby niezalogowane. Gdy prosisz trenera o trening lub pakiet treningów, przechowujemy prośbę — kto kogo poprosił, ofertę, termin, cenę i notatkę, którą do niej piszesz — oraz odpowiedzi na nią; po treningu — notatki i zadanie domowe, które trener pisze dla Ciebie, oraz opinię, którą zostawiasz (gwiazdki, etykiety i tekst), widoczną na stronie trenera pod Twoją nazwą. Trening i notatki do niego widzą tylko trener i klient. Trening, który się odbył, jest przechowywany bezterminowo jako część historii obu osób; odwołany trening i prośba bez odpowiedzi są usuwane 90 dni po ich terminie, odrzucona lub wycofana prośba — po 7 dniach, a zamknięty pakiet — po 90 dniach."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se oferece treinos, guardamos a sua página de treinador: o título e o texto, os seus desportos, a zona onde treina (um nome de local e um ponto no mapa), um ponto de encontro, o seu fuso horário, as suas ofertas com os preços e as suas horas. Uma página publicada é mostrada a qualquer pessoa, também a quem não iniciou sessão. Quando pede a um treinador uma sessão ou um pacote de sessões, guardamos o pedido — quem pediu a quem, a oferta, a hora, o preço e a nota que escreve com ele — e as respostas; depois de uma sessão, as notas e o trabalho de casa que o treinador escreve para si, e a avaliação que deixa (estrelas, etiquetas e texto), mostrada na página do treinador com o seu nome. Só o treinador e o cliente veem uma sessão e as suas notas. Uma sessão que se realizou é mantida sem prazo fixo, como parte do histórico de ambos; uma sessão cancelada e um pedido sem resposta são removidos 90 dias após a sua data, um pedido recusado ou retirado ao fim de 7 dias, e um pacote fechado ao fim de 90 dias."
+          }
+        }
+      }
+    },
+    "Premium.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium."
+          }
+        }
+      }
+    },
+    "A Premium subscription is sold and billed by Apple; we never receive your payment details. With a purchase the app gives Apple your account identifier, so that Apple's record of the purchase names the account it was bought for. The app sends that record, signed by Apple, to our servers, and Apple tells them of renewals, cancellations and refunds. From these we store which plan you have, Apple's identifiers of the purchase, when it was bought, when it runs out and whether Apple took it back, so that Premium is yours on every device you sign in on (performance of our contract with you).": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписку Premium продаёт Apple, и оплату за неё списывает тоже Apple; ваши платёжные данные мы никогда не получаем. При покупке приложение передаёт Apple идентификатор вашего аккаунта, чтобы в записи Apple о покупке был указан аккаунт, для которого она сделана. Эту запись, подписанную Apple, приложение отправляет на наши серверы, а Apple сообщает им о продлениях, отменах и возвратах. Из этого мы храним, какой у вас план, идентификаторы покупки от Apple, когда она сделана, когда истекает и отозвала ли её Apple, чтобы Premium был у вас на каждом устройстве, где вы вошли в аккаунт (исполнение нашего договора с вами)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suscripción Premium la vende y la cobra Apple; nunca recibimos tus datos de pago. Al comprar, la app entrega a Apple el identificador de tu cuenta, para que el registro de la compra de Apple nombre la cuenta para la que se hizo. La app envía ese registro, firmado por Apple, a nuestros servidores, y Apple les comunica las renovaciones, cancelaciones y reembolsos. A partir de ello guardamos qué plan tienes, los identificadores de la compra de Apple, cuándo se hizo, cuándo vence y si Apple la retiró, para que Premium sea tuyo en cada dispositivo en el que inicies sesión (ejecución de nuestro contrato contigo)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’abonnement Premium est vendu et facturé par Apple ; nous ne recevons jamais vos données de paiement. Lors d’un achat, l’app transmet à Apple l’identifiant de votre compte, afin que le reçu d’Apple désigne le compte pour lequel l’achat a été fait. L’app envoie ce reçu, signé par Apple, à nos serveurs, et Apple les informe des renouvellements, des annulations et des remboursements. Nous en conservons la formule que vous avez, les identifiants de l’achat chez Apple, la date de l’achat, celle de son échéance et le fait qu’Apple l’ait repris ou non, afin que Premium soit à vous sur chaque appareil où vous vous connectez (exécution de notre contrat avec vous)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підписку Premium продає Apple, і оплату за неї списує теж Apple; ваших платіжних даних ми ніколи не отримуємо. Під час покупки застосунок передає Apple ідентифікатор вашого акаунта, щоб у записі Apple про покупку було вказано акаунт, для якого її зроблено. Цей запис, підписаний Apple, застосунок надсилає на наші сервери, а Apple повідомляє їм про продовження, скасування й повернення коштів. Із цього ми зберігаємо, який у вас план, ідентифікатори покупки від Apple, коли її зроблено, коли вона спливає і чи відкликала її Apple, щоб Premium був у вас на кожному пристрої, де ви ввійшли в акаунт (виконання нашого договору з вами)."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subskrypcję Premium sprzedaje i rozlicza Apple; nigdy nie otrzymujemy Twoich danych płatniczych. Przy zakupie aplikacja przekazuje Apple identyfikator Twojego konta, aby zapis zakupu po stronie Apple wskazywał konto, dla którego go dokonano. Aplikacja wysyła ten zapis, podpisany przez Apple, na nasze serwery, a Apple informuje je o odnowieniach, anulowaniach i zwrotach. Na tej podstawie przechowujemy informację, jaki masz plan, identyfikatory zakupu nadane przez Apple, kiedy go dokonano, kiedy wygasa i czy Apple go cofnęło, aby Premium było Twoje na każdym urządzeniu, na którym się zalogujesz (wykonanie naszej umowy z Tobą)."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A subscrição Premium é vendida e cobrada pela Apple; nunca recebemos os seus dados de pagamento. Numa compra, a app entrega à Apple o identificador da sua conta, para que o registo da compra da Apple indique a conta para a qual foi feita. A app envia esse registo, assinado pela Apple, para os nossos servidores, e a Apple informa-os das renovações, dos cancelamentos e dos reembolsos. A partir disto guardamos que plano tem, os identificadores da compra da Apple, quando foi feita, quando termina e se a Apple a retirou, para que o Premium seja seu em todos os dispositivos em que iniciar sessão (execução do nosso contrato consigo)."
+          }
+        }
+      }
+    },
+    "If you coach, your coach page is deleted together with the reviews written about it. Requests and sessions still ahead, as a coach or as a client, are declined or cancelled and the other person is told. Sessions that took place stay in the other person's history under a neutral name, without the coach's notes, which are erased; reviews you wrote stay on the coach's page under a neutral name. Your Premium record is deleted with your account, but deleting your account does not cancel the subscription: cancel it in your Apple account first. A marker of the subscription keeps your old account identifier, with no expiry, so that the same purchase is recognised if it is used with a new account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если вы тренер, ваша страница тренера удаляется вместе с отзывами о ней. Предстоящие заявки и занятия — и как тренера, и как клиента — отклоняются или отменяются, а другой стороне об этом сообщается. Состоявшиеся занятия остаются в истории другого человека под нейтральным именем, без заметок тренера, которые стираются; написанные вами отзывы остаются на странице тренера под нейтральным именем. Ваша запись о Premium удаляется вместе с аккаунтом, но удаление аккаунта не отменяет подписку: сначала отмените её в своём аккаунте Apple. Метка подписки хранит ваш прежний идентификатор аккаунта без срока, чтобы ту же покупку можно было узнать, если её используют с новым аккаунтом."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si eres entrenador, tu página de entrenador se elimina junto con las reseñas escritas sobre ella. Las solicitudes y sesiones aún pendientes, como entrenador o como cliente, se rechazan o cancelan, y se avisa a la otra persona. Las sesiones que tuvieron lugar permanecen en el historial de la otra persona con un nombre neutro, sin las notas del entrenador, que se borran; las reseñas que escribiste permanecen en la página del entrenador con un nombre neutro. Tu registro de Premium se elimina con tu cuenta, pero eliminar tu cuenta no cancela la suscripción: cancélala antes en tu cuenta de Apple. Una marca de la suscripción conserva tu antiguo identificador de cuenta, sin caducidad, para que la misma compra se reconozca si se usa con una cuenta nueva."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous êtes coach, votre page de coach est supprimée avec les avis écrits à son sujet. Les demandes et les séances encore à venir, comme coach ou comme client, sont refusées ou annulées, et l’autre personne en est informée. Les séances qui ont eu lieu restent dans l’historique de l’autre personne sous un nom neutre, sans les notes du coach, qui sont effacées ; les avis que vous avez écrits restent sur la page du coach sous un nom neutre. Votre enregistrement Premium est supprimé avec votre compte, mais supprimer votre compte n’annule pas l’abonnement : annulez-le d’abord dans votre compte Apple. Un marqueur de l’abonnement garde votre ancien identifiant de compte, sans expiration, afin que le même achat soit reconnu s’il est utilisé avec un nouveau compte."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якщо ви тренер, вашу сторінку тренера буде видалено разом із відгуками про неї. Заявки й заняття, що ще попереду, — і як тренера, і як клієнта — відхиляються або скасовуються, а іншій стороні про це повідомляється. Заняття, що відбулися, залишаються в історії іншої людини під нейтральним іменем, без нотаток тренера, які стираються; написані вами відгуки залишаються на сторінці тренера під нейтральним іменем. Ваш запис про Premium видаляється разом з акаунтом, але видалення акаунта не скасовує підписку: спершу скасуйте її у своєму акаунті Apple. Позначка підписки зберігає ваш колишній ідентифікатор акаунта без строку, щоб ту саму покупку можна було впізнати, якщо її використають із новим акаунтом."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli jesteś trenerem, Twoja strona trenera jest usuwana razem z opiniami o niej. Prośby i treningi, które są jeszcze przed Tobą, jako trenera lub jako klienta, są odrzucane lub odwoływane, a druga osoba jest o tym informowana. Treningi, które się odbyły, pozostają w historii drugiej osoby pod neutralną nazwą, bez notatek trenera, które są wymazywane; napisane przez Ciebie opinie pozostają na stronie trenera pod neutralną nazwą. Twój zapis Premium jest usuwany razem z kontem, ale usunięcie konta nie anuluje subskrypcji: najpierw anuluj ją na swoim koncie Apple. Znacznik subskrypcji zachowuje Twój dawny identyfikator konta, bez wygaśnięcia, aby ten sam zakup został rozpoznany, jeśli zostanie użyty z nowym kontem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se é treinador, a sua página de treinador é eliminada juntamente com as avaliações escritas sobre ela. Os pedidos e as sessões ainda por vir, como treinador ou como cliente, são recusados ou cancelados, e a outra pessoa é avisada. As sessões que se realizaram ficam no histórico da outra pessoa com um nome neutro, sem as notas do treinador, que são apagadas; as avaliações que escreveu ficam na página do treinador com um nome neutro. O seu registo do Premium é eliminado com a sua conta, mas eliminar a conta não cancela a subscrição: cancele-a primeiro na sua conta Apple. Um marcador da subscrição mantém o seu antigo identificador de conta, sem expiração, para que a mesma compra seja reconhecida se for usada com uma conta nova."
+          }
+        }
+      }
+    },
+    "Removed from chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалённые из чата"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expulsados del chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirés de la discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалені з чату"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunięci z czatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removidos da conversa"
+          }
+        }
+      }
+    },
+    "Nobody is removed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Никто не удалён"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nadie expulsado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne n’a été retiré"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нікого не видалено"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt nie został usunięty"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém foi removido"
+          }
+        }
+      }
+    },
+    "People you remove from this tournament's chat show up here, and you can let them back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь появляются люди, которых вы удалили из чата этого турнира; им можно разрешить вернуться."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen las personas que expulsas del chat de este torneo; puedes permitirles volver."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les personnes que vous retirez de la discussion de ce tournoi apparaissent ici ; vous pouvez les laisser revenir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут з’являються люди, яких ви видалили з чату цього турніру; їм можна дозволити повернутися."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutaj pojawiają się osoby usunięte przez Ciebie z czatu tego turnieju; możesz pozwolić im wrócić."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As pessoas que você remove da conversa deste torneio aparecem aqui; você pode permitir que voltem."
+          }
+        }
+      }
+    },
+    "Couldn't load the list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить список"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar la lista"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger la liste"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося завантажити список"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać listy"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar a lista"
+          }
+        }
+      }
+    },
+    "Removed %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удаление: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expulsión: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrait : %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалення: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunięto %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remoção: %@"
+          }
+        }
+      }
+    },
+    "Let back into chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить вернуться в чат"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir volver al chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser revenir dans la discussion"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволити повернутися до чату"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozwól wrócić do czatu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir voltar à conversa"
+          }
+        }
+      }
+    },
+    "Let back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser revenir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволити"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozwól wrócić"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        }
+      }
+    },
+    "Let %@ back into the chat?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить %@ вернуться в чат?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Permitir que %@ vuelva al chat?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser %@ revenir dans la discussion ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволити %@ повернутися до чату?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozwolić %@ wrócić do czatu?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir que %@ volte à conversa?"
+          }
+        }
+      }
+    },
+    "They can rejoin the chat themselves. The app doesn't tell them, so let them know.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот человек сможет сам вернуться в чат. Приложение об этом не сообщит — дайте знать сами."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrá volver al chat por su cuenta. La app no se lo avisa, así que díselo tú."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne pourra revenir d’elle-même dans la discussion. L’app ne la prévient pas : dites-le-lui."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина зможе сама повернутися до чату. Застосунок про це не повідомить — дайте знати самі."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba będzie mogła sama wrócić do czatu. Aplikacja jej o tym nie powiadomi, więc daj jej znać."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pessoa poderá voltar à conversa por conta própria. A app não avisa, por isso avise você."
+          }
+        }
+      }
+    },
+    "You can't let them back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть не получится"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes permitirle volver"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour impossible"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернути не вдасться"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie możesz pozwolić na powrót"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível permitir a volta"
+          }
+        }
+      }
+    },
+    "Only a removal you made yourself can be taken back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить можно только удаление, которое сделали вы сами."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo puedes deshacer una expulsión que hiciste tú."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne pouvez annuler qu’un retrait que vous avez fait vous-même."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати можна лише видалення, яке зробили ви самі."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cofnąć możesz tylko własne usunięcie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é possível desfazer uma remoção feita por você."
           }
         }
       }

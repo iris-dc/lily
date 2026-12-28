@@ -24,6 +24,7 @@ struct GuestSignInPrompt: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GuestSignInPrompt(symbolName: DesignTokens.Symbols.home,
@@ -31,3 +32,4 @@ struct GuestSignInPrompt: View {
                           dependencies: .makeMock())
     }
 }
+#endif

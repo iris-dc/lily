@@ -46,6 +46,20 @@ struct RoomMessageSenderReadMarkerTests {
         harness.unread.apply(groups: harness.store.groups)
     }
 
+    /// A backend that moves the marker with the send is asked nothing more: the room reads as read here at once.
+    @Test func aSendThatMovedTheMarkerAsksForNoMarkerOfItsOwn() async {
+        await loadMine([conversation])
+        harness.chat.sendMovesMarker = true
+
+        #expect(await sender.send(draft(), to: conversation).isSent)
+        await drain()
+
+        #expect(readMarks.isEmpty, "the send's own transaction moved it")
+        #expect(harness.chatLogs(.debug).mentioning("Read marker of group c moved with the send", "sent-1").count == 1)
+        await loadMine([flagged(newest: "sent-1")])
+        #expect(!harness.unread.hasUnread(groupID: "c"), "a list read before the marker landed puts no dot on it")
+    }
+
     /// "Say hello" into a conversation with nothing unread: the hello is the room's one piece of news and its
     /// sender's own. The backend hears of the marker once, and a list read that still flags the room for that
     /// line puts no dot on it and nothing on the tab's badge.
@@ -154,7 +168,7 @@ struct RoomMessageSenderReadMarkerTests {
     /// Nothing follows a message that did not go.
     @Test func aMessageThatDidNotGoMovesNoMarker() async {
         await loadMine([conversation])
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.accountSuspended]
 
         #expect(await sender.send(draft(), to: conversation).isSent == false)
         await drain()

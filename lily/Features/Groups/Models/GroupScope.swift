@@ -21,4 +21,10 @@ nonisolated enum GroupScope: Hashable, Sendable {
         guard case .discover(let query?, _) = self else { return nil }
         return query.nonBlankTrimmed
     }
+
+    /// The sport a Discover page was asked for, as a log line names it; "any" without one.
+    var typeName: String {
+        guard case .discover(_, let type?) = self else { return "any" }
+        return type.wireName
+    }
 }

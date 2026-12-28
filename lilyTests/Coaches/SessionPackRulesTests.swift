@@ -93,8 +93,6 @@ struct SessionPackRulesTests {
         #expect(pack.counterpart(for: .booker) == SessionCounterpart(id: "coach-1", name: "Marta Kowalska", isDeleted: false))
         #expect(pack.counterpart(for: .coach) == SessionCounterpart(id: "u-piotr", name: "Piotr", isDeleted: false))
         #expect(pack.counterpart(for: .unknown("x")).id == "coach-1", "an unnamed side reads as the booker's")
-        let gone = SessionPack.fixture(coach: .fixture(deleted: true))
-        #expect(gone.counterpart(for: .booker).isDeleted && gone.shownCoachName != "Marta Kowalska")
     }
 
     @Test func aPackKnowsItsSessionsAndTheMarkerIsSwappedForTheCaller() {

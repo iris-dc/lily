@@ -15,7 +15,7 @@ struct AppDependenciesSnapshotTests {
                                                           directory: directory,
                                                           logger: logger)
         #expect(store is NoOpListSnapshotStore)
-        #expect(AppDependencies.makeMock().listSnapshots is NoOpListSnapshotStore)
+        #expect(makePreviewDependencies().listSnapshots is NoOpListSnapshotStore)
     }
 
     @Test func aRunAgainstABackendKeepsThemOnDiskAndAFreshStartClearsThem() {
@@ -34,7 +34,7 @@ struct AppDependenciesSnapshotTests {
 
     /// The lists are built once, for the app's lifetime, with the carousels keeping a failure to the log.
     @Test func theRootOwnsOneSetOfTabLists() {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
 
         let lists = dependencies.lists
         #expect(lists.exploreEvents === dependencies.lists.exploreEvents && lists.homeEvents !== lists.exploreEvents)
@@ -75,19 +75,24 @@ struct AppDependenciesSnapshotTests {
 
     /// The mock root with a snapshot store and a session store of the test's own.
     private func makeDependencies(snapshots: any ListSnapshotStore, sessionStore: any SessionStore) -> AppDependencies {
-        let mock = AppDependencies.makeMock()
+        let mock = makePreviewDependencies()
+        let identity = SessionIdentityProvider()
         return AppDependencies(logger: logger,
                                sessionStore: sessionStore,
                                authService: MockAuthService(behavior: .succeed, delay: .zero, store: sessionStore),
+                               identity: identity,
                                eventRepository: mock.eventRepository,
                                profileRepository: mock.profileRepository,
                                feedbackRepository: mock.feedbackRepository,
                                interactionRecorder: NoOpInteractionRecorder(),
                                locationService: MockLocationService(),
+                               geocoder: MockGeocodingService(),
                                groupRepositories: mock.groups.repositories,
                                coachRepositories: mock.coachRepositories,
                                pushRegistrar: MockPushRegistrar(logger: logger),
                                deviceRepository: MockDeviceRepository(identity: FakeIdentityProvider(), logger: logger),
+                               premium: .mock(identity: identity, logger: logger),
+                               photos: .mock(store: MockPhotoStore(), logger: logger),
                                listSnapshots: snapshots,
                                defaults: makeTestDefaults())
     }

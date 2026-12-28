@@ -60,6 +60,7 @@ extension TypeBubble {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         HStack {
@@ -70,3 +71,4 @@ extension TypeBubble {
         .padding()
     }
 }
+#endif

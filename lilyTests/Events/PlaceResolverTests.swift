@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The resolver that fills whichever half of a draft's place is missing before the send.
+/// The resolver that names a draft's spot before the send, when the host set one on the map and typed no name.
 @MainActor
 struct PlaceResolverTests {
     private let geocoder = FakeGeocodingService()
@@ -11,125 +11,68 @@ struct PlaceResolverTests {
 
     private var resolver: PlaceResolver { PlaceResolver(geocoder: geocoder, logger: logger) }
 
-    /// A valid draft whose place is as given and whose spot, when there is one, is the proposal, not a pick.
+    /// A valid draft whose place is as given, its spot set on the map.
     private func draft(name: String, coordinate: Coordinate?) -> EventDraft {
         var draft = EventDraft.fixture(now: EventDraftTests.now)
         draft.locationName = name
         draft.coordinate = coordinate
-        draft.spotPickedOnMap = false
+        draft.spotPickedOnMap = true
         draft.suggestedName = nil
         return draft
     }
 
-    @Test func aPickedSpotPassesUntouchedAndAsksNothing() async throws {
-        var complete = draft(name: "Park", coordinate: spot)
-        complete.spotPickedOnMap = true
-        let resolved = try await resolver.resolve(complete)
+    @Test func aNamedPlacePassesUntouchedAndAsksNothing() async {
+        let complete = draft(name: "Park", coordinate: spot)
+        let resolved = await resolver.resolve(complete)
         #expect(resolved == complete)
-        #expect(geocoder.geocodedNames.isEmpty && geocoder.reversedCoordinates.isEmpty)
+        #expect(geocoder.reversedCoordinates.isEmpty && logger.messages(in: .location).isEmpty)
     }
 
-    /// The proposed spot (the GPS fix) is not the host's word; the typed name is, so it wins ("Warsaw" lands in
-    /// Warsaw), and the name a suggestion already resolved is not geocoded again.
-    @Test func aTypedNameMovesAProposedSpotButNotASuggestedOne() async throws {
-        let warsaw = Coordinate(latitude: 52.2297, longitude: 21.0122)
-        geocoder.coordinateResult = warsaw
-        let typed = try await resolver.resolve(draft(name: "Warsaw", coordinate: spot))
-        #expect(typed.coordinate == warsaw && typed.suggestedName == "Warsaw")
-
-        var suggested = draft(name: "Warsaw", coordinate: warsaw)
-        suggested.suggestedName = "Warsaw"
-        let resolved = try await resolver.resolve(suggested)
-        #expect(resolved == suggested && geocoder.geocodedNames == ["Warsaw"], "one geocode, for the typed name alone")
-    }
-
-    /// A venue the geocoder has never heard of must not block a host who has a spot: the proposal stands, logged.
-    @Test func aNameTheGeocoderCannotPlaceKeepsTheProposedSpot() async throws {
-        geocoder.coordinateResult = nil
-        let resolved = try await resolver.resolve(draft(name: "Dave's backyard", coordinate: spot))
-        #expect(resolved.coordinate == spot && resolved.suggestedName == nil)
-        #expect(logger.count(in: .location, at: .warning, mentioning: "the proposed spot stands") == 1)
-    }
-
-    @Test func aMissingSpotIsGeocodedFromTheTrimmedName() async throws {
-        geocoder.coordinateResult = spot
-        let resolved = try await resolver.resolve(draft(name: " Gdansk ", coordinate: nil))
-        #expect(resolved.coordinate == spot && geocoder.geocodedNames == ["Gdansk"])
-    }
-
-    @Test func aNameTheGeocoderCannotPlaceThrowsPlaceNotFound() async {
-        geocoder.coordinateResult = nil
-        await #expect(throws: AppError.placeNotFound) { _ = try await resolver.resolve(draft(name: "xyzzy", coordinate: nil)) }
-        #expect(logger.count(in: .location, at: .warning, mentioning: "could not be geocoded") == 1)
+    /// Nothing is looked up for a name: a draft no form sends (a name, no spot) comes back as it is.
+    @Test func aDraftWithoutASpotIsLeftAsItIs() async {
+        let spotless = draft(name: "Gdansk", coordinate: nil)
+        #expect(await resolver.resolve(spotless) == spotless)
+        #expect(geocoder.reversedCoordinates.isEmpty)
     }
 
     /// The reverse name must survive the backend's cap; one over it falls back like none, so the payload never earns a 400.
-    @Test func aMissingNameComesFromTheGeocoderOrFallsBackToTheCoordinates() async throws {
+    @Test func aMissingNameComesFromTheGeocoderOrFallsBackToTheCoordinates() async {
         geocoder.nameResult = "Mauerpark"
-        #expect(try await resolver.resolve(draft(name: "  ", coordinate: spot)).trimmedLocationName == "Mauerpark")
+        #expect(await resolver.resolve(draft(name: "  ", coordinate: spot)).trimmedLocationName == "Mauerpark")
+        #expect(logger.count(in: .location, at: .info, mentioning: "named after its spot") == 1)
 
         geocoder.nameResult = nil
-        let bare = try await resolver.resolve(draft(name: "", coordinate: spot))
+        let bare = await resolver.resolve(draft(name: "", coordinate: spot))
         #expect(bare.trimmedLocationName == AppBranding.Events.Create.coordinateText(spot))
 
         geocoder.nameResult = String(repeating: "x", count: AppConfig.Events.Creation.locationNameMaxLength + 1)
-        let capped = try await resolver.resolve(draft(name: "", coordinate: spot))
+        let capped = await resolver.resolve(draft(name: "", coordinate: spot))
         #expect(capped.trimmedLocationName == AppBranding.Events.Create.coordinateText(spot))
     }
 
     /// The reverse name is capped to what the detail line leaves of the cap, so the composed name never passes it.
-    @Test func theReverseNameLeavesRoomForTheDetailLine() async throws {
+    @Test func theReverseNameLeavesRoomForTheDetailLine() async {
         var spotOnly = draft(name: "", coordinate: spot)
         spotOnly.locationDetail = "apt 4"
         geocoder.nameResult = String(repeating: "x", count: AppConfig.Events.Creation.locationNameMaxLength - 3)
 
-        let resolved = try await resolver.resolve(spotOnly)
+        let resolved = await resolver.resolve(spotOnly)
 
         #expect(resolved.trimmedLocationName == AppBranding.Events.Create.coordinateText(spot),
                 "a name that fits the cap but not the detail's budget falls back to the coordinates")
         #expect(resolved.composedLocationName.wireLength <= AppConfig.Events.Creation.locationNameMaxLength)
     }
 
-    /// Every lookup favours the draft's own spot, else the position the caller passes, so a venue name resolves nearby.
-    @Test func theLookupIsBiasedToTheDraftsSpotElseThePosition() async throws {
-        let position = Coordinate(latitude: 54.352, longitude: 18.6466)
-        geocoder.coordinateResult = spot
-        _ = try await resolver.resolve(draft(name: "Sportpark", coordinate: spot), near: position)
-        _ = try await resolver.resolve(draft(name: "Sportpark", coordinate: nil), near: position)
-        _ = try await resolver.resolve(draft(name: "Sportpark", coordinate: nil))
-        #expect(geocoder.geocodedBiases == [spot, position, nil])
-    }
+    /// The form takes no touches while it submits, so a geocoder that does not answer is waited for only up to
+    /// the deadline: the coordinates stand in for the name, and the late answer is dropped.
+    @Test func aGeocoderThatDoesNotAnswerIsNotWaitedFor() async {
+        geocoder.nameResult = "Mauerpark"
+        geocoder.whileNameIsAsked = { try? await Task.sleep(for: .seconds(600)) }
+        let impatient = PlaceResolver(geocoder: geocoder, logger: logger, sleep: { _ in })
 
-    /// The override still wins, and its log says whether it left the search region: Warsaw is far from Berlin.
-    @Test func theOverrideLogsWhetherItLeftTheSearchRegion() async throws {
-        geocoder.coordinateResult = Coordinate(latitude: 52.2297, longitude: 21.0122)
-        _ = try await resolver.resolve(draft(name: "Warsaw", coordinate: spot))
-        geocoder.coordinateResult = Coordinate(latitude: spot.latitude + 0.01, longitude: spot.longitude)
-        _ = try await resolver.resolve(draft(name: "Mauerpark", coordinate: spot))
-        #expect(logger.count(in: .location, at: .info, mentioning: "moved the draft's proposed spot beyond") == 1)
-        #expect(logger.count(in: .location, at: .info, mentioning: "moved the draft's proposed spot within") == 1)
-    }
+        let resolved = await impatient.resolve(draft(name: "", coordinate: spot))
 
-    /// Offline or throttled is not "Couldn't find this place": a draft with no spot reports a network failure.
-    @Test func aGeocoderThatCouldNotBeAskedIsANetworkFailureForAMissingSpot() async {
-        geocoder.coordinateError = AppError.network
-        await #expect(throws: AppError.network) { _ = try await resolver.resolve(draft(name: "Gdansk", coordinate: nil)) }
-        #expect(logger.count(in: .location, at: .warning, mentioning: "reporting a network error") == 1)
-        #expect(logger.count(in: .location, mentioning: "could not be geocoded") == 0)
-    }
-
-    /// A failed override keeps the proposal, so a host offline still creates the game where they stand.
-    @Test func aGeocoderThatCouldNotBeAskedKeepsTheProposedSpot() async throws {
-        geocoder.coordinateError = AppError.network
-        let resolved = try await resolver.resolve(draft(name: "Warsaw", coordinate: spot))
-        #expect(resolved.coordinate == spot && resolved.suggestedName == nil)
-        #expect(logger.count(in: .location, at: .warning, mentioning: "geocoder failed", "the proposed spot stands") == 1)
-    }
-
-    /// A cancelled caller (the sheet dismissed) is neither a failure nor a reason to keep going.
-    @Test func cancellationPassesThroughTheOverride() async {
-        geocoder.coordinateError = CancellationError()
-        await #expect(throws: CancellationError.self) { _ = try await resolver.resolve(draft(name: "Warsaw", coordinate: spot)) }
-        #expect(logger.messages(in: .location, at: .warning).isEmpty)
+        #expect(resolved.trimmedLocationName == AppBranding.Events.Create.coordinateText(spot))
+        #expect(logger.count(in: .location, at: .warning, mentioning: "outlasted its deadline") == 1)
     }
 }

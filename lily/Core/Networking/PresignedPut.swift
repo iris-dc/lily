@@ -32,14 +32,17 @@ nonisolated enum PresignedPut {
         guard AppConfig.API.successStatuses.contains(status) else { throw Failure.refused(status: status) }
     }
 
-    /// A session of its own for uploads: longer timeouts than the API client's, since a picture is bigger than
+    /// A session of its own for uploads: longer timeouts than the API client's, since a file is bigger than
     /// any JSON body, and `waitsForConnectivity` where the upload may wait for one behind a bubble that says so.
     /// Foreground only: an upload the app is backgrounded through fails.
-    /// `stall` is how long no byte may move before the upload is given up; the whole upload has `timeout`.
+    /// `stall` is how long no byte may move before an upload under way is given up; the whole upload, its wait
+    /// for a connection included, has `timeout`, which is sized for the largest file the caller sends.
+    /// No URL cache, like every session the app builds: nothing a bucket answers is kept.
     static func makeSession(waitsForConnectivity: Bool = true,
                             timeout: TimeInterval = AppConfig.Chat.Attachments.uploadTimeout,
-                            stall: TimeInterval = AppConfig.Chat.Attachments.uploadTimeout) -> URLSession {
+                            stall: TimeInterval = AppConfig.Chat.Attachments.uploadStallTimeout) -> URLSession {
         let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
         configuration.waitsForConnectivity = waitsForConnectivity
         configuration.timeoutIntervalForRequest = stall
         configuration.timeoutIntervalForResource = timeout

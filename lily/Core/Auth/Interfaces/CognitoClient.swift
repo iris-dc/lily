@@ -1,10 +1,9 @@
 import Foundation
 
-/// The signed-in Cognito user: `sub` is the id the backend reads from the token, `username` the pool's own name for
-/// the user (a UUID when the pool signs in by email alias).
+/// The signed-in Cognito user: `sub` is the id the backend reads from the token. The pool's own user name is
+/// its handle and is not read: no name is ever made from it.
 nonisolated struct CognitoUser: Hashable, Sendable {
     let sub: String
-    let username: String
 }
 
 nonisolated enum CognitoSignInStep: Hashable, Sendable {
@@ -23,6 +22,9 @@ nonisolated enum CognitoSignUpStep: Hashable, Sendable {
 /// What can go wrong at the pool, without Amplify's types, so the service and its tests never import them.
 nonisolated enum CognitoClientError: Error, Hashable, Sendable {
     case notAuthorized
+    /// The pool holds the account switched off and refuses it whatever the password: an operator suspended it,
+    /// or its deletion is under way.
+    case userDisabled
     case userNotFound
     case userNotConfirmed
     case usernameExists

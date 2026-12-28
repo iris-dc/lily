@@ -11,6 +11,8 @@ nonisolated extension AppBranding {
         static var sharedTournamentsTitle: String { localized("Tournaments together") }
         static var noSharedTournaments: String { localized("No tournaments together yet") }
         static var loadFailedTitle: String { localized("Couldn't load this profile") }
+        /// In place of the profile of somebody whose account is deleted or unknown.
+        static var gone: String { localized("This account is no longer available.") }
         /// The profile's button: a verb, where the composer's placeholder `Chat.placeholder` (key "Message") is the noun.
         static var message: String { localized("Message (verb)") }
         /// The caption of a conversation's row on Chats, where a group's says its size and type.

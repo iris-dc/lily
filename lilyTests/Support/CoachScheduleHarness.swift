@@ -34,6 +34,8 @@ struct CoachScheduleHarness {
     let packs = FakePackRepository()
     let myPacks: MyPacksStore
     let clock = DateClock(MockCoachWorld.start)
+    /// The app's stays, which a test counts on as the root view would.
+    let stays = AppStays()
     /// Where the page's request raises its sheet: the host the Coaches tab presents it from, over the two ways
     /// it leads a caller on, with the wait for the sheet to stand whole held until a test releases it.
     let sheet: SessionRequestSheetHost
@@ -109,6 +111,7 @@ struct CoachScheduleHarness {
                                       logger: coaching.logger,
                                       calendar: calendar,
                                       now: { [clock] in clock.now },
+                                      stay: { [stays] in stays.current },
                                       sheet: sheet)
     }
 

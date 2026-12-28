@@ -42,7 +42,7 @@ final class PushEventRelay {
 
     /// `didRegisterForRemoteNotificationsWithDeviceToken`: the raw token, answered to every waiter as hex.
     func deliver(token: Data) {
-        resumeAll(with: .success(token.map { String(format: "%02x", $0) }.joined()))
+        resumeAll(with: .success(token.hexString))
     }
 
     /// `didFailToRegisterForRemoteNotifications`.

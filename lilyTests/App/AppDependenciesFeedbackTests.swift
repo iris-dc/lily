@@ -8,7 +8,7 @@ struct AppDependenciesFeedbackTests {
     @Test func mockEventsSelectTheMockFeedbackRepositoryAndTheDefaultTheRemoteOne() {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         #expect(mocked.feedbackRepository is MockFeedbackRepository)
-        #expect(AppDependencies.makeMock().feedbackRepository is MockFeedbackRepository)
+        #expect(makePreviewDependencies().feedbackRepository is MockFeedbackRepository)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.feedbackRepository is RemoteFeedbackRepository)

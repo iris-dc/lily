@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Reports what the sheet was opened for (a tournament, a group, a message, a review or a photo): the reason as an
+/// Reports what the sheet was opened for (a tournament, a group, a person, a review or a photo): the reason as an
 /// inline list, an optional comment and Send in the bar; once the report went out the sheet thanks the caller and
 /// Done closes it.
 /// Mounts its own popup, since a sheet is drawn above the root's.
@@ -79,9 +79,11 @@ struct ReportSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ReportSheet(viewModel: dependencies.makeReportViewModel(for: .tournament(id: MockTournamentFixtures.tableTennisID),
                                                             title: AppBranding.Tournaments.report),
                 errorCenter: dependencies.errorCenter)
 }
+#endif

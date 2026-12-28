@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// One row the backend would have posted for a booking.
 nonisolated enum MockBookingRow {
     case requested
@@ -236,3 +237,4 @@ nonisolated struct MockBookingPosting {
     let payload: BookingRef?
     let at: Date
 }
+#endif

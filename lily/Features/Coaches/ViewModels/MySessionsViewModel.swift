@@ -113,11 +113,11 @@ final class MySessionsViewModel {
     /// comes next, or after the caller moved on from the pane, over whatever they opened meanwhile.
     func message(_ booking: Booking) async {
         guard let routes else { return }
-        let asked = routes.places.stand()
-        guard asked.userID != nil,
-              let conversation = await routes.messaging.conversation(for: booking, as: .booker),
-              routes.places.stillStands(asked, orDrop: "The conversation about booking \(booking.id)") else { return }
-        routes.navigation.pushOnCoaches(ChatDestination(group: conversation))
+        let what = "The conversation about booking \(booking.id)"
+        let conversation = await routes.places.conversation(what, refusingGuests: true) {
+            await routes.messaging.conversation(for: booking, as: .booker)
+        }
+        if let conversation { routes.navigation.pushOnCoaches(ChatDestination(group: conversation)) }
     }
 
     /// Offers the coaches of the cards that are drawn to the fetch-ahead, in the order the cards stand; it asks

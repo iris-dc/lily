@@ -13,7 +13,7 @@ struct CoachPhotosScreen: View {
         ContentScreen {
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.lg) {
-                    CoachPhotoGrid(model: model, onAdd: add)
+                    CoachPhotoGrid(model: model) { model.pick(from: $0, open: open) }
                     // Nothing to reorder with one photo or none: the hint comes with the second.
                     if model.stored.count > 1 {
                         Text(Copy.reorderHint)
@@ -40,20 +40,6 @@ struct CoachPhotosScreen: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.coachPhotosCount)
             }
             .sharedBackgroundVisibility(.hidden)
-        }
-    }
-
-    /// The library page, or in a run without system pickers the stand-in picture at once.
-    private func add(_ source: PhotoSource) {
-        switch source {
-        case .camera:
-            open(.camera)
-        case .library:
-            if let standIn = model.standInPick {
-                Task { await model.add([standIn]) }
-            } else {
-                open(.library)
-            }
         }
     }
 }

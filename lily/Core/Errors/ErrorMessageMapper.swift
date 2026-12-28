@@ -4,6 +4,9 @@ nonisolated struct ErrorMessage: Equatable, Sendable {
     let title: String
     let body: String
 
+    /// The message as one utterance: the title, a pause, the body.
+    var spoken: String { "\(title). \(body)" }
+
     /// The words a reader has to get through, title and body: runs between white space that hold a letter or a
     /// digit, so a dash or a question mark standing alone is none.
     var wordCount: Int {
@@ -22,8 +25,8 @@ nonisolated enum ErrorMessageMapper {
              .invalidConfirmationCode, .tooManyAttempts, .authTimedOut, .sessionExpired, .rateLimited, .requestTooLarge, .unknown:
             authMessage(for: error)
         case .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .participationFailed, .eventsUnavailable,
-             .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventLimit, .eventUpdateFailed, .eventNotFound,
-             .placeNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent, .eventInviteLimit, .eventChatUnavailable:
+             .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventLimit, .eventUpdateFailed, .startMovesSpent,
+             .eventNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent, .eventInviteLimit, .eventChatUnavailable:
             eventMessage(for: error)
         case .groupsUnavailable, .groupNotFound, .groupFull, .notAMember, .bannedFromGroup, .memberBanned,
              .ownerCannotLeave, .insufficientRole, .membershipLimitReached, .groupCreationFailed, .groupActionFailed,
@@ -36,18 +39,18 @@ nonisolated enum ErrorMessageMapper {
         case .attachmentNotFound, .attachmentTooLarge, .attachmentTypeNotAllowed, .attachmentsDisabled,
              .attachmentUploadFailed, .attachmentUnavailable, .attachmentFilesGone:
             attachmentMessage(for: error)
-        case .reportFailed, .blockLimitReached, .userNotFound, .accountSuspended, .termsRequired, .feedbackFailed:
+        case .reportFailed, .blockLimitReached, .userNotFound, .accountSuspended, .feedbackFailed:
             moderationMessage(for: error)
         case .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .conversationFailed,
              .conversationLimit, .deletionPlanUnavailable, .accountDeletionFailed, .groupChatCreationFailed,
              .groupChatUpdateFailed, .groupChatPeopleUnavailable, .groupChatLimit, .groupChatFull, .inviteLinkNotFound,
-             .inviteLinkUnavailable, .displayNameRequired, .premium, .photo:
+             .inviteLinkUnavailable, .displayNameRequired, .premium, .photo, .eventRemoval, .overtaken:
             peopleMessage(for: error)
         case .tournamentsUnavailable, .tournamentNotFound, .tournamentCreationFailed, .tournamentUpdateFailed,
              .tournamentActionFailed, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,
              .notOrganizer, .tournamentLocked, .notEnoughEntries, .notInMatch, .matchNotReady, .matchNotFound,
              .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit, .inviteeAlreadyEntered,
-             .cannotInviteToTournament, .tournamentInviteLimit, .tournamentChatUnavailable:
+             .cannotInviteToTournament, .tournamentInviteLimit, .tournamentChatUnavailable, .tournamentRemoval, .tournamentRoom:
             tournamentMessage(for: error)
         case .coachesUnavailable, .coachNotFound, .offerNotFound, .cannotBookSelf, .slotUnavailable, .bookingLimit,
              .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
@@ -137,8 +140,7 @@ nonisolated enum ErrorMessageMapper {
             ErrorMessage(title: localized("Events unavailable"),
                          body: localized("We couldn't load events right now. Pull to refresh in a moment."))
         case .eventNotFound:
-            ErrorMessage(title: localized("Event not found"),
-                         body: localized("This event no longer exists. Pull to refresh the list."))
+            ErrorMessage(title: localized("Event not found"), body: localized("This event is no longer available."))
         case .eventFull:
             ErrorMessage(title: localized("Event is full"),
                          body: localized("Someone took the last spot. Try another event nearby."))

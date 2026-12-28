@@ -76,8 +76,9 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.show(_:)`],
   `reportTarget`, `winnerName`, `isSelf(_:)`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.loadIfNeeded]`:
-  `loadIfNeeded() async`, `@discardableResult load(reportingFailures: Bool = true) async -> Bool` (`false` only
-  for a cancellation while still the current load), `accept(_ detail:)`,
+  `loadIfNeeded() async`, `@discardableResult load(reportingFailures: Bool = true, askedByReader: Bool = false)
+  async -> Bool` (`false` only for a cancellation while still the current load; `askedByReader` is the pull and
+  Try again, handed to the room's read, see [`EGM-Room.md`](EGM-Room.md)), `accept(_ detail:)`,
   `consumeLinkedMatch()`, and the shared write frame
   `@discardableResult perform(_ action: String, _ work: () async throws -> Void) async -> Bool` with its
   `perform(_ action: String, settling: (any Error) async -> Bool, _ work: () async throws -> Void) async -> Bool`
@@ -136,6 +137,34 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   creation rules for a create, the edit's own for an edit). `EditTournamentViewModel` builds its rules with
   `storedDeadline: tournament.registrationClosesAt`, so the tournament's own deadline is kept through an edit
   [`lily/Features/Tournaments/ViewModels/EditTournamentViewModel.swift:EditTournamentViewModel.init`].
+
+- **2026-12-25** (review findings LE-01, XB-05, LE-03). `TournamentDetailViewModel.init` takes `stay: @escaping () ->
+  Int = { 0 }`; `enteredCount: Int` (`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.enteredCount`);
+  `occasion: ReadStamp`, `loadIfNeeded() async` (moved, same signature), `acknowledgeNow()`
+  (`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Freshness.swift`); `acknowledged: ReadStamp?`
+  replaces the acknowledged version; `AppError.isWorthAFreshDetail`, which stands with the other readings of a
+  write's failure in the feature's models
+  (`lily/Features/Tournaments/Models/AppError+TournamentWrites.swift:isWorthAFreshDetail`).
+- **2026-12-26.**
+  `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.correct]`:
+  `@discardableResult func correct(_ match: TournamentMatch, _ correction: MatchCorrection) async -> Bool`.
+  `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.addPlayer]`:
+  `addPlayer(named:to:clientMemberID:onAdded:)`. `actions(for:)` passes the view model's `now()`.
+
+- **2026-12-26, later (part 11, track t2).** `TournamentDetailViewModel.settleWhole(_:writing:landedWhen:)`: Start
+  and Cancel through the gate with the entries' read-back, landed when the fresh status is `inProgress` /
+  `cancelled` [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.settleWhole`];
+  `detailReadBack() async throws -> TournamentDetail`, the read every read-back makes, which routes
+  `TOURNAMENT_NOT_FOUND` to `markGone()` (internal now) and rethrows
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift:TournamentDetailViewModel.detailReadBack`];
+  `load` drops an answer or a 404 that lands after the caller changed
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.load`].
+  `EditTournamentViewModel` judges with `Rules.editing(..., storedStart:)`, so the stored start is kept wherever
+  it lies, and its gate logs a tournament refusal or `CAPACITY_TOO_LOW` at warning; `CreateTournamentViewModel`'s
+  flow logs `TOURNAMENT_LIMIT` at warning. New log lines: info "Tournament <id> is gone by the read after a
+  write"; `LostAnswer`'s "Start for tournament <id> landed despite <error>; nothing to report" (and Cancel's).
+  Pinned by `lilyTests/Tournaments/TournamentDetailWholeWriteTests.swift`, `TournamentDetailCallerTests.swift`,
+  `TournamentDraftWindowTests.swift` (written, not run).
 
 ## Invariants
 
@@ -295,6 +324,37 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `entryReadBack` looks again after neither (`asksForAnotherTry`)
   [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.entryReadBack`].
 
+- **2026-12-25.** `enteredCount` is the count of the loaded roster's registered entries when a detail is loaded and
+  `permissions.showsEntries`, else the root's `entryCount` (0 with no tournament).
+- **2026-12-25.** `loadIfNeeded()` reads when the tournament is not gone and nothing is loaded or acknowledged, or the
+  acknowledged stamp is stale against `occasion` (`ReadStamp.staleness`): a change, another stay, or the lists'
+  TTL. It acknowledges the occasion before the read and takes that back only when the read was cancelled while
+  still its own; a reported failure stays acknowledged. `load()` stamps the detail it shows with the occasion
+  it was asked at; `accept` and a gone tournament acknowledge the occasion of that moment. One debug line per
+  re-read names the reason ("Tournament <id> is read again: <reason>").
+- **2026-12-25.** A match write that fails with `leavesTournamentWriteOutcomeUnknown` or `isWorthAFreshDetail` reads
+  the detail back; only an unknown outcome can be judged as landed; after a refusal the fresh detail is
+  accepted and the refusal thrown on (`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch`,
+  `.readBack`). `isWorthAFreshDetail` is `isTournamentRefusal` bar `.termsRequired` and the try-again answers,
+  and is the entry writes' `isWorthAnotherLook` too.
+- **2026-12-26.** `confirm(_:)` sends the match's own score and answers `false` without a request for a match that has
+  none. `AppError.isTournamentRefusal` includes `.overtaken(.reportChanged)` and `.overtaken(.laterMatchPlayed)`: both
+  are read back before they are reported and logged at warning. After the read-back, a confirmation's
+  `.overtaken(.reportChanged)` whose named score still stands on the match is thrown on as `.tryAgain`
+  (`restated(_:for:)`), which the gate repeats once; with another score on the match it reaches the popup and is not
+  repeated. `correct` is a match write like the others: its lost answer is read off the match
+  (`MatchWrite.correction`). `addPlayer` landed, after a lost answer, when the team holds
+  `EntryMember.manualID(forClientMemberID:)`; the namesake count is gone.
+
+- **2026-12-26.** `.tournamentRemoval` is a tournament refusal: logged at warning and shown in the popup
+  (`isTournamentRefusal`); a team's and a hand-added player's name are read through `String.asName`
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:AppError.isTournamentRefusal`,
+  `lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel`].
+- **2026-12-26 (part 11).** `AppError.termsRequired` is removed (Laurel retired the refusal): the sentences above that
+  name it are superseded. `isTournamentRefusal` does not list it and `isWorthAFreshDetail` is
+  `isTournamentRefusal && !asksForAnotherTry`
+  [`lily/Features/Tournaments/Models/AppError+TournamentWrites.swift:isWorthAFreshDetail`].
+
 ## Side Effects
 
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.performLoad]`:
@@ -349,6 +409,9 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
 - **2026-12-18.** `TournamentListViewModel` logs, at debug under `.cache`, `Tournaments for scope <scope>
   failed for a caller who signed out; dropped`
   [`lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel`].
+- **2026-12-26.** Log lines (info, `.tournaments`): "Match <id> of tournament <id>: result corrected"; "Correct result
+  landed for match … despite …; nothing to report". A refused correction or changed report: "<action> for tournament
+  <id> failed: …" at warning.
 
 ## Verification
 
@@ -373,3 +436,26 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `theEditFormKeepsTheTournamentsOwnDeadline`.
 
 - **2026-12-24.** `CreateTournamentAllowanceTests`.
+
+- **2026-12-25.** `TournamentDetailPreviewTests.thePeopleCardCountsTheRootWhereNoRosterCameWithTheDetail`;
+  `TournamentDetailFreshnessTests`; `TournamentDetailReturnHostedTests`;
+  `TournamentDetailLostAnswerTests.aRefusalAStaleDetailEarnedShowsTheFreshOneBeforeItIsReported`,
+  `aRefusalNoDetailExplainsIsReportedWithoutAReadBack`, `aRefusalWhoseReadBackFailsIsReportedAsItWas`.
+- **2026-12-26** (compiled, not run). `TournamentDetailCorrectionTests` (10); `TournamentDetailMatchesTests` and
+  `TournamentTeamTests` (adapted).
+- **2026-12-26**: `lilyTests/Tournaments/TournamentRemovalTests.swift`, `lilyTests/Validation/NameRuleTests.swift`
+  (`aTeamOrAPlayerNamedByNothingToSeeIsTooShort`).
+- 2026-12-26 (part 11): `TournamentDetailLostAnswerTests.aRefusalNoDetailExplainsIsReportedWithoutAReadBack` (over `.tryAgain` alone); the two terms cases removed.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `CreateTournamentViewModel` hands its `CreateFlow` the wire payload as the attempt's details
+  (`details: CreateTournamentPayload(draft:)`) and takes `geocoder:` from its caller (no mock default)
+  [`lily/Features/Tournaments/ViewModels/CreateTournamentViewModel.swift:CreateTournamentViewModel`].
+
+### The room of a started tournament
+
+Its contract is a part of its own, [`EGM-Room.md`](EGM-Room.md): where the caller stands to the chat of a
+tournament past registration, a player's leave and return, the organiser's removal, the organiser's list of the
+players they took out and letting one back (`TournamentDetailViewModel+Room.swift`,
+`TournamentDetailViewModel+RoomRemovals.swift`).

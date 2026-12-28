@@ -23,6 +23,7 @@ struct ParticipantRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -36,3 +37,4 @@ struct ParticipantRow: View {
         }
     }
 }
+#endif

@@ -85,3 +85,8 @@ time has passed (`MomentaryFlag`).
   moment: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift`
   (`copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`, `anEarlierCopysTimerDoesNotEndALaterOnesConfirmation`) and
   `lilyTests/Coaches/CoachShareViewModelTests.swift` (`copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`).
+
+- **2026-12-26, the low bucket (T3).** `HeadStart.give`: correction of "nothing is cancelled but the timer": when the caller
+  is cancelled `work`, a child of the call, is cancelled with it and is waited for; it goes on only as far as it
+  does not listen [`lily/Core/Concurrency/HeadStart.swift:HeadStart.give(_:sleep:to:then:)`]. `Deadline` has its
+  suite: `lilyTests/Concurrency/DeadlineTests.swift` (5, unrun).

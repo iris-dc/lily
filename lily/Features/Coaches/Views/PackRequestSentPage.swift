@@ -21,7 +21,7 @@ struct PackRequestSentPage: View {
                 done = copy.sectionTitle
             } else {
                 title = AppBranding.Coaches.RequestSent.title
-                caption = copy.approval(pack.shownCoachName)
+                caption = copy.approval(pack.coachName)
                 done = AppBranding.done
             }
         }
@@ -46,9 +46,9 @@ struct PackRequestSentPage: View {
     private var summary: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                InitialsBeside(name: pack.shownCoachName) {
+                InitialsBeside(name: pack.coachName) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        Text(pack.shownCoachName)
+                        Text(pack.coachName)
                             .font(LilyTheme.Fonts.itemTitle)
                         PackFactLines(offerLine: MyPackListing.offerLine(of: pack), countLine: pack.terms.termsLine)
                     }
@@ -126,7 +126,7 @@ struct PackFactLines: View {
                     Text(countLine)
                     // On a line of its own the meter stands in a line of the words, so what follows the
                     // lines is as far from it as from words.
-                    Text(verbatim: " ")
+                    Text(verbatim: AppBranding.lineHolder)
                         .hidden()
                         .accessibilityHidden(true)
                         .overlay(alignment: .leading) { PackLeftMeter(share: leftShare) }
@@ -138,6 +138,7 @@ struct PackFactLines: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     let packs = MockCoachFixtures.packs(coaches: coaches, now: .now, callerIsCoach: false)
@@ -147,3 +148,4 @@ struct PackFactLines: View {
         }
     }
 }
+#endif

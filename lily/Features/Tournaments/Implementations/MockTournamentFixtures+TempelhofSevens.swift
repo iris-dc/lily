@@ -8,7 +8,9 @@ import Foundation
 /// group with, so the invite pool names nobody through this room. A file of its own so the fixture enum stays under
 /// the limits.
 nonisolated extension MockTournamentFixtures {
+    /// In every configuration: `entryID(tournamentID:index:)` names it, and the landing's cup is built through that.
     static let tempelhofSevensID = "mock-tournament-tempelhof-sevens"
+    #if DEBUG
     static let tempelhofSevensOrganizer = "Aiko"
     static let callerTeamName = "Night Owls"
     /// The caller's teammates with accounts, in the order they joined.
@@ -75,4 +77,5 @@ nonisolated extension MockTournamentFixtures {
                                seed: seed,
                                createdAt: createdAt)
     }
+    #endif
 }

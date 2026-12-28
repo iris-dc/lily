@@ -172,9 +172,11 @@ final class EnvelopeSink {
     }
 
     init(groupID: String, controller: RealtimeSessionController) {
-        let stream = controller.envelopes(for: groupID)
+        let stream = controller.news(for: groupID)
         reader = Task { @MainActor [weak self] in
-            for await envelope in stream { self?.received.append(envelope) }
+            for await news in stream {
+                if case .event(let envelope) = news { self?.received.append(envelope) }
+            }
         }
     }
 

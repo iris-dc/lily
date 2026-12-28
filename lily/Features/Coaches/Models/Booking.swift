@@ -59,7 +59,8 @@ nonisolated struct Booking: Identifiable, Hashable, Codable, Sendable {
         self.id = id
         coachId = coach.id
         coachName = coach.displayName
-        coachDeleted = coach.deleted
+        // A coach who can be asked has an account: the flag comes only with the backend's answer.
+        coachDeleted = nil
         self.bookerId = bookerId
         self.bookerName = bookerName
         bookerDeleted = nil

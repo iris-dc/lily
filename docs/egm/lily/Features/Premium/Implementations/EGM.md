@@ -21,6 +21,11 @@ run, both in memory for previews, UI tests and `-mock-events` runs (`PremiumWiri
   Logging, now: @escaping () -> Date = { .now })`; `private(set) var held: [PremiumReceipt]`; `static func end(of:
   from:calendar:) -> Date`.
 
+- **2026-12-26.** `MockPremiumRepository.noteDeleted(userID:)`, `takeBack(transactionID:)`
+  [`lily/Features/Premium/Implementations/MockPremiumRepository.swift:MockPremiumRepository`];
+  `MockPremiumPurchaser.renew(_:until:keepingToken:) -> PremiumReceipt?`, `refund(_:)`
+  [`lily/Features/Premium/Implementations/MockPremiumPurchaser.swift:MockPremiumPurchaser`].
+
 ## Invariants
 
 - `RemotePremiumRepository.state` is `GET /api/me/premium` through `sendIfServed`: a backend that does not serve the
@@ -65,6 +70,17 @@ run, both in memory for previews, UI tests and `-mock-events` runs (`PremiumWiri
   transaction says whether it was the trial. It sends nothing by itself (`updates()` finishes at once); `finish`
   and `restore` do nothing.
 
+- **2026-12-26.** `MockPremiumRepository.claim` judges whose a purchase is as Laurel does: one that carries the
+  caller's token is theirs; one that carries none is theirs when it belongs to the subscription on their record
+  and `.premium(.notYours)` otherwise; one that carries another account's token is refused while that account
+  stands, and goes once, to whoever presents it first, when the account was deleted; a transaction taken back
+  (a refund) answers the record as it stands (superseded 2026-12-27, the next entry) [`lily/Features/Premium/Implementations/MockPremiumRepository.swift:MockPremiumRepository.claim(signedTransaction:)`].
+- **2026-12-27.** A transaction the store took back is refused, as Laurel refuses it since the same day
+  (`400 PURCHASE_INVALID`): whose it is comes first, so to an account it is not theirs to claim it stays
+  `.premium(.notYours)`; to its buyer, its subscription's holder and a deleted account's successor it is
+  `.premium(.notVerified)`, one warning under `.premium` ("the store took the purchase back"), and it makes
+  nobody the subscription's holder [`lily/Features/Premium/Implementations/MockPremiumRepository.swift:MockPremiumRepository.claim(signedTransaction:)`].
+
 ## Side Effects
 
 - Network (`RemotePremiumRepository`): the two routes above (`AppConfig.API.Paths.premium`, `premiumApple`).
@@ -93,3 +109,15 @@ run, both in memory for previews, UI tests and `-mock-events` runs (`PremiumWiri
   (`aPlanTheStoreWasNeverAskedForCannotBeBought`: a plan the store was never asked for is
   `.premium(.unavailable)`). The gated suite keeps `theStoreOffersBothPlansInOrderWithTheirTrial` and
   `aPurchaseCarriesTheAccountsTokenAndIsHeldUntilItEnds`.
+
+- **2026-12-26**: `lilyTests/Premium/MockPremiumWorldTests.swift` (`MockPremiumHoldersTests`, 8).
+
+- **2026-12-26, the low bucket (T3).** `RemotePremiumRepository.state()` throws `.premium(.unavailable)` for a
+  backend that does not serve the route (it answered `.none`): the state stays unknown and nothing is offered
+  [`lily/Features/Premium/Implementations/RemotePremiumRepository.swift:RemotePremiumRepository.state()`].
+  `MockPremiumRepository` and `MockPremiumPurchaser` are built into debug builds alone. Test (unrun):
+  `RemotePremiumRepositoryTests.aBackendWithoutTheRouteLeavesTheStateUnknown`.
+- **2026-12-27**: `lilyTests/Premium/MockPremiumWorldTests.swift`, suite `MockPremiumHoldersTests`:
+  `aRefundedPurchasePostedAgainIsRefusedForItsBuyerToo`, `aRefundedPurchaseStaysAnotherAccountsToAStranger`,
+  `aRefundedPurchaseOfADeletedAccountIsTakenByNobody`.
+

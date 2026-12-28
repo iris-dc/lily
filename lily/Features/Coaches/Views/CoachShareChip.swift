@@ -11,7 +11,7 @@ struct CoachShareChip: View {
     @State private var presented: CoachShareViewModel?
 
     var body: some View {
-        if let link = CoachShareLink(coachID: coach.id).url, !coach.isDeleted {
+        if let link = CoachShareLink(coachID: coach.id).url {
             chip(sharing: link)
                 .buttonStyle(.plain)
                 .lilyHoverable()
@@ -38,6 +38,7 @@ struct CoachShareChip: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
@@ -48,3 +49,4 @@ struct CoachShareChip: View {
         }
     }
 }
+#endif

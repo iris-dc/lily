@@ -89,7 +89,11 @@ extension MockChatRepositoryTests {
         let own = try #require(page.first { $0.senderUserId == "mock-apple" })
         var received: [RealtimeEnvelope] = []
         let stream = transport.subscribe(to: .room(groupID: kickers, epoch: 1))
-        let reader = Task { for try await envelope in stream { received.append(envelope) } }
+        let reader = Task {
+            for try await delivery in stream {
+                if case .envelope(let envelope) = delivery { received.append(envelope) }
+            }
+        }
 
         let first = try await repository.delete(groupID: kickers, messageID: own.id)
         let second = try await repository.delete(groupID: kickers, messageID: own.id)
@@ -153,22 +157,28 @@ extension MockChatRepositoryTests {
         #expect(page.items.isEmpty && !page.hasMore)
     }
 
-    /// The backend's unread flag knows no sender and a plain send moves no marker: a line the caller sent is
-    /// unread to them in Mine until their marker reaches it, in a new conversation and in a room they had read.
-    @Test func aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt() async throws {
+    /// Like the backend: a send into a room that held nothing unread for its sender moves their marker onto the
+    /// message and says so, in a new conversation and in a room they had read; a room with a line they have not
+    /// read keeps its marker and its flag, and a repeat moves nothing.
+    @Test func aSendMovesItsSendersMarkerOnlyWhereNothingWasUnread() async throws {
         let repository = makeRepository()
         let started = groups.startDirect(with: "mock-user-new", name: "Nina")
         let fixtures = MockGroupFixtures.make(now: .now)
         let read = try #require(fixtures.first { $0.isMember && !$0.hasUnread && $0.lastMessageId != nil })
+        let unread = try #require(fixtures.first { $0.isMember && $0.hasUnread })
         #expect(!started.hasUnread)
 
         for room in [started.id, read.id] {
             let sent = try await repository.send(groupID: room, draft("hi", clientID: "c-1"))
-            #expect(try await groups.group(id: room).hasUnread, "the backend's flag, whoever sent the line")
-
-            _ = try await repository.markRead(groupID: room, messageID: sent.message.id)
-            #expect(try await groups.group(id: room).hasUnread == false)
+            #expect(sent.lastReadMessageId == sent.message.id && sent.movedReadMarker)
+            #expect(try await groups.group(id: room).hasUnread == false, "their own line is no news to them")
         }
+
+        let sent = try await repository.send(groupID: unread.id, draft("hi", clientID: "c-1"))
+        #expect(sent.lastReadMessageId == nil && !sent.movedReadMarker)
+        #expect(try await groups.group(id: unread.id).hasUnread, "a line they have not read keeps the room unread")
+        let replay = try await repository.send(groupID: read.id, draft("hi", clientID: "c-1"))
+        #expect(replay.lastReadMessageId == nil, "a repeat answers the stored message and moves nothing")
     }
 
     private func draft(_ text: String, clientID: String) -> MessageDraft {

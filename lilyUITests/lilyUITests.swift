@@ -216,9 +216,9 @@ final class LilySmokeTests: LilyUITestCase {
     }
 
     /// The "+" menu's "New event" opens the wizard seeded, straight on Name; the title and the place picked from
-    /// its suggestion walk it to the end (typed text alone is no place since round 5). On the way the When step's optional finish time must add and
-    /// remove, the pick-on-map row must push the picker, and back must keep the typed title (the plan's pinned wizard
-    /// behaviours). The create lands straight on the new game's detail (the owner's fourth round), which must know
+    /// its suggestion walk it to the end (typed text alone is no place). On the way the When step's optional finish
+    /// time must add and remove, the pick-on-map row must push the picker, and back must keep the typed title (the
+    /// wizard's pinned behaviours). The create lands straight on the new game's detail, which must know
     /// the caller hosts it, and the game must list under Home behind it without a manual refresh.
     @MainActor
     func testCreatingAGameOpensItsDetailAndShowsItOnHome() {
@@ -246,7 +246,9 @@ final class LilySmokeTests: LilyUITestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "the new game must list on Home without a refresh")
     }
 
-    /// The pick-on-map row pushes the picker on the wizard's own stack; Done returns to the Place step.
+    /// The pick-on-map row pushes the picker on the wizard's own stack; Done returns to the Place step, and since
+    /// the pin stood on the proposed position, the row says the spot is set without a drag. That the map's arrival
+    /// sets nothing by itself is `LilyEventEditTests.testTheWizardsMapChoosesNoSpotByItself`.
     @MainActor
     private func openWizardMapAndReturn() {
         let row = app.descendants(matching: .any)["create-pick-on-map"].firstMatch
@@ -255,6 +257,8 @@ final class LilySmokeTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Where is it?"].waitForExistence(timeout: 5), "the map row must push the picker")
         app.buttons["create-map-done"].tap()
         waitForWizardStep("Place")
+        XCTAssertTrue(waitUntil(row, holds: "label CONTAINS %@ OR value CONTAINS %@", "Spot set", "Spot set"),
+                      "Done on the proposed spot must choose it")
     }
 
     /// Back within the kind's steps is free and preserves entered state (the plan's pinned behaviour): Place pops

@@ -85,6 +85,7 @@ struct QuoteStack: Layout {
     }
 }
 
+#if DEBUG
 #Preview {
     let quote = ReplyQuote(messageId: "m1", senderUserId: "u-2", senderName: "Marta", excerpt: "Can someone bring bibs?")
     ContentScreen {
@@ -95,3 +96,4 @@ struct QuoteStack: Layout {
         .padding()
     }
 }
+#endif

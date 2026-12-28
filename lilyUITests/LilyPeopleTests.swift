@@ -35,6 +35,38 @@ final class LilyPeopleTests: LilyUITestCase {
                       "the row opens the tournament")
     }
 
+    /// The host takes somebody out of their own game (`-mock-hosted-game`: "Thursday futsal", hosted by the caller,
+    /// with Aiko, Sam and Noor in it): the row lifts a menu with Remove, the question is a centered alert that says
+    /// what it means for the person, and the row and the count follow. The host's own row lifts nothing.
+    @MainActor
+    func testTheHostRemovesAParticipantAfterConfirming() {
+        relaunch(appending: "-mock-hosted-game")
+        tapSignInWithApple()
+        openFromHome("Thursday futsal")
+        XCTAssertTrue(labelled("3 going").waitForExistence(timeout: 10), "the card counts the players besides the host")
+        let going = app.buttons["people-row"]
+        XCTAssertTrue(going.waitForExistence(timeout: 10))
+        going.tap()
+        XCTAssertTrue(app.navigationBars["Who's in"].waitForExistence(timeout: 10))
+
+        let sam = app.buttons[MockIDs.samRow]
+        XCTAssertTrue(sam.waitForExistence(timeout: 10), "Sam is in the game")
+        let remove = app.buttons["participant-remove"]
+        openContextMenu(on: sam, until: remove)
+        remove.tap()
+        let question = app.alerts.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "the removal asks first")
+        XCTAssertTrue(question.staticTexts["Remove Sam from the event?"].exists, "the question names the person")
+        XCTAssertTrue(question.staticTexts["They can join again only if you invite them."].exists)
+        confirm("Remove")
+
+        XCTAssertTrue(sam.waitForNonExistence(timeout: 10), "the row is gone")
+        XCTAssertTrue(app.buttons[MockIDs.aikoRow].exists, "the others stay")
+        XCTAssertTrue(app.descendants(matching: .any)[MockIDs.appleRow].exists, "the host's own row is no link and lifts no menu")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(labelled("2 going").waitForExistence(timeout: 10), "back on the detail, the card counts one fewer")
+    }
+
     /// Berlin Basketball is public and the caller is not in it: the Members segment is there, its rows open profiles,
     /// and the caller has no row of their own.
     @MainActor
@@ -92,6 +124,28 @@ final class LilyPeopleTests: LilyUITestCase {
         XCTAssertTrue(row.label.contains("Direct message"), "a person row is captioned Direct message: \(row.label)")
     }
 
+    /// A conversation opened in place from a profile is pushed by an item binding, and its info button is a value
+    /// link: this walk is what says the link resolves there, to the profile as a chat reaches it (no Message).
+    @MainActor
+    func testTheInfoButtonWorksInAConversationOpenedFromAProfile() {
+        tapSignInWithApple()
+        openSunsetParticipants()
+        tapAfterScrolling(app.buttons[MockIDs.jonasRow], "Jonas is in the game")
+        let message = app.buttons["profile-message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 10), "his profile offers Message")
+        message.tap()
+        let composer = app.descendants(matching: .any)["chat-composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "the conversation opens in place")
+
+        let info = app.buttons["chat-title"]
+        XCTAssertTrue(info.waitForExistence(timeout: 5))
+        info.tap()
+        XCTAssertTrue(app.staticTexts["Groups in common"].waitForExistence(timeout: 10), "the info button opens his profile")
+        XCTAssertFalse(message.exists, "reached from the conversation, the profile offers no Message")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "Back returns to the conversation")
+    }
+
     /// The fixtures hold a conversation with Marta: the Chats tab lists her as a person row captioned "Direct message",
     /// the row opens a chat titled with her name whose info button leads to her profile (without "Message": the chat is
     /// one Back away), and Home's Groups segment never lists her.
@@ -122,7 +176,7 @@ final class LilyPeopleTests: LilyUITestCase {
 
     /// Opens "Sunset 5-a-side" from Explore and waits for its "Who's in" list.
     @MainActor
-    private func openSunsetParticipants() {
+    func openSunsetParticipants() {
         let sunset = card(containing: "Sunset 5-a-side")
         XCTAssertTrue(sunset.waitForExistence(timeout: 10))
         sunset.tap()

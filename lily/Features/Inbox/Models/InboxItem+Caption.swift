@@ -35,11 +35,12 @@ nonisolated extension InboxItem {
 
 /// When something starts, for a reminder card: the day as the chat's day chips name it, the clock time in the short
 /// style, then how far off it is ("Today, 6:30 PM · in 1 hour"), so the reader has the time and the countdown in one
-/// line. Day and countdown are judged against `now`, never the wall clock; the clock time follows the calendar's zone
-/// and locale, falling back to the app's language, so the whole line is determined by its inputs.
+/// line. Day and countdown are judged against `now`, never the wall clock, and the clock time follows the calendar's
+/// zone. The words are the app's language's (`AppLocale.locale`), never the calendar's own locale: the system's
+/// calendar speaks the phone's language, which is not the one the reader chose in Settings.
 nonisolated enum InboxTimeCaption {
     static func text(for date: Date, now: Date, calendar: Calendar) -> String {
-        let locale = calendar.locale ?? AppLocale.locale
+        let locale = AppLocale.locale
         let timeStyle = Date.FormatStyle(date: .omitted,
                                          time: .shortened,
                                          locale: locale,

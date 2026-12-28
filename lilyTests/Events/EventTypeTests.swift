@@ -7,7 +7,7 @@ import UIKit
 /// know is kept by name, drawn as Other, never offered and re-encoded as it came, so an event, group, tournament,
 /// profile or invite from a newer backend still decodes.
 struct EventTypeTests {
-    /// A name no build knows (golf stopped qualifying on 2026-11-11, when it joined the known types).
+    /// A name no build knows (golf would not do: it is one of the known types).
     private static let cricket = EventType.unknown("cricket")
 
     @Test func multiWordTypesTravelInTheBackendsSnakeCase() {
@@ -17,7 +17,7 @@ struct EventTypeTests {
         #expect(EventType(wireName: "esports") == .esports && EventType(wireName: "travel") == .travel)
     }
 
-    /// The 2026-11-11 additions are known types now, not names to tolerate; Laurel's enum grew the same list.
+    /// The later additions are known types, not names to tolerate; Laurel's enum holds the same list.
     @Test func theNewTypesAreKnownByTheirWireNames() {
         #expect(EventType(wireName: "golf") == .golf && EventType(wireName: "squash") == .squash)
         #expect(EventType(wireName: "pickleball") == .pickleball && EventType(wireName: "hockey") == .hockey)

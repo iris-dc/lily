@@ -197,3 +197,5 @@ and `nil` back. No file was added.
   `lilyTests/App/AppDependenciesPeopleTests.theMockProfilesFollowTheMockRostersAndConversationsReachMine` finds
   one on Marta's profile, with its report on offer. That a person the bucket is told wears none has none on
   their profile is pinned by no test. The wire's key is pinned with the model ([Models](../Models/EGM.md)).
+
+- **2026-12-26, the low bucket (T3).** `MockUserRepository` and `MockUserFixtures` are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world.

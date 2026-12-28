@@ -85,6 +85,7 @@ struct GroupDraftForm: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var draft = GroupDraft()
     NavigationStack {
@@ -93,3 +94,4 @@ struct GroupDraftForm: View {
         }
     }
 }
+#endif

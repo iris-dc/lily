@@ -59,18 +59,23 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 - `NoOpEventFilterStore` (`lily/Features/Events/Implementations/NoOpEventFilterStore.swift`): `final class`;
   `load()` answers `nil`, `save` and `clear` do nothing.
 - `RemoteEventInviteRepository: InviteRepository`
-  (`lily/Features/Events/Implementations/RemoteEventInviteRepository.swift`, 2026-11-15): `init(client:)`; the two
+  (`lily/Features/Events/Implementations/RemoteEventInviteRepository.swift`): `init(client:)`; the two
   `InviteRepository` calls over `GET AppConfig.API.Paths.eventInvitees(id:)` and `POST eventInvites(id:)`; a private
   send remaps the shared wire codes to event copy — `.alreadyJoined` → `.inviteeAlreadyJoined`,
   `.insufficientRole` → `.cannotInviteToEvent`, `.tournamentInviteLimit` (the shared `INVITE_LIMIT`) →
-  `.eventInviteLimit` — with fallback `.inviteUnavailable`.
+  `.eventInviteLimit` — with fallback `.inviteUnavailable`. `INVITE_LIMIT` is the event's own word that it takes
+  no more invites: its cap on the send, and on both routes a game withheld while its host is suspended, which
+  answers a player so and anybody else `EVENT_NOT_FOUND` (`.eventNotFound`, unchanged by the remap;
+  `RemoteEventInviteRepositoryTests`).
 - `MockEventInviteRepository: InviteRepository`
   (`lily/Features/Events/Implementations/MockEventInviteRepository.swift`, 2026-11-15):
   `init(groups:events:identity:logger:now:)`; refuses a guest (`.sessionExpired`) and a caller neither hosting nor
   joined (`.cannotInviteToEvent`); the send refuses, in the backend's order (2026-11-23), a missing invitee
   (`.userNotFound`), one already in (`.inviteeAlreadyJoined`), then a started event (`.eventStarted`), while the
   candidates still answer for a started event; candidates from the shared
-  `MockInviteCandidatePool` minus the event's participants and the caller; sends through the shared
+  `MockInviteCandidatePool` minus the event's participants and the caller, and for the host with the people
+  they took out of the game (`via: .event`, the game's title), by name among the rest
+  (`[InviteCandidate].withAssured`), so a removal is the host's to undo; sends through the shared
   `MockInviteLedger` into `InviteTarget.event(id:)`.
 - **2026-12-23, the cap on upcoming events.** `MockEventRepository.create` and `update` throw
   `AppError.eventLimit` as Laurel answers `EVENT_LIMIT`; `private var hostedUpcomingCount: Int` is what is counted
@@ -78,6 +83,16 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 
 - **2026-12-24.** `MockEventRepository.init(now:clock:identity:logger:failsFirstLoad:deletedHost:sharedVenue:)`:
   `clock` (`(() -> Date)?`, default `nil`) [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.init`].
+- **2026-12-26.** `[lily/Features/Events/Implementations/RemoteEventRepository.swift:RemoteEventRepository.page]` and
+  `pageItems(for:after:)` (`scope`, `limit=50`, `cursor`).
+  `[lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository]`: init takes `hostedGame:
+  MockHostedGame? = nil` and `pageSize: Int = AppConfig.Events.ownGamesPageSize`; `page(of:after:)`; `owedHostedGame`.
+  `[lily/Features/Events/Implementations/MockEventRepository+Roster.swift:MockEventRepository.gamesOfCaller]`.
+  `[lily/Features/Events/Implementations/MockEventRepository+Schedule.swift:MockEventRepository]`:
+  `hasTimesInWindow(_:)`, `static finishesAfterStart(_:)`, `requireEditedSchedule(_:of:)`.
+  `[lily/Features/Events/Implementations/MockEventFixtures+HostedGame.swift:MockHostedGame]`: `nonisolated enum
+  MockHostedGame: Equatable, Sendable { case upcoming, begun }` with `init?(arguments: [String])`;
+  `MockEventFixtures.hostedGame(_:now:hostUserId:)`.
 
 ## Invariants
 
@@ -117,10 +132,11 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   are appended after the feed and get their rooms when `rooms` is wired
   (`lily/Features/Events/Implementations/MockEventFixtures+SharedVenue.swift:MockEventFixtures.sharedVenueEvents(now:)`,
   `lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.init`).
-- `MockEventRepository.events(in:near:)` ignores the position: `.upcoming` → `filter(\.isListed)` (a private group's
-  game is never on Explore), `.joined` → `filter(\.participates)`, `.past` → the held events plus
-  `MockEventFixtures.pastGames(now:)`, filtered to joined games that have started and sorted latest first
-  (2026-11-25), `.group(id)` → `group?.id == id`. With
+- `MockEventRepository.events(in:near:)` ignores the position: `.upcoming` → the listed games (`isListed`: a
+  private group's game is never on Explore) that have not started, `.joined` → the games the caller is in that
+  have not started (`startsAt >= now`, as the backend's listings hold both to), `.past` → the held events plus
+  `MockEventFixtures.pastGames(now:)`, filtered to joined games that have started and sorted latest first,
+  `.group(id)` → `group?.id == id`. A game that began is therefore in the history alone. With
   `failsFirstLoad`, the first list call throws `AppError.network` once (`failsNextLoad` then clears); reads by id,
   joins and creates never fail that way.
 - Refusals mirror Laurel (`MockEventRepository`): `find` throws `.eventNotFound`; `join` throws `.alreadyJoined`
@@ -178,6 +194,41 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   launch instant (`now`); writes, the cap and the history divide read `clock`, which is that instant unless one
   is handed in [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.hasTimesInWindow`].
   Not mirrored: the hourly cap on creates (429).
+- The host's removal and a game that is not there (2026-12-25).
+  `RemoteEventRepository.removeParticipant` sends `DELETE /api/events/{eventId}/participants/{userId}`
+  (fallback `.participationFailed`) and restates `NOT_A_PARTICIPANT` as `.eventRemoval(.alreadyOut)` and
+  `EVENT_STARTED` as `.eventRemoval(.gameBegan)` (nobody is taken out of a game that has begun; on an invite
+  the same code closes the invites and stays `.eventStarted`); `join`
+  restates `BANNED` as `.eventRemoval(.removedByHost)`
+  [`lily/Features/Events/Implementations/RemoteEventRepository.swift:RemoteEventRepository`].
+  `MockEventRepository.removeParticipant` refuses in the backend's order: no session `.sessionExpired`, a game
+  that is not there `.eventNotFound`, anyone but the host `.notHost`, the host themselves `.hostCannotLeave`, a
+  repeat for somebody already removed answers the game, anybody else not in `.eventRemoval(.alreadyOut)`, then a
+  game that has begun `.eventRemoval(.gameBegan)`; the
+  removed leave the count and the roster, the room's epoch moves, and their later `join` is
+  `.eventRemoval(.removedByHost)`. `find` answers `.eventNotFound` for a private group's game whose group the
+  caller is not in (`isThere`; the mock keeps no guests), and `joined` and `past` leave such games out.
+  `withdrawFromGames(ofGroup:)`, called by the group mock's leave of a private community
+  (`MockGroupRepository.onPrivateDeparture`), cancels the upcoming games the caller hosts there with their
+  rooms, takes the caller out of the ones they joined and leaves a started game's roster alone.
+  `noteRemovedByHost(_:from:)` is the seam for the one thing the mock's single actor cannot do
+  [`lily/Features/Events/Implementations/MockEventRepository+Roster.swift:MockEventRepository`].
+- `-mock-hosted-game`: one game the caller hosts with three other people in it, added once for whoever is
+  signed in at the first read, with its room, in its place by its start among the held games;
+  `removedUserIDs(from:)` lists whom the host took out, by id
+  [`lily/Features/Events/Implementations/MockEventFixtures+HostedGame.swift:MockEventFixtures.hostedGame`,
+  `lily/Features/Events/Implementations/MockEventRepository+Roster.swift:MockEventRepository.addHostedGameIfOwed`].
+- The mock's list of a group's games (2026-12-25): `groupNotFound` for a private group the caller is not in, as
+  the backend's read guard answers [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.events`].
+- **2026-12-26.** `RemoteEventRepository.update` rethrows `.eventStarted` as `.overtaken(.eventBegan)`; the invite
+  repositories keep `.eventStarted`. The remote `page(of:after:)` decodes `PageOrList`. The mock's `page(of:after:)`
+  answers `pageSize` rows, its cursor the id of the next page's first game, and refuses a cursor that names none
+  (`.eventsUnavailable`). The mock's `update` refuses in Laurel's order: a set finish not after the start
+  (`.eventUpdateFailed`) before the read, `.eventNotFound`, `.notHost`, then `requireEditedSchedule`: a start sent
+  back as stored stands; another start of a game with `startsAt <= now` is `.overtaken(.eventBegan)`; a new start lies
+  ahead of now in the backend's window; a finish is kept as stored or lies in the window; then `.capacityTooLow`. An
+  edit takes no place again (`EVENT_LIMIT` is a create's alone). `-mock-begun-game` wins over `-mock-hosted-game`; the
+  begun game starts an hour before the launch.
 
 ## Side Effects
 
@@ -197,6 +248,9 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 - Clock: `MockEventRepository.init` defaults `now` to `.now`; `MockEventFixtures.make` and
   `sharedVenueEvents(now:)` derive every start from the `now` they are given; `UserDefaultsEventFilterStore`
   calls its `now` closure once per `load()` (the wall clock unless a test injects another; 2026-12-10).
+- 2026-12-25, the mock's info lines: "Mock participant <id> removed from event <id> by the host", "... was removed from
+  event <id> already", "Mock event <id> cancelled: its host left group <id>", "Mock event <id> left: the caller
+  left group <id>", "Mock event <id> added: the caller hosts it".
 
 ## Verification
 
@@ -235,3 +289,33 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 
 - **2026-12-24.** `MockEventRepositoryWindowTests` (`aStartNotAheadOfNowIsRefused`, `aFinishNotAfterTheStartIsRefused`,
   a fixed instant); `MockEventRepositoryCapTests` (five cases over a clock that moves).
+- 2026-12-25: `lilyTests/Events/MockEventRosterTests.swift`, two cases in `RemoteEventRepositoryTests`.
+- **2026-12-26** (compiled, not run). `OwnGamesPageTests`, `MockEventRepositoryBegunGameTests` (8),
+  `MockEventRepositoryCapTests.aStartedGameNeverComesBackToTakeAPlace`,
+  `MockEventRepositoryWindowTests.theFinishIsJudgedBeforeTheEventIsReadAndTheWindowAfter`,
+  `EditBegunEventTests.theRemoteRepositoryRestatesEventStartedOnAnEdit`.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `MockEventRepository.startMoves: [String: [Date]]`, `requireStartMoveAllowed(_:of:)`,
+  `noteStartMove(from:by:of:)`
+  [`lily/Features/Events/Implementations/MockEventRepository+Schedule.swift:MockEventRepository.requireStartMoveAllowed`].
+- Invariants: `RemoteEventRepository.update` restates `.rateLimited(retryAfter:)` with a wait over
+  `AppConfig.API.longRetryAfter` as `AppError.startMovesSpent(retryAfter:)`; a shorter or unnamed wait stays the
+  throttle [`lily/Features/Events/Implementations/RemoteEventRepository.swift:RemoteEventRepository.update`]. The
+  mock takes `AppConfig.Events.maxStartMovesPerDay` moves of one game's start within a day and refuses the next
+  with the wait to the oldest one's end, after the schedule check and before the capacity floor; an edit that
+  keeps the start is never counted. A repeated mock create is compared as `CreateEventPayload`s.
+- Side Effects: info "Mock event <id> had its start moved <n> times within a day; refused".
+- Verification: `lilyTests/Events/MockEventRepositoryStartMovesTests.swift` (4),
+  `RemoteEventRepositoryStartMovesTests.swift` (2), `MockEventRepositoryCreateTests.swift` (+1; written, not run).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `MockEventInviteRepository.invite(groupID:userID:)` refuses a self-invite first, with `.inviteUnavailable`,
+  as Laurel does (it answered "already joined")
+  [`lily/Features/Events/Implementations/MockEventInviteRepository.swift:MockEventInviteRepository.invite(groupID:userID:)`].
+  Tests (unrun): `MockEventInviteRepositoryTests.theBackendsRefusals` (one case added).
+- The `Mock*.swift` files of this directory are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one. `MockEventFixtures` keeps `Template`, `templates`,
+  `make(now:count:)` and `coordinate(for:)` in every build (the landing's `IntroFixtures` reads them)
+  [`lily/Features/Events/Implementations/MockEventFixtures.swift:MockEventFixtures.make(now:count:)`].

@@ -1,11 +1,12 @@
 import Foundation
 import Observation
 
-/// The become-a-coach flow's state behind the shared wizard chrome (`WizardControlling`): the seven steps, the path
-/// of entered pages, the gate that keeps Next off while the step's page owns a live issue, the dirty flag behind the
-/// discard question, the submit on the last step, and the end the flow stands on once the coach is stored, until
-/// the caller leaves it. The draft is the profile editor's, the one model the editors behind the dashboard share;
-/// this only routes its issues to their steps and logs the flow's key events (issue names only).
+/// The become-a-coach flow's state behind the shared wizard chrome (`WizardControlling`): the steps of the walk
+/// (eight, seven where photos are not taken), the path of entered pages, the gate that keeps Next off while the
+/// step's page owns a live issue, the dirty flag behind the discard question, the submit on the last step, and
+/// the end the flow stands on once the coach is stored, until the caller leaves it. The draft is the profile
+/// editor's, the one model the editors behind the dashboard share; this only routes its issues to their steps
+/// and logs the flow's key events (issue names only).
 @Observable
 final class CoachWizardModel: WizardControlling {
     let editor: CoachProfileEditor

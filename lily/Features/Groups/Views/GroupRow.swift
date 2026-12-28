@@ -76,6 +76,7 @@ struct GroupRowContent: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack {
@@ -84,3 +85,4 @@ struct GroupRowContent: View {
         .padding()
     }
 }
+#endif

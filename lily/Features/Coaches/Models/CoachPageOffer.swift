@@ -10,8 +10,15 @@ nonisolated enum CoachPageOffer: Equatable, Sendable {
     case open
 }
 
+/// What a guest asked for on a coach's page before the sign-in sheet came up, in the log's words.
+nonisolated enum CoachGuestAsk: String, Sendable {
+    case bookSession = "book a session"
+    case message = "message the coach"
+    case pack = "get a pack"
+}
+
 nonisolated extension Coach {
-    /// Whether a session or a pack can be asked of the coach at all: they are listed, and their account stands.
-    /// A coach who paused or left refuses both.
-    var takesBookings: Bool { listed && !isDeleted }
+    /// Whether a session or a pack can be asked of the coach at all: they are listed. A coach who paused
+    /// refuses both; one whose account is gone has no profile to read.
+    var takesBookings: Bool { listed }
 }

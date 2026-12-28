@@ -4,7 +4,8 @@ import UIKit
 /// The system camera (`UIImagePickerController`), for the chat's attach menu and for a profile or coach photo;
 /// `isAvailable` is false on the simulator and on a device without one, and the ways to it hide then. The usage text
 /// is `INFOPLIST_KEY_NSCameraUsageDescription`. Presented, it dismisses itself after a shot or a cancel; as a pushed
-/// page it is given `onCancel` and leaves the navigation to its caller.
+/// page it is given `onCancel` and leaves the navigation to its caller. Opened only through `CameraScreen`, which
+/// asks for the person's leave first: without it the system draws a black viewfinder and says nothing.
 struct CameraPicker: UIViewControllerRepresentable {
     let onPick: (UIImage) -> Void
     /// Set by a caller that closes the camera itself: called for a cancel, and nothing is dismissed here.

@@ -8,12 +8,12 @@ nonisolated extension AppBranding {
     enum Create {
         /// The event steps' navigation titles, one idea per page; the first names the kind, so the flow opens on
         /// what is being created.
-        static var eventName: String { localized("Event name") }
+        static var eventName: String { AppBranding.Events.Create.titlePlaceholder }
         static var eventType: String { localized("Type") }
-        static var eventWhen: String { localized("When") }
+        static var eventWhen: String { AppBranding.Events.Create.startsAt }
         static var eventGroup: String { localized("Hosting group") }
         static var eventPlace: String { localized("Place") }
-        static var eventPlayers: String { localized("Players") }
+        static var eventPlayers: String { AppBranding.Events.Create.playersSection }
         static var eventDetails: String { localized("Details") }
 
         /// The one short line under every step title: secondary ink, never accent, the app's plain voice.

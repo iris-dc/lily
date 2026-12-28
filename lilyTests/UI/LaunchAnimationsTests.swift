@@ -3,10 +3,12 @@ import UIKit
 @testable import lily
 
 /// The launch's animation freeze: off from the delegate's call, on again the turn after the root appeared.
+/// Serialised: both tests flip `UIView`'s process-wide switch.
 @MainActor
+@Suite(.serialized)
 struct LaunchAnimationsTests {
     @Test func animationsAreOffUntilTheTurnAfterTheResume() async {
-        LaunchAnimations.freeze()
+        LaunchAnimations.freeze { _, _ in }
         #expect(!UIView.areAnimationsEnabled)
 
         LaunchAnimations.resumeAfterFirstFrame()
@@ -16,14 +18,15 @@ struct LaunchAnimationsTests {
         #expect(UIView.areAnimationsEnabled)
     }
 
-    /// Should the root never appear, the fallback turns the animations on regardless.
-    @Test func theFallbackResumesWithoutTheRoot() async throws {
-        LaunchAnimations.freeze(resumingAfter: 0.05)
-        #expect(!UIView.areAnimationsEnabled)
+    /// Should the root never appear, the fallback's own block turns the animations on, after the delay it was
+    /// given: nothing else resumes them here.
+    @Test func theFallbackResumesWithoutTheRoot() {
+        var scheduled: [(delay: TimeInterval, block: @MainActor () -> Void)] = []
 
-        for _ in 0..<50 where !UIView.areAnimationsEnabled {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        LaunchAnimations.freeze(resumingAfter: 0.05) { delay, block in scheduled.append((delay, block)) }
+        #expect(!UIView.areAnimationsEnabled && scheduled.map(\.delay) == [0.05])
+
+        scheduled.first?.block()
         #expect(UIView.areAnimationsEnabled)
     }
 }

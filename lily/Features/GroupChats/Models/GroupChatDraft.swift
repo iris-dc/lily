@@ -2,7 +2,7 @@ import Foundation
 
 /// What a user fills in to start a group chat: its name and the people in it. Validated on device against the limits
 /// the backend enforces (`AppConfig.Groups.nameLength` in UTF-16 units, `AppConfig.GroupChats.pickedRange`), so a
-/// draft that passes never earns a 400 for them; the word filter and link policy stay the backend's.
+/// draft that passes never earns a 400 for them; the reserved names and the link rule stay the backend's.
 nonisolated struct GroupChatDraft: Equatable, Sendable {
     /// Chosen once per draft and sent with every attempt: the backend uses it as the chat's id, so a create repeated
     /// after a lost answer finds its chat instead of making a second one. Lower-case, as the backend stores it.

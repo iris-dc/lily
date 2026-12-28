@@ -99,6 +99,7 @@ extension GlassNavigationRow where Label == GlassNavigationRowLabel {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen {
@@ -116,3 +117,4 @@ extension GlassNavigationRow where Label == GlassNavigationRowLabel {
         }
     }
 }
+#endif

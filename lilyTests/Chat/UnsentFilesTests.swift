@@ -87,7 +87,7 @@ struct UnsentFilesTests {
     /// The composition root sweeps the folder with the session's other files, after the outbox stopped its uploads
     /// and dropped its bubbles' files.
     @Test func theRootSweepsItAfterTheOutbox() throws {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
         let observers = dependencies.groups.sessionObservers
 
         let outbox = try #require(observers.firstIndex { $0 === dependencies.outbox })
@@ -98,7 +98,7 @@ struct UnsentFilesTests {
     /// A mock world keeps its unsent files in a folder of its own, so a root that signs out beside another (the
     /// suites, side by side in one process) sweeps nothing of the other's, and nothing of the device's.
     @Test func aMockWorldSweepsAFolderOfItsOwn() async throws {
-        let (first, second) = (AppDependencies.makeMock(), AppDependencies.makeMock())
+        let (first, second) = (makePreviewDependencies(), makePreviewDependencies())
         let folder = first.unsentFiles.directory
         let tmp = FileManager.default.temporaryDirectory
 

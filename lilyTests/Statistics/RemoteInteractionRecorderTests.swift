@@ -81,17 +81,23 @@ struct RemoteInteractionRecorderTests {
         #expect(sentBatches == [InteractionBatch(interactions: [viewed, switched])])
     }
 
+    /// The cancel is seen where it shows: the held sleep lets a cancelled sleeper go. One left waiting would
+    /// later clear a newer timer's slot and flush early.
     @Test func anExplicitFlushCancelsThePendingTimer() async {
         client.responses = [InteractionReceipt(accepted: 1)]
         let recorder = makeRecorder()
         recorder.record(viewed)
-        await settle(until: { sleep.requested.count == 1 })
+        await settle(until: { sleep.held.count == 1 })
 
         await recorder.flush()
-        await drain()
+        await settle(until: { sleep.held.isEmpty })
 
         #expect(client.requests.count == 1)
         #expect(sentBatches.first?.interactions == [viewed])
+
+        recorder.record(switched)
+        await settle(until: { sleep.requested.count == 2 })
+        #expect(sleep.held.count == 1, "the next interaction arms one timer, beside none left over")
     }
 
     @Test func entriesOfAnotherUserAreDropped() async {
@@ -141,6 +147,19 @@ struct RemoteInteractionRecorderTests {
 
         #expect(sentBatches.first?.interactions.map(\.occurredAt) == Array(dates[1...]))
         #expect(logger.messages(in: .statistics, at: .debug).contains { $0.contains("Buffer full") })
+    }
+
+    /// Laurel refuses a body of more than `statistics.max-batch-size` (50) interactions whole: the buffer, which a
+    /// flush posts as one body, never holds more.
+    @Test func aFlushNeverPostsMoreThanTheBackendTakes() async {
+        #expect(AppConfig.Statistics.maxBuffered == 50)
+        client.responses = [InteractionReceipt(accepted: 50)]
+        let recorder = makeRecorder(batchSize: 1_000, maxBuffered: AppConfig.Statistics.maxBuffered)
+
+        for _ in 0..<60 { recorder.record(switched) }
+        await recorder.flush()
+
+        #expect(sentBatches.count == 1 && sentBatches.first?.interactions.count == 50)
     }
 
     /// The timer task holds the recorder weakly: a recorder let go mid-delay is freed, not kept for the sleep.

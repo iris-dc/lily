@@ -57,6 +57,7 @@ struct SessionControllerTakenAddressTests {
         await settle(until: { harness.auth.isHolding })
         asking.cancel()
         harness.auth.releaseRequests()
+        await harness.theRequestsEnd()
 
         #expect(await asking.value == .failed)
         #expect(harness.errorCenter.current == nil)

@@ -6,8 +6,8 @@ the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home 
 
 ## What it does
 
-- **Explore**: upcoming events near you, as a list or a map, filtered by sport, distance, price, level and date, with
-  the public groups to discover above them.
+- **Explore**: upcoming events near you, as a list or a map, filtered by sport, distance, level, date, time of day,
+  how many are already in and open spots, with the public groups to discover above them.
 - **Events**: create one from the "+" on Explore or the create button on Home (sport, time, place on a map, how many
   players, optional price and level), join or leave, edit your own. Signed-in users see who is in; every event has
   its own chat on the Chats tab, and its players can invite people until the start.
@@ -15,7 +15,8 @@ the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home 
   (replies, pictures, videos and files, polls, pinned messages), a roster with roles, direct invites, and events hosted
   inside the group.
 - **Tournaments**: single elimination or round robin, players or teams, self-reported results that the
-  other side confirms, schedules and reminders.
+  other side confirms, schedules and reminders, and a chat of its own that a player may leave and rejoin once
+  the tournament runs without giving up their place.
 - **Coaches**: find a coach by sport, distance, price, rating and weekday, pick one of their offers and a free start
   in their week, and ask for the session; the coach approves or declines each request. Anyone becomes a coach
   (sports, offers with a length and a price paid on the spot, weekly hours, single days opened or closed on a
@@ -59,7 +60,8 @@ The app keeps no credentials of its own: Cognito signs people in, the backend va
 id from it. Guests can browse events, public groups, tournaments and coaches without signing in. The app keeps what it has
 loaded in memory and asks the backend again only when it is stale or something changed, because the backend runs on a
 tight budget; the tabs' lists also keep their last answer on disk, so a launch shows them at once and refreshes
-behind; pictures and files are cached on disk.
+behind; pictures and files are cached on disk. What the app sends to each backend route and reads back (the request
+shapes) is described in `docs/notes/auth-and-backend.md`.
 
 ## Status
 
@@ -112,7 +114,8 @@ mock's; a link on `api.iskra.red` is opened too). A debug build on the simulator
 
 Lint is SwiftLint in strict mode (`brew install swiftlint`) plus a check that every line of copy has a translation.
 GitHub Actions runs the same script on every push and pull request to `main`. Logs and `.xcresult` bundles land in
-`build/results/`.
+`build/results/`. A second workflow fails once a month when a Swift package the app is built from has a newer release
+(`scripts/package-updates.py`; what to do then is in `docs/notes/build-test-and-simulator.md`).
 
 ## Layout
 

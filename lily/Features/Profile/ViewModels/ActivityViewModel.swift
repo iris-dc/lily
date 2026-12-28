@@ -26,6 +26,12 @@ final class ActivityViewModel {
     private var gamesFold = ListFold(batch: AppConfig.Activity.visibleBatch)
     private var tournamentsFold = ListFold(batch: AppConfig.Activity.visibleBatch)
     private var sessionsFold = ListFold(batch: AppConfig.Activity.visibleBatch)
+    /// The past games come a page at a time, the latest first: the cursor of the next page, `nil` once the history
+    /// was read to its end. "Show more" reads on from it when it has shown every game held.
+    private var pastCursor: String?
+    private var isReadingMoreGames = false
+    /// Whether a page after the first was read into the history on screen: a reload then keeps those pages.
+    private var holdsLaterPages = false
 
     private let events: any EventRepository
     private let tournaments: any TournamentRepository
@@ -65,6 +71,9 @@ final class ActivityViewModel {
         }
     }
 
+    /// The moment the rows are read at: a game's row says "Ended" or "Started" by it.
+    var moment: Date { now() }
+
     /// The finished coach sessions as they read now, the ones the caller took and the ones they gave, the latest
     /// first; read off the lists behind them, so a booking that changes elsewhere shows here as it stands.
     var sessions: [ActivitySession] { sessionHistory?.sessions(now: now()) ?? [] }
@@ -73,7 +82,7 @@ final class ActivityViewModel {
     var visibleGames: [EventSummary] { gamesFold.visible(of: activity?.events ?? []) }
     var visibleTournaments: [TournamentSummary] { tournamentsFold.visible(of: activity?.tournaments ?? []) }
     var visibleSessions: [ActivitySession] { sessionsFold.visible(of: sessions) }
-    var hasMoreGames: Bool { gamesFold.hasMore(of: activity?.events.count ?? 0) }
+    var hasMoreGames: Bool { gamesFold.hasMore(of: activity?.events.count ?? 0) || (gamesFold.isOpen && pastCursor != nil) }
     var hasMoreTournaments: Bool { tournamentsFold.hasMore(of: activity?.tournaments.count ?? 0) }
     var hasMoreSessions: Bool { sessionsFold.hasMore(of: sessions.count) }
 
@@ -82,25 +91,31 @@ final class ActivityViewModel {
     var canShowLessTournaments: Bool { tournamentsFold.canShowLess }
     var canShowLessSessions: Bool { sessionsFold.canShowLess }
 
-    func showMoreGames() { gamesFold.showMore() }
+    /// Shows the next batch; once every game held is shown and the history goes on, its next page is read.
+    func showMoreGames() {
+        gamesFold.showMore()
+        Task { [weak self] in await self?.readMoreGamesIfShown() }
+    }
     func showMoreTournaments() { tournamentsFold.showMore() }
     func showMoreSessions() { sessionsFold.showMore() }
     func showLessGames() { gamesFold.showLess() }
     func showLessTournaments() { tournamentsFold.showLess() }
     func showLessSessions() { sessionsFold.showLess() }
 
-    /// Loads the lists together, or reloads them on retry; a history already on screen stays while the requests
-    /// run and when one fails, as a profile keeps its shared lists. A first load shows nothing until all of it is
-    /// read, so its one retry reads everything.
+    /// Loads the lists together, and reloads them on retry and on every return from a page a row opened; a
+    /// history already on screen stays while the requests run and when one fails, as a profile keeps its shared
+    /// lists. A first load shows nothing until all of it is read, so its one retry reads everything.
     func load() async {
         logOpenOnce()
         if activity == nil { state = .loading }
-        async let pastGames = events.events(in: .past, near: nil)
+        async let pastGames = events.page(of: .past, after: nil)
         async let mine = tournaments.tournaments(in: .mine, near: nil)
         async let coaching: Void = loadSessions()
         let loaded: Activity
         do {
-            loaded = Self.reduce(games: try await pastGames, rooms: try await mine)
+            let firstPage = try await pastGames
+            let fresh = Self.reduce(games: firstPage.items, rooms: try await mine)
+            loaded = taking(fresh, next: firstPage.nextCursor)
         } catch {
             fail(error, reading: "history", under: .events)
             return
@@ -113,6 +128,44 @@ final class ActivityViewModel {
             if !isShown { state = .loaded(loaded) }
         } catch {
             fail(error, reading: "the history's sessions", under: .coaches)
+        }
+    }
+
+    /// The first page as it lands. Over a history whose later pages were read it renews the games it names and
+    /// adds the ones that began since, while the rest and the cursor stay: the reader who comes back from a game
+    /// far down the list finds it there. Any other history is the page itself, from its start.
+    private func taking(_ fresh: Activity, next cursor: String?) -> Activity {
+        guard holdsLaterPages, let held = activity else {
+            pastCursor = cursor
+            return fresh
+        }
+        let renewed = Set(fresh.events.map(\.id))
+        let rest = held.events.filter { !renewed.contains($0.id) }
+        return Activity(events: (fresh.events + rest).sorted { $0.startsAt > $1.startsAt }, tournaments: fresh.tournaments)
+    }
+
+    /// The next page of past games, read once "Show more" has shown every game held and the history names more:
+    /// never ahead of the reader, so a year of games costs the pages somebody asked to see. A page may be empty
+    /// and still name a next one, and a game may come twice (its start moved): repeats go by id, and the end is
+    /// the page that names no next. A failure reaches the popup and keeps what is shown and the cursor.
+    func readMoreGamesIfShown() async {
+        guard let cursor = pastCursor, !isReadingMoreGames, let shown = activity,
+              !gamesFold.hasMore(of: shown.events.count) else { return }
+        isReadingMoreGames = true
+        defer { isReadingMoreGames = false }
+        do {
+            let page = try await events.page(of: .past, after: cursor)
+            // A reload meanwhile started the history over: this page continues one that is gone.
+            guard pastCursor == cursor, let current = activity else { return }
+            let held = Set(current.events.map(\.id))
+            let more = page.items.filter { !held.contains($0.id) }.map { EventSummary($0) }
+            state = .loaded(Activity(events: (current.events + more).sorted { $0.startsAt > $1.startsAt },
+                                     tournaments: current.tournaments))
+            pastCursor = page.nextCursor
+            holdsLaterPages = true
+            logger.info(.events, "Activity read \(more.count) more past games; more remain: \(pastCursor != nil)")
+        } catch {
+            fail(error, reading: "more of the history", under: .events)
         }
     }
 

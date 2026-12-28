@@ -49,10 +49,12 @@ extension AppSyncRealtimeTransport {
         settleConnect(with: .success(()))
     }
 
+    /// The stream says so: its reader recovers over REST what the channel carried before this moment.
     private func confirmSubscription(_ id: String?) {
         guard let id, let entry = entries[id] else { return }
         entries[id]?.retries.reset()
         logger.debug(.chat, "Subscribe confirmed on \(entry.channel.path)")
+        entry.continuation.yield(.subscribed)
     }
 
     private func handleData(_ frame: EventsIncomingFrame) {
@@ -62,10 +64,11 @@ extension AppSyncRealtimeTransport {
         }
         guard let event = frame.event,
               let envelope = try? envelopeDecoder.decode(RealtimeEnvelope.self, from: Data(event.utf8)) else {
-            logger.warning(.chat, "Dropped an undecodable event on \(entry.channel.path)")
+            let named = frame.event.flatMap { try? envelopeDecoder.decode(UnreadEvent.self, from: Data($0.utf8)) }
+            logger.warning(.chat, "Dropped an undecodable event on \(entry.channel.path)\(named?.logTail ?? "")")
             return
         }
-        entry.continuation.yield(envelope)
+        entry.continuation.yield(.envelope(envelope))
     }
 
     /// The agreed mapping: `SubscriptionCheckFailed` retries with backoff; `Unauthorized` means the caller may not
@@ -116,7 +119,7 @@ extension AppSyncRealtimeTransport {
     /// Sends the subscribe frame with a token read afresh, as the transport contract requires.
     func sendSubscribe(id: String) async {
         guard let entry = entries[id], let endpoints else { return }
-        guard let token = await tokenProvider?.accessToken() else {
+        guard let token = await tokenProvider?.accessToken().value else {
             logger.warning(.chat, "No access token for a subscribe; catch-up only")
             finish(id, throwing: .unavailable)
             return

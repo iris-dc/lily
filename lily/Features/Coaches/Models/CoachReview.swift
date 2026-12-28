@@ -1,11 +1,11 @@
 import Foundation
 
 /// Decodes the backend's `Review` directly. One review per session, written by its booker after it ended: stars, up
-/// to four quick tags and an optional text, under the author's display name as it was then.
+/// to four quick tags and an optional text, under the author's display name as it was then. Nobody's user id comes
+/// with a review: the page is read without a token, and `mine` is all that is said about who wrote it.
 nonisolated struct CoachReview: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let coachId: String
-    let authorId: String
     let authorName: String
     /// The author's account was deleted: `authorName` is the placeholder, and no profile opens behind it.
     let authorDeleted: Bool?
@@ -15,20 +15,21 @@ nonisolated struct CoachReview: Identifiable, Hashable, Codable, Sendable {
     /// The offer of the session the review is about, as it was named at the request.
     let offerName: String
     let createdAt: Date
+    /// Present, true, on the review the signed-in caller wrote; absent on everyone else's and for a guest.
+    let mine: Bool?
 
     init(id: String,
          coachId: String,
-         authorId: String,
          authorName: String,
          authorDeleted: Bool? = nil,
          stars: Int,
          tags: [ReviewTag] = [],
          text: String? = nil,
          offerName: String,
-         createdAt: Date) {
+         createdAt: Date,
+         mine: Bool? = nil) {
         self.id = id
         self.coachId = coachId
-        self.authorId = authorId
         self.authorName = authorName
         self.authorDeleted = authorDeleted
         self.stars = stars
@@ -36,10 +37,11 @@ nonisolated struct CoachReview: Identifiable, Hashable, Codable, Sendable {
         self.text = text
         self.offerName = offerName
         self.createdAt = createdAt
+        self.mine = mine
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, coachId, authorId, authorName, authorDeleted, stars, tags, text, offerName, createdAt
+        case id, coachId, authorName, authorDeleted, stars, tags, text, offerName, createdAt, mine
     }
 
     /// Hand-written only to read missing `tags` as none: the review's request may leave them out.
@@ -47,7 +49,6 @@ nonisolated struct CoachReview: Identifiable, Hashable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         coachId = try container.decode(String.self, forKey: .coachId)
-        authorId = try container.decode(String.self, forKey: .authorId)
         authorName = try container.decode(String.self, forKey: .authorName)
         authorDeleted = try container.decodeIfPresent(Bool.self, forKey: .authorDeleted)
         stars = try container.decode(Int.self, forKey: .stars)
@@ -55,18 +56,25 @@ nonisolated struct CoachReview: Identifiable, Hashable, Codable, Sendable {
         text = try container.decodeIfPresent(String.self, forKey: .text)
         offerName = try container.decode(String.self, forKey: .offerName)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
+        mine = try container.decodeIfPresent(Bool.self, forKey: .mine)
     }
 
-    var isAuthorDeleted: Bool { authorDeleted ?? false }
+    var isMine: Bool { mine ?? false }
+
+    /// A review may be reported by anyone signed in but its author; `userID` is the caller's, `nil` for a guest.
+    func canBeReported(by userID: String?) -> Bool {
+        userID != nil && !isMine
+    }
+
     /// The tags this build can name; one a newer backend added is left out rather than shown as a raw name.
     var shownTags: [ReviewTag] { tags.filter { !$0.isUnknown } }
 
-    /// The mock stores the caller as a marker; on the way out the marker reads as the signed-in user.
-    func replacingAuthor(_ marker: String, with userID: String?) -> CoachReview {
-        guard let userID, authorId == marker else { return self }
+    /// The mock keeps the caller's reviews marked; on the way out the mark stands only while somebody is signed in,
+    /// as the backend names no review a guest's.
+    func read(signedIn: Bool) -> CoachReview {
+        guard isMine, !signedIn else { return self }
         return CoachReview(id: id,
                            coachId: coachId,
-                           authorId: userID,
                            authorName: authorName,
                            authorDeleted: authorDeleted,
                            stars: stars,

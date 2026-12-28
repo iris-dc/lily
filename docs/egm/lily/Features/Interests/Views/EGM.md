@@ -37,9 +37,9 @@ the `+Interests` files of `lily/Config`.
   `FlowLayout` (`lily/Core/UI/Components`), at `size: .large` for the text size's sake and at `size: .regular`
   where the caller asked for chips.
 - `InterestBubble(type: EventType, isSelected: Bool, action: () -> Void)`
-  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02; deleted 2026-12-13, when the
-  view moved to `lily/Core/UI/Components/TypeBubble.swift` as `TypeBubble` with tokens named `typeBubble…`; what
-  follows describes it as it stood and holds for `TypeBubble`): one sport as a plain `Button`
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (deleted 2026-12-13, when the
+  view moved to `lily/Core/UI/Components/TypeBubble.swift` as `TypeBubble` with tokens named `typeBubble…`; it
+  had stood since 2026-12-02, and what follows describes it as it stood and holds for `TypeBubble`): one sport as a plain `Button`
   filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
   `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on the app's plain glass
   (`lilyGlass(in: .circle)`) in a circle, in
@@ -127,28 +127,28 @@ the `+Interests` files of `lily/Config`.
   `prefersChips` (2026-12-07) is for a page of fields, where the honeycomb would take the screen: the chips are
   drawn at every text size, a size smaller than the ones the accessibility sizes get. It defaults to `false`, and
   neither the page nor the editor of this feature sets it, so both draw as before
-  `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.prefersChips]`.
-- (The three items that follow cite `InterestBubble.swift`, deleted 2026-12-13: the same rules now stand in
-  `lily/Core/UI/Components/TypeBubble.swift:TypeBubble`, with tokens named `typeBubble…`, and are contracted in
-  `docs/egm/lily/Core/UI/Components/EGM.md`.)
+  `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.prefersChips]` (gone 2026-12-13).
+- (The three items that follow were written of `InterestBubble.swift`, deleted 2026-12-13, and cite where the
+  same rules stand now, `lily/Core/UI/Components/TypeBubble.swift:TypeBubble`, with tokens named `typeBubble…`
+  where the text says `interestBubble…`; they are contracted in `docs/egm/lily/Core/UI/Components/EGM.md`.)
 - A chosen bubble: Core's `SportFill(shape: .circle)` at full opacity over the glass, the label white
   (`LilyTheme.selectionLabelColor`), and the bubble grown to `interestBubbleSelectedScale` (1.04, inside the gap to
   its neighbours) only while `\.motion` allows movement; the change animates as
   `.snappy(duration: DesignTokens.Duration.fast)`. The fill is content over one glass surface rather than a second
   branch, so choosing never swaps the view
-  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`,
-  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.scale]`.
+  `[lily/Core/UI/Components/TypeBubble.swift:TypeBubble.body]`,
+  `[lily/Core/UI/Components/TypeBubble.swift:TypeBubble.scale]`.
 - The glass is the app's plain one, `lilyGlass(in: .circle)` (the system's `.regular` over the dark underlay of
   `LilyTheme.glass` since 2026-12-04; tinted black on 2026-12-03, the bare `.regular` before), never
   `.interactive()`: the interactive glass swelled a pressed circle to about 1.19 of
   its size, into its neighbours, and redrew the fill's glow in steps while it settled (the first recording,
   2026-12-02). The press is `PressFeedbackButtonStyle(motion:)` instead: dimmed, and slightly shrunk while movement
-  is allowed, exactly while held `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
+  is allowed, exactly while held `[lily/Core/UI/Components/TypeBubble.swift:TypeBubble.body]`.
 - A name of one word keeps one line and shrinks (down to `interestBubbleLabelMinimumScale`, 0.7); a second line
   would break it with a hyphen ("Skateboard-ing"). A name with a space may take two lines
-  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.nameLines]`. The label is inset
+  `[lily/Core/UI/Components/TypeBubble.swift:TypeBubble.nameLines]`. The label is inset
   `interestBubbleLabelInset` (6) from the rim at the circle's widest; the hit shape and the pointer's hover shape
-  are the circle `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
+  are the circle `[lily/Core/UI/Components/TypeBubble.swift:TypeBubble.body]`.
 - `InterestsRow` reads the observable store, so the card names a saved choice at once; an empty or absent choice,
   or one of types the picker does not offer alone, shows the nudge `[lily/Features/Interests/Views/InterestsRow.swift:subtitle]`.
 - **2026-12-13.** The picker adapts its caller's three inputs to the shared picker's optional-typed

@@ -25,6 +25,7 @@ struct EditEventViewModelTests {
         repository.result = .success([event])
         viewModel = EditEventViewModel(event: event,
                                        repository: repository,
+                                       geocoder: MockGeocodingService(),
                                        errorCenter: errorCenter,
                                        logger: logger,
                                        tryAgainDelay: .zero,
@@ -37,6 +38,7 @@ struct EditEventViewModelTests {
     private func makeViewModel(event: SportEvent, currencyCode: String = EventDraft.testCurrencyCode) -> EditEventViewModel {
         EditEventViewModel(event: event,
                            repository: repository,
+                           geocoder: MockGeocodingService(),
                            errorCenter: errorCenter,
                            logger: logger,
                            tryAgainDelay: .zero,
@@ -67,7 +69,7 @@ struct EditEventViewModelTests {
         #expect(viewModel.capacityRange.lowerBound == 3, "the three already in are the floor")
         #expect(viewModel.earliestStart == Self.now.addingTimeInterval(AppConfig.Events.Editing.startMargin),
                 "an edit's start is held the request margin ahead, not a create's quarter hour")
-        #expect(!viewModel.showsGroupRow && viewModel.lockedGroup == nil)
+        #expect(viewModel.lockedGroup == nil)
     }
 
     @Test func aGroupedGameShowsItsGroupReadOnly() {
@@ -78,8 +80,8 @@ struct EditEventViewModelTests {
 
         let viewModel = makeViewModel(event: grouped)
 
-        #expect(viewModel.showsGroupRow && viewModel.lockedGroup == kickers)
-        #expect(viewModel.eligibleGroups.isEmpty && !viewModel.explainsNoEligibleGroups)
+        #expect(viewModel.lockedGroup == kickers)
+        #expect(viewModel.eligibleGroups.isEmpty)
     }
 
     @Test func submitSavesTheChangesAndHandsThemOn() async {

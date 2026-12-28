@@ -84,6 +84,7 @@ private extension View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var sports: Set<EventType> = [.padel]
     ContentScreen {
@@ -99,3 +100,4 @@ private extension View {
         .scrollContentBackground(.hidden)
     }
 }
+#endif

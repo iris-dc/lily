@@ -120,7 +120,7 @@ struct SessionActionTests {
         let booker = request.counterpart(for: .coach)
         #expect(booker == SessionCounterpart(id: TestFixtures.user.id, name: TestFixtures.displayName, isDeleted: false))
 
-        let gone = Booking.fixture(coach: .fixture(deleted: true)).counterpart(for: .booker)
+        let gone = Booking.fixture().withCoachGone().counterpart(for: .booker)
         #expect(gone.isDeleted && gone.name == AppBranding.DeletedUser.name)
     }
 

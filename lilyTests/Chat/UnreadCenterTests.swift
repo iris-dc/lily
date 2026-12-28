@@ -16,6 +16,19 @@ struct UnreadCenterTests {
         #expect(center.hasUnread(groupID: "a") && !center.hasUnread(groupID: "stale"))
     }
 
+    /// The room on screen is being read: a snapshot naming a line it does not show yet lights no dot for it.
+    @Test func theMineLoadNeverFlagsTheRoomOnScreen() {
+        center.markRead(groupID: "a", upTo: "m5")
+        let snapshot = [SportGroup.fixture(id: "a", lastMessageId: "m6", role: .member, hasUnread: true),
+                        .fixture(id: "b", lastMessageId: "m6", role: .member, hasUnread: true)]
+
+        center.apply(groups: snapshot, openRoomID: "a")
+        #expect(center.unreadGroupIDs == ["b"])
+
+        center.apply(groups: snapshot)
+        #expect(center.unreadGroupIDs == ["a", "b"], "once nobody shows it, the snapshot rules again")
+    }
+
     /// The snapshot was read before the room was: a room read here up to its newest message stays read, one with a
     /// message newer than what was read here lights up.
     @Test func theMineLoadCannotBringBackARoomReadHere() {

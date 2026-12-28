@@ -15,4 +15,13 @@ extension AppDependencies {
                          logger: logger,
                          defersAdding: defersAdding)
     }
+
+    /// The photos of the become-a-coach flow, added once the coach is stored. What goes up there is the
+    /// caller's: the model hears of a session's end for as long as it lives, so one that ends under the open
+    /// flow takes the pictures along whatever becomes of the flow's cover.
+    func makeCoachFlowPhotosModel() -> CoachPhotosModel {
+        let model = makeCoachPhotosModel(defersAdding: true)
+        sessionController.addObserver(model)
+        return model
+    }
 }

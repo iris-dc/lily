@@ -1,8 +1,7 @@
 import XCTest
 
 /// "Request sent" with "Say hello" against the mock world: a first message to the coach from the page a request's
-/// sheet turns into, where that message stands afterwards, and what one that does not go leaves. A test in an
-/// extension is discovered only when `@objc`.
+/// sheet turns into, where that message stands afterwards, and what one that does not go leaves.
 extension LilyCoachBookingTests {
     /// A request goes through and its sheet says so. A ready line is tapped and stands as sent; words typed in
     /// the field go with the send control and the field clears. Done lands on My sessions with the request

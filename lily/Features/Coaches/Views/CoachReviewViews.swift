@@ -123,7 +123,7 @@ struct CoachRatingSummary: View {
     /// and the count.
     private func bar(stars: Int) -> some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(stars.formatted())
+            Text(stars.formatted(.number.locale(AppLocale.locale)))
                 .frame(minWidth: DesignTokens.Layout.ratingBarLabelWidth)
             Capsule()
                 .fill(Color.lilyInk.opacity(DesignTokens.Opacity.capacityTrack))
@@ -135,7 +135,7 @@ struct CoachRatingSummary: View {
                     }
                 }
                 .frame(height: DesignTokens.Layout.ratingBarHeight)
-            Text(count(of: stars).formatted())
+            Text(count(of: stars).formatted(.number.locale(AppLocale.locale)))
                 .frame(minWidth: DesignTokens.Layout.ratingBarCountWidth, alignment: .trailing)
         }
         .font(.caption2.weight(.medium))

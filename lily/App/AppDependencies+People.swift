@@ -18,6 +18,8 @@ extension AppDependencies {
                              repository: userRepository,
                              identity: identity,
                              conversations: makeConversationStarter(),
+                             blocks: blocks,
+                             onBlocked: { [inbox] userID in inbox.dropItems(of: userID) },
                              errorCenter: errorCenter,
                              logger: logger)
     }

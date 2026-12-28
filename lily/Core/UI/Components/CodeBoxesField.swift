@@ -99,6 +99,7 @@ nonisolated enum CodeDigits {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var code = "12"
     @Previewable @FocusState var focus: Bool?
@@ -107,3 +108,4 @@ nonisolated enum CodeDigits {
             .padding()
     }
 }
+#endif

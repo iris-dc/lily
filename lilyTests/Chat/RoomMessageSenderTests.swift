@@ -121,11 +121,11 @@ struct RoomMessageSenderTests {
     /// and the room stays the caller's.
     @Test func aRefusalReachesThePopupAndIsNoFault() async {
         await seedMine()
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.tryAgainLater(retryAfter: 60)]
 
         #expect(await sender.send(draft(), to: conversation).isSent == false)
 
-        #expect(presentedError == .contentRejected && harness.chat.newestGroupIDs.isEmpty)
+        #expect(presentedError == .tryAgainLater(retryAfter: 60) && harness.chat.newestGroupIDs.isEmpty)
         #expect(harness.chatLogs(.warning).mentioning("Sending message c-1 in group c failed").count == 1)
         #expect(harness.chatLogs(.error).isEmpty && harness.store.groups.map(\.id) == ["c"])
         #expect(harness.store.groups.first?.lastMessageId == nil, "nothing was stored, so nothing moved")

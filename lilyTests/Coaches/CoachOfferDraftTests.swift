@@ -38,7 +38,7 @@ struct CoachOfferDraftTests {
     }
 
     /// Text that is no number in the draft's locale holds the offer rather than making it free or misreading it.
-    @Test(arguments: ["abc", "€5", "5,50", "-1"])
+    @Test(arguments: ["abc", "€5", "5,500", "-1"])
     func aPriceTheFieldCannotReadHoldsTheOffer(text: String) {
         let draft = makeDraft(price: text)
 

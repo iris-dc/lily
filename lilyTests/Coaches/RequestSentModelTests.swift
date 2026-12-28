@@ -178,7 +178,7 @@ struct RequestSentModelTests {
     /// write: nothing of "Say hello" is offered, and nothing is sent.
     @Test func whereTheCoachCannotBeWrittenToNothingIsOffered() async {
         let unwired = RequestSentModel(booking: booking, moment: .now, messaging: nil, logger: logger)
-        let gone = Booking.fixture(coach: .fixture(deleted: true))
+        let gone = Booking.fixture().withCoachGone()
         let models = [makeModel(for: gone), makeModel(chatIsOn: false), unwired]
 
         for model in models {

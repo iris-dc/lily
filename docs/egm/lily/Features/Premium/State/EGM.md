@@ -37,6 +37,14 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   sessionDidRestore()`, `func sessionDidEnd()`; private `record`, `current`, `read()`, `save(_:)`, `isFree(_:)`,
   `key(for:)`.
 
+- **2026-12-25** (LF-03, LF-04). `PremiumStore: SubscriptionBillingReading` in
+  `lily/Features/Premium/State/PremiumStore+Billing.swift`: `billing`, `readBilling() async`,
+  `offerUnaccountedPurchases(for:) async`. `holdsPurchase: Bool?` is new; `boughtHere`, `purchaser`, `identity`,
+  `logger`, `claim(_:for:)` and `reflects(_:)` went internal for that file.
+- **2026-12-27.** `restore()` moved, unchanged, to `lily/Features/Premium/State/PremiumStore+Restore.swift` (the
+  type's length); `refused`, `claimAsked(_:for:)`, `heldReceipts(for:)` and `isVerdict(_:)` went internal for
+  that file. New and private: `confirmMembership(of:)`.
+
 ## Invariants
 
 `PremiumStore`:
@@ -196,6 +204,46 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
 - Membership is judged by `store.isPremium`, which is false until the state was read: a join counted before the
   session's first answer is judged as a non-member's.
 
+- **2026-12-25.** `billing` is `.subscribed` when `isPremium` or `holdsPurchase == true`, else `.none` when `isKnown`,
+  else `.unknown` (`PremiumStore+Billing.swift:PremiumStore.billing`). `readBilling()` asks the purchaser for
+  its receipts first and sets `holdsPurchase` to whether one carries the caller's `AccountToken` (dropped for a
+  caller who left meanwhile), then calls `load()` only while `state == nil`; a failed load is one warning under
+  `.premium` ("not read before the account's deletion") and leaves the state unread. A guest is asked nothing.
+  `sessionDidEnd()` clears `holdsPurchase`.
+- **2026-12-25.** `restore()` hands over, after the caller's own purchases, every receipt whose `accountToken` is
+  `nil` and that the record does not already reflect: one claim each; a claim the backend takes makes the caller
+  a member (`boughtHere` set ahead, taken back on a failure); a refusal or any other failure is one info line
+  ("made under no account was not taken") and never thrown. `settle()`, `listen()` and `buy(_:)` hand over
+  no such purchase (`PremiumStore+Billing.swift:PremiumStore.offerUnaccountedPurchases` (gone 2026-12-26: every held
+  receipt is handed over, `heldReceipts(for:)`; see the next entry)).
+
+- **2026-12-26** (every entitlement is handed over). `heldReceipts(for:)` is every receipt the store account holds that
+  was not refused in this launch, the ones carrying the caller's token first. `settle()` claims each one the
+  record does not reflect, goes on past a verdict (`isVerdict`: not the caller's, not verifiable), and reads the
+  record again afterwards when it had run out. `take(_:)` claims a receipt from the store's updates for whoever
+  is signed in, whatever token it carries. `restore()` claims the caller's own receipts as asked (`claimAsked`)
+  and every other one the record does not reflect (`claim`); it throws the first reason one was not taken only
+  when the caller is no member at the end, and leaves `boughtHere` as it was when nothing was taken
+  [`lily/Features/Premium/State/PremiumStore.swift:PremiumStore.settle()`,
+  `lily/Features/Premium/State/PremiumStore+Restore.swift:PremiumStore.restore()`].
+- **2026-12-26.** Removed: `PremiumStore.offerUnaccountedPurchases(for:)` (its case is the rule now).
+- **2026-12-27** (a refunded copy is refused, with no record in the answer). A claim refused as
+  `.premium(.notVerified)` is finished with the store and joins `refused` like every verdict, and where the
+  caller is a member on record (`isPremium`) the record is read again before the refusal is thrown
+  (`confirmMembership(of:)`): the purchase that does not stand may be the one that record was read from. A
+  read that fails leaves the state unread (`state == nil`, so `isPremium` and `isKnown` are false) for the caller
+  it was asked for, with one warning, and the next `settle()` reads it. `.premium(.notYours)` reads nothing
+  again. So on each way a copy signed before a refund is posted: `listen()` and `settle()` finish it, ask no
+  more in this launch and tell nobody; `restore()` throws the refusal, since the caller is no member once the
+  record was read; a purchase left open by a failed post is finished at the refusal
+  [`lily/Features/Premium/State/PremiumStore.swift:PremiumStore.claim(_:for:)`,
+  `lily/Features/Premium/State/PremiumStore.swift:PremiumStore.confirmMembership(of:)`].
+- **2026-12-27, as it stands.** `refused` lasts a launch (and is cleared with the session): an entitlement the
+  store account still lists is posted once more at the next launch, as one the backend took without adopting is.
+  The store boundary passes a transaction over once the device knows it revoked
+  (`lily/Features/Premium/Implementations/StoreKitPremiumPurchaser.swift:StoreKitPremiumPurchaser.receipt(from:)`),
+  so the repeat ends when StoreKit hears of the refund.
+
 ## Side Effects
 
 - Through the boundaries: the store's sheets and the two backend routes (see [Implementations](../Implementations/EGM.md)).
@@ -218,6 +266,15 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   that a member's "welcome offer is dropped", ending "for later launches" when the page stays for its welcome.
   `PremiumMoments`: info "Milestone of <n> joined games reached; Home's card is up" and "Home's Premium card
   closed". Ids only. Tests pin these as count plus fragment.
+
+- **2026-12-25.** `readBilling()`: at most one `GET /api/me/premium` and one read of the device's receipts.
+  `restore()`: one `POST` more for each receipt bought under no account.
+
+- **2026-12-26.** Network: `POST /api/me/premium/apple` for every held receipt the record does not reflect, at launch,
+  at sign-in, on the store's updates and on Restore [`lily/Features/Premium/State/PremiumStore.swift:PremiumStore.settle()`].
+- **2026-12-27.** Network: one `GET /api/me/premium` after a claim refused as not verified, only while the caller
+  is a member on record. Logging (`.premium`): warning "Premium of <user> unknown: not read again after a refused
+  purchase" (pinned as count plus "unknown" and "refused purchase").
 
 ## Verification
 
@@ -242,3 +299,26 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   views; the door's rule is `lilyTests/Premium/MemberMarkDoorTests.swift`), and none pins that the session's end
   empties `claimed`. This entry was written from the sources: the merge gate was running on the tree, and
   nothing was built or run for it.
+
+- **2026-12-25.** `PremiumStoreBillingTests` (new, 11).
+
+- **2026-12-26**: `lilyTests/Premium/PremiumStoreSettleTests.swift`
+  (`whatTheStoreHoldsForAnotherAccountOrNoneIsHandedOverAndTheBackendDecides`, `theCallersOwnPurchaseIsHandedOverFirst`,
+  `whatTheStoreSendsForAnotherAccountIsHandedOverAndItsRefusalIsQuiet`, `whatTheStoreSendsWhileNobodyIsSignedInStaysOpen`),
+  `lilyTests/Premium/PremiumStoreBillingTests.swift` (`restoreHandsOverAPurchaseMadeUnderAnotherAccountToo`,
+  `aRefusalIsToldWhenNothingWasRestored`, `aRefusalBesideAPurchaseThatWasTakenIsNotTold`,
+  `aLostConnectionWhileHandingOverOneThatIsNotTheCallersIsToldAsItIs`,
+  `aPurchaseMadeUnderNoAccountIsHandedOverAtLaunchToo`). Not run: the real StoreKit path.
+
+- **2026-12-26, the low bucket (T3).** `PremiumStore.settle()` reads a "no member" answer again once it is
+  `AppConfig.Premium.nonMemberReadInterval` old (or the clock moved back); a member's running record is not
+  read again [`lily/Features/Premium/State/PremiumStore.swift:PremiumStore.settle()`]. `PremiumWelcome` keeps
+  its flag through `PendingEntryFlag`. Tests (unrun): `lilyTests/Premium/PremiumStoreReadTests.swift` (2).
+
+- **2026-12-27**: `lilyTests/Premium/PremiumStoreRefundedCopyTests.swift`, one case for each way a copy signed
+  before a refund is posted: `aCopyTheStoreSendsAtALaunchIsDoneWithQuietly`,
+  `aCopyHeldAtALaunchIsRefusedQuietlyAndTheMemberOnRecordIsReadAgain`,
+  `aRestoredCopyEndsAStaleMembershipAndIsToldToTheCallerWhoAsked`,
+  `aClaimKeptAcrossAFailedPostIsDroppedOnceItIsRefused`, `aMemberWhoseRecordCannotBeReadAgainIsNotCalledOne`,
+  `aPurchaseRefusedAsAnotherAccountsReadsNothingAgain`.
+

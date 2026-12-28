@@ -147,6 +147,17 @@ Files: `lily/Features/SignIn/ViewModels/SignInViewModel.swift`,
     usual"). The request stays out (`docs/egm/lily/Core/Auth/EGM.md`, the slot): the same submit again joins it
     and is shown its answer; a late sign-in still signs in while the user stays on the step; `toggleMode()` and
     `cancel()` drop its answer.
+  - Leaving a step, or changing what it holds, drops the request (2026-12-25, part 2 of the 2026-12-22 review's
+    fixes; the final look's should-fix 4). `[EmailSignInViewModel.swift:EmailSignInViewModel.toggleMode]` calls
+    `cancel()` first: a submit, a resend or a "Forgot password?" still waited for is cancelled, which gives the
+    session's slot back at once and drops the request's answer (before, a request the form still waited for
+    was left out and undropped, and a sign-in could land on the sign-up step a minute later).
+    `email`, `password` and `code` each call `session.dropUnansweredAttempt()` from `didSet` when the value
+    differs from the one before (`[EmailSignInViewModel.swift:EmailSignInViewModel.fieldChanged]`): once the
+    form was released at its deadline, the request still out answers for what stood there before. A field
+    written with the value it holds drops nothing; a request the form still waits for is kept (the session's
+    rule). An answer to a submit that was given up moves the form nowhere: `follow`, the two returns to sign-in
+    after a code step and the opening of the reset step all stand down when their task is cancelled.
 
 ## Side Effects
 
@@ -160,7 +171,8 @@ Files: `lily/Features/SignIn/ViewModels/SignInViewModel.swift`,
 - `[EmailSignInViewModel.swift:EmailSignInViewModel.toggleMode]` and
   `[EmailSignInViewModel.swift:EmailSignInViewModel.cancel]` call `session.dropUnansweredAttempt()`: a request
   the form was released from at its deadline, still on its way, has its answer dropped once its step is left or
-  the form goes away.
+  the form goes away. (2026-12-25: `toggleMode()` reaches it through `cancel()`, which cancels `submitTask`
+  first; the three fields' `didSet` call it too.)
 - No logging, disk, `UserDefaults` or direct `ErrorCenter` calls; the session reports failures to the popup.
 
 ## Verification
@@ -179,6 +191,19 @@ Files: `lily/Features/SignIn/ViewModels/SignInViewModel.swift`,
   time is released with `.recovery(.resetUnanswered)` and its fields kept; an answer after it still signs in a
   user who stayed on the step; a second submit while the request is out joins it (the code is sent once); after
   `toggleMode()` or `cancel()` the answer moves nothing and signs nobody in.
+  2026-12-25 (part 2): `lilyTests/SignIn/EmailSignInViewModelLeftStepTests.swift`, the form over the real
+  session and service with a scripted pool (`PoolSessionHarness`): the step switched while the form waits (the
+  form free at once, the slot and its deadline given back, the late sign-in undone, `signIn, signOut` at the
+  pool), the step switched while a reset is asked (no code step opened, the password kept), the address, the
+  password or the code changed after the release (the request dropped; the confirmation's sign-in never
+  starts), a change while the form still waits and a field written with what it holds (nothing dropped).
 - The screens were drawn the same day as the view model's steps (2026-12-23): [Views](../Views/EGM.md).
   `holdsThePage`, `missingCodeHelp` and the subtitles' wording are held by
   `lilyTests/SignIn/EmailSignInViewModelPageTests.swift`, in the `EmailSignInViewModelTests` suite.
+
+- **2026-12-26, the low bucket (T3).** A sign-in refused as unconfirmed enters the code step and asks the pool for
+  a new code once (`session.resendConfirmationCode`, which keeps the pause after a mail); an account confirmed
+  meanwhile returns to sign-in. The form is busy for that request
+  [`lily/Features/SignIn/ViewModels/EmailSignInViewModel.swift:EmailSignInViewModel.mailFreshCode(to:)`]. Tests
+  (unrun): `EmailSignInViewModelTests.anUnconfirmedSignInAsksForAFreshCode`,
+  `.anUnconfirmedSignInOfAnAccountConfirmedMeanwhileReturnsToSignIn`.

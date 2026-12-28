@@ -23,7 +23,8 @@ road-style distance text.
 - `PlaceSuggestion` (`lily/Core/Location/Models/PlaceSuggestion.swift:PlaceSuggestion`): `nonisolated struct:
   Identifiable, Equatable, Sendable`; `title`, `subtitle: String?`, `coordinate`; `id: String`;
   `[PlaceSuggestion].nearestFirst(to: Coordinate?)` (same file, 2026-11-12): the same places nearest the spot first.
-- `PlaceMatchPolicy` (`lily/Core/Location/Models/PlaceMatchPolicy.swift:PlaceMatchPolicy`): `nonisolated enum`;
+- `PlaceMatchPolicy` (`lily/Core/Location/Models/PlaceMatchPolicy.swift:PlaceMatchPolicy` (removed 2026-12-26 with the
+  forward lookup it judged; see the entry of that date below)): `nonisolated enum`;
   `static func isUsable(isPointOfInterest: Bool, distanceMeters: Double?) -> Bool`, which geocoded match may stand for
   a typed place (2026-11-06).
 - `Measurement<UnitLength>.roadText(locale: Locale = AppLocale.locale) -> String`
@@ -44,7 +45,8 @@ road-style distance text.
 - `PlaceMatchPolicy.isUsable` keeps a city or an address wherever it lies and a point of interest only within half of
   `AppConfig.Events.placeSearchRegionMeters` of the bias (any when there is no bias): MapKit's region is a hint, so a
   generic venue name could otherwise move a game to another country unseen; `CoreLocationGeocoder.coordinate(for:near:)`
-  takes the first usable match (`PlaceMatchPolicy.swift:isUsable`, `PlaceMatchPolicyTests`).
+  takes the first usable match (`PlaceMatchPolicy.swift:isUsable` (removed 2026-12-26 with the forward lookup; a place
+  is picked from suggestions, each saying `isVenue`), `PlaceMatchPolicyTests`).
 - `roadText` reads its default locale per call, so it follows a language or Region change (`Measurement+Road.swift:roadText`).
 
 ## Side Effects
@@ -102,3 +104,11 @@ road-style distance text.
   at 0, 2 and 4 places: half a step either way is within, six tenths of a step is not); through its caller,
   `lilyTests/Coaches/CoachStoredSpotTests.swift`, `theCellBesideIsAnotherArea`. The gate:
   the merge gate of 2026-12-18.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `PlaceMatchPolicy` is removed with the forward lookup it judged
+  (`lily/Core/Location/Models/PlaceMatchPolicy.swift` and `lilyTests/Location/PlaceMatchPolicyTests.swift` are
+  deleted); the two entries above that describe it are history.
+- Invariants, Side Effects: none changed otherwise.
+- Verification: `./scripts/ci.sh unit` (not run in this step).

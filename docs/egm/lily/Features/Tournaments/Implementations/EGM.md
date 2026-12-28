@@ -57,8 +57,10 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
 - `[lily/Features/Tournaments/Implementations/MockTournamentInviteRepository.swift:MockTournamentInviteRepository]`:
   `final class MockTournamentInviteRepository: InviteRepository`,
   `init(groups:tournaments:identity:logger:now:)`; an in-memory `MockInviteLedger` and a `MockInviteCandidatePool`;
-  `candidates(groupID:)`, `invite(groupID:userID:)`; private `requireInviteRights(in:)`, `peopleIn(_:)` and
-  `candidates(for:in:)` (the pool minus the tournament's people, built once per call by both public methods).
+  `candidates(groupID:)`, `invite(groupID:userID:)`; private `requireInviteRights(in:)`, `peopleIn(_:)`,
+  `letBack(_:into:)` and `candidates(for:in:)` (the pool minus the tournament's people, built once per call by
+  both public methods; for the organiser with the players they took out, `via: .tournament` and the
+  tournament's name, by name among the rest).
 - `[lily/Features/Tournaments/Implementations/InMemoryTournamentDetailCache.swift:InMemoryTournamentDetailCache]`
   (2026-11-29): `final class InMemoryTournamentDetailCache: TournamentDetailCache, SessionObserver`,
   `init(logger: any Logging, limit: Int = AppConfig.Tournaments.detailCacheLimit)`; `detail(id:)`, `store(_:)`,
@@ -118,6 +120,13 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   last seat are a tap away on a mock run; 2026-11-29 — make captain was among them until the hand-over's removal
   2026-12-01). Every date is `now` offset by a day or hour count times
   `TimeInterval.day`/`.hour` (`lily/Core/System/TimeInterval+Units.swift`).
+- **2026-12-26.**
+  `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Corrections.swift:MockTournamentRepository.correct]`;
+  `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Membership.swift:MockTournamentRepository]`:
+  `isThere(_:)`, `withdrawFromTournaments(ofGroup:)`; `withdrawCaller(from:logging:)` in `+Entries`;
+  `requireOrganizer(of:)` and `replayed(_:_:_:)` in `+Matches` are internal for the corrections file.
+  `MockTournamentInviteRepository`'s init takes `events:`. `InMemoryTournamentDetailCache` and
+  `NoOpTournamentDetailCache` implement `removePrivate(hostedIn:)`.
 
 ## Invariants
 
@@ -267,6 +276,53 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
 - **2026-12-24, the last polish.** `MockTournamentRepository.create` and an open `update` refuse, with their route's fallback, a start that
   is not after now and a deadline that is not before the start, before they ask the window
   [`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.hasTimesInWindow`].
+- **2026-12-26.** Remote: `confirm` posts `MatchResultPayload` and rethrows `.tryAgain` as
+  `.overtaken(.reportChanged)`; `correct` puts `MatchCorrectionPayload` to `.../correction`; `addMember` posts
+  `ManualMemberPayload(name:clientMemberId:)`; a tournament invite's `USER_NOT_FOUND` is `asInviteRefusal`. Mock:
+  `confirm` refuses a score out of range (`.tournamentActionFailed`) first, answers a repeat only when the caller's
+  confirmed score is the one named, and refuses a named score that is not the standing report
+  (`.overtaken(.reportChanged)`, nothing written). `correct` refuses in Laurel's order: a score out of range, no
+  caller, unreadable, `.notOrganizer`, a tournament that takes no corrections (`.matchNotReady`), `.matchNotFound`, a
+  match without an entered result (`.matchNotReady`: a bye, a report, an open match), a walkover for nobody of the
+  match (`.tournamentActionFailed`), `.drawNotAllowed`; the standing result answers the detail without a write;
+  another winner with a next match that is not `pending` or `scheduled` is `.overtaken(.laterMatchPlayed)`; otherwise
+  `TournamentDetail.correcting`. `addMember` stores the member as `EntryMember.manualID(forClientMemberID:)` and
+  answers a team that holds it as it stands, before the team's room and the window are asked. A private tournament
+  hosted in a group is there for the group's members and invited guests (`isThere`); the caller's leave of a private
+  group cancels the open ones they organise, withdraws their entry while registration is open and shuts the rooms. A
+  tournament invite refuses reach, then an entry, then registration, then the hosting group's ban (`.cannotInvite`;
+  `.tournamentRemoval(.inviteeOut)` since the merge of the two tracks, same date: see below).
+
+- **2026-12-26** (a removal said as one). `RemoteTournamentRepository.join` reads `403 BANNED` as
+  `.tournamentRemoval(.byOrganizer)` and `joinTeam` as `.tournamentRemoval(.fromTeam)`; every other route keeps
+  `.bannedFromGroup` [`lily/Features/Tournaments/Implementations/RemoteTournamentRepository.swift:RemoteTournamentRepository.join(id:teamName:)`,
+  `lily/Features/Tournaments/Implementations/RemoteTournamentRepository.swift:RemoteTournamentRepository.joinTeam(id:entryID:)`].
+  `RemoteTournamentInviteRepository.invite` reads `409 CANNOT_INVITE` as `.tournamentRemoval(.inviteeOut)`
+  [`lily/Features/Tournaments/Implementations/RemoteTournamentInviteRepository.swift:RemoteTournamentInviteRepository.invite(groupID:userID:)`].
+- **2026-12-26.** The mock mirrors Laurel: the organiser's removal of a player or of a whole entry is remembered on
+  the tournament (`removedFromTournament`) and answered first on `join` (`.byOrganizer`) and `joinTeam`
+  (`.fromTeam`), before the caller's cap, the team's refusals and the window; a captain's removal is remembered
+  on the entry (`removedFromEntry`) and bars that team alone; the organiser's own account, a hand-added player
+  and one who leaves by themselves are never marked. A player's invite of somebody the organiser took out is
+  `.tournamentRemoval(.inviteeOut)`; the organiser's own invite lifts the mark and logs one info line, and
+  reaches a removed player whatever else the two share (the acquaintance rule is skipped for that pair alone,
+  as Laurel skips it; anybody else's invite of a stranger stays `.overtaken(.personOutOfReach)`);
+  `removedUserIDs(from:)` lists the marked players by id
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.join(id:teamName:)`,
+  `lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.admitsInvite(of:into:)`,
+  `lily/Features/Tournaments/Implementations/MockTournamentInviteRepository.swift:MockTournamentInviteRepository.invite(groupID:userID:)`].
+- **2026-12-26** (the two tracks merged). `409 CANNOT_INVITE` on a tournament's invite is ONE refusal,
+  `.tournamentRemoval(.inviteeOut)`, in the remote repository and in the mock: Laurel answers the code for somebody
+  the private hosting group banned (`requireNotBanned`) and, after it, for a player's invite of somebody the
+  organiser took out (`letBackOrRefuse`), and tells the two apart for nobody. The mock judges both in that order in
+  one place, after reach, entry and registration; the organiser's invite lifts a removal, never a group's ban
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.admitsInvite(of:into:)`,
+  `lily/Features/Tournaments/Implementations/MockTournamentRepository+Membership.swift:MockTournamentRepository.isBannedByHostingGroup(_:of:)`].
+  `asTournamentInviteRefusal` also hands `USER_NOT_FOUND` on to `asInviteRefusal` (`.overtaken(.personOutOfReach)`).
+  `MockTournamentRepository.leave` marks a removal (`noteRemoval`) before `take` moves the roster; `addMember`
+  names the hand-added player through `String.asName` under the add's own id.
+- **2026-12-26.** A team's name, a hand-added player's name and a match's place are read through `String.asName` in
+  the mock as in the drafts [`lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.join(id:teamName:)`].
 
 ## Side Effects
 
@@ -330,6 +386,11 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   construction; `+Rooms` reads `MockChatFixtures.lastMessageID(for:)` (nil for the empty badminton room) and
   `MockGroupFixtures` ids. The preloader's tasks are the directory's only `Task`s (none before 2026-11-29); no
   sleep, timer, UserDefaults or disk access anywhere in the directory.
+- **2026-12-26.** Mock log lines (info, `.tournaments`): "Mock match <id> of <tournament> corrected: <status>, winner
+  entry <id>", "Mock tournament <id> has another winner after a correction", "Mock <write> for match … repeated;
+  answering the detail" (write `correction`), "Mock match … : the report is not the one the caller saw", "Tournament
+  <id>: <member> was in entry <id> already; nobody added", "Mock tournament <id> cancelled: its organiser left group
+  <id>".
 
 ## Verification
 
@@ -347,3 +408,50 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   `theWindowIsJudgedBeforeAReplayIsAnswered`, `whatTheScheduleFormTakesTheMockStores`: 9 cases).
 
 - **2026-12-24, the last polish.** `MockTournamentWindowTests.aStartNotAheadOfNowIsRefused`, `.aDeadlineNotBeforeTheStartIsRefused`.
+- **2026-12-26** (compiled, not run). `MockTournamentCorrectionTests` (+`Refusals`, 12),
+  `RemoteTournamentCorrectionTests` (4), `MockTournamentMembershipTests` (5), `MockTournamentInviteRepositoryTests`,
+  `MockTournamentReplayTests` (a repeat that names another score).
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Tournaments/TournamentRemovalTests.swift` (9: the three wire
+  readings, `aBanOnAnyOtherRouteStaysWhatItWas`, `whomTheOrganiserTookOutEntersNowhereInTheTournament`,
+  `theOrganisersRemovalIsRememberedUntilTheirOwnInvite`, `aPlayersInviteOfSomebodyTheOrganiserTookOutIsRefused`,
+  `aCaptainsRemovalClosesThatTeamAlone`, `aPlayerWhoLeavesByThemselvesMayComeBack`). Not called: Laurel.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `RemoteTournamentRepository.addMember` and `.leave` restate `AppError.insufficientRole` as
+  `.tournamentRemoval(.notTheirTeam)` (`managingTeam`)
+  [`lily/Features/Tournaments/Implementations/RemoteTournamentRepository.swift:RemoteTournamentRepository.managingTeam`].
+- Invariants (the mock, as Laurel): an open edit keeps the stored start wherever it lies (`InstantWindow.isKept`)
+  and holds a moved one to the future and the window
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.update`];
+  the invite candidates are answered whatever the registration window says, the invite itself is what it closes
+  [`MockTournamentInviteRepository.swift:MockTournamentInviteRepository.candidates`]; seeds are an entry's place
+  in registration order after every entry write, so a removal renumbers the ones behind it
+  [`MockTournamentRepository+Entries.swift`]; managing a team that is not the caller's answers
+  `.tournamentRemoval(.notTheirTeam)`.
+- Side Effects: none new.
+- Verification: `lilyTests/Tournaments/MockTournamentStoredStartTests.swift`, `MockTournamentSeedsTests.swift`,
+  `MockTournamentInviteRepositoryTests.swift`, `TournamentRemovalTests.swift`,
+  `lilyTests/Networking/URLSessionAPIClientPathTests.swift` (a hand-added player's id goes out as `manual%23...`;
+  written, not run).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `MockTournamentInviteRepository.invite(groupID:userID:)` refuses a self-invite first, with
+  `.inviteUnavailable`, as Laurel does (it answered "already entered")
+  [`lily/Features/Tournaments/Implementations/MockTournamentInviteRepository.swift:MockTournamentInviteRepository.invite(groupID:userID:)`].
+  Tests (unrun): `MockTournamentInviteRepositoryTests.theBackendsRefusals` (one case added).
+- The `Mock*.swift` files of this directory are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one. What the landing's `IntroFixtures` draws stays in
+  every build: of `MockTournamentFixtures` the Kickers Cup (`kickersCupID`, `callerMarker`, `kickersTeams`,
+  `Result`, `entryID(tournamentID:index:)`, `kickersCup`, `coordinate(offset:)`) and the two other
+  tournaments' id constants
+  [`lily/Features/Tournaments/Implementations/MockTournamentFixtures.swift:MockTournamentFixtures.kickersCup`].
+
+### The room of a started tournament
+
+Its contract is a part of its own, [`EGM-Room.md`](EGM-Room.md): the five room requests of
+`RemoteTournamentRepository` and the codes they restate, and the mock's markers, departures, returns, the
+organiser's list of removals and the undo (`MockTournamentRepository+Room.swift`,
+`MockTournamentRepository+RoomRemovals.swift`). `isInRoom(_ tournament:)` of the mock's main file is
+`isOrganizerOrPlayer`
+[`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.isOrganizerOrPlayer`].

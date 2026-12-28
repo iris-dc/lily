@@ -5,6 +5,7 @@ final class UserDefaultsSessionStore: SessionStore {
     private let logger: any Logging
     private let key = AppConfig.Storage.Keys.storedSession
     private let owedKey = AppConfig.Storage.Keys.owedSignOuts
+    private let sweepsKey = AppConfig.Storage.Keys.owedDeviceSweeps
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
@@ -44,25 +45,41 @@ final class UserDefaultsSessionStore: SessionStore {
     }
 
     func loadOwedSignOuts() -> [String: Date] {
-        guard let data = defaults.data(forKey: owedKey) else { return [:] }
+        loadDates(forKey: owedKey, named: "owed sign-outs")
+    }
+
+    func saveOwedSignOuts(_ owed: [String: Date]) {
+        saveDates(owed, forKey: owedKey, named: "owed sign-outs")
+    }
+
+    func loadOwedDeviceSweeps() -> [String: Date] {
+        loadDates(forKey: sweepsKey, named: "owed device sweeps")
+    }
+
+    func saveOwedDeviceSweeps(_ owed: [String: Date]) {
+        saveDates(owed, forKey: sweepsKey, named: "owed device sweeps")
+    }
+
+    private func loadDates(forKey key: String, named what: String) -> [String: Date] {
+        guard let data = defaults.data(forKey: key) else { return [:] }
         do {
             return try decoder.decode([String: Date].self, from: data)
         } catch {
-            logger.warning(.cache, "Stored owed sign-outs unreadable, discarding: \(error)")
-            defaults.removeObject(forKey: owedKey)
+            logger.warning(.cache, "Stored \(what) unreadable, discarding: \(error)")
+            defaults.removeObject(forKey: key)
             return [:]
         }
     }
 
-    func saveOwedSignOuts(_ owed: [String: Date]) {
-        guard !owed.isEmpty else {
-            defaults.removeObject(forKey: owedKey)
+    private func saveDates(_ dates: [String: Date], forKey key: String, named what: String) {
+        guard !dates.isEmpty else {
+            defaults.removeObject(forKey: key)
             return
         }
         do {
-            defaults.set(try encoder.encode(owed), forKey: owedKey)
+            defaults.set(try encoder.encode(dates), forKey: key)
         } catch {
-            logger.error(.cache, "Storing owed sign-outs failed: \(error)")
+            logger.error(.cache, "Storing \(what) failed: \(error)")
         }
     }
 }

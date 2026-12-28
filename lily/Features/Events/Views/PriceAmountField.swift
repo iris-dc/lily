@@ -97,6 +97,7 @@ struct PriceAmountField: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var text = ""
     ContentScreen {
@@ -108,3 +109,4 @@ struct PriceAmountField: View {
                          currencyIdentifier: AccessibilityIdentifiers.createPriceCurrency)
     }
 }
+#endif

@@ -6,10 +6,9 @@ import Foundation
 /// The mutating copies are what the mock repository stores and answers; the backend builds the same shapes.
 nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     private(set) var id: String
-    /// A snapshot of the coach's display name; the placeholder when `deleted`.
+    /// A snapshot of the coach's display name. There is no deleted coach to show: an account's deletion erases
+    /// the profile, and a booking carries the placeholder name and its own flag instead.
     let displayName: String
-    /// The coach's account was deleted (the deletion contract's tombstone). Absent unless true.
-    let deleted: Bool?
     let headline: String
     /// A coach who wrote nothing has an empty about; a missing key reads the same.
     let about: String
@@ -47,7 +46,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
 
     init(id: String,
          displayName: String,
-         deleted: Bool? = nil,
          headline: String,
          about: String = "",
          types: [EventType],
@@ -66,7 +64,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
          createdAt: Date) {
         self.id = id
         self.displayName = displayName
-        self.deleted = deleted
         self.headline = headline
         self.about = about
         self.types = types
@@ -87,7 +84,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, displayName, deleted, headline, about, types, locationName, latitude, longitude, meetingPoint, timeZone,
+        case id, displayName, headline, about, types, locationName, latitude, longitude, meetingPoint, timeZone,
              offers, rating, sessionCount, listed, availableDays, nextFreeAt, weeklyHours, invitationText, createdAt,
              avatar, photos
     }
@@ -98,7 +95,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         displayName = try container.decode(String.self, forKey: .displayName)
-        deleted = try container.decodeIfPresent(Bool.self, forKey: .deleted)
         headline = try container.decode(String.self, forKey: .headline)
         about = try container.decodeIfPresent(String.self, forKey: .about) ?? ""
         types = try container.decode([EventType].self, forKey: .types)
@@ -120,14 +116,11 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         photos = try container.decodeIfPresent([CoachPhoto].self, forKey: .photos) ?? []
     }
 
-    var isDeleted: Bool { deleted ?? false }
     var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
     /// The zone the hours are local to; a name this device does not know reads as GMT, and the instants still hold.
     var zone: TimeZone { TimeZone(identifier: timeZone) ?? .gmt }
     /// Nobody reviewed the coach yet: the card says "New" where the stars would be.
     var isNew: Bool { !rating.hasReviews }
-    /// The offer the card's "from €45" names: the lowest price, a free offer counting as nothing.
-    var cheapestOffer: CoachOffer? { offers.min { $0.priceAmount < $1.priceAmount } }
     /// The offer `nextFreeAt` is computed for.
     var shortestOffer: CoachOffer? { offers.min { $0.minutes < $1.minutes } }
 
@@ -139,10 +132,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     /// distance rule; `nil` while the user's position is unknown.
     func distance(from origin: Coordinate?) -> Measurement<UnitLength>? {
         coordinate.distance(from: origin)
-    }
-
-    func isCoached(by userID: String?) -> Bool {
-        userID != nil && id == userID
     }
 
     /// The coach as one reader gets it: `nextFreeAt` as it stands for them, the general hours for the owner alone.
@@ -189,7 +178,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     func saving(_ draft: CoachDraft, at coordinate: Coordinate, named name: String? = nil) -> Coach {
         Coach(id: id,
               displayName: name ?? displayName,
-              deleted: deleted,
               headline: draft.trimmedHeadline,
               about: draft.about.trimmed,
               types: draft.types,
@@ -251,8 +239,6 @@ nonisolated struct CoachOffer: Identifiable, Hashable, Codable, Sendable {
     }
 
     var isFree: Bool { price?.isFree ?? true }
-    /// The amount the cheapest-offer rule compares; nothing for a free offer.
-    var priceAmount: Decimal { price?.amount ?? 0 }
     /// What the backend accepts for a length: within the range, on the slider's step.
     var hasValidLength: Bool {
         AppConfig.Coaches.offerMinutesRange.contains(minutes) && minutes.isMultiple(of: AppConfig.Coaches.offerMinutesStep)

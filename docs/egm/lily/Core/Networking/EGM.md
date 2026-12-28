@@ -35,7 +35,8 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`, since 2026-12-22
   `UploadTarget`, and since 2026-12-23 `LossyRows` with `DroppedRows`, `BareRowList` and `decodeRows(_:forKey:)`:
   a list read row by row, a row that does not decode left out and logged by the client), [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 97 cases since 2026-12-22 (the five of
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 98 cases since 2026-12-23 (`EVENT_LIMIT`, the
+  entry of that date below); 97 since 2026-12-22 (the five of
   photos: `PHOTOS_DISABLED` → `.photo(.disabled)`, `PHOTO_TOO_LARGE` → `.photo(.tooLarge)`, `PHOTO_NOT_ALLOWED` →
   `.photo(.notAPicture)`, `PHOTO_NOT_FOUND` → `.photo(.notFound)`, `PHOTO_LIMIT_REACHED` → `.photo(.limitReached)`);
   92 since 2026-12-19 (Premium's
@@ -73,12 +74,15 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   none left; also what the loser of a race for the last one is answered), `PACK_ID_REUSED` (the same client id
   sent again with other details) and `TOO_MANY_PACK_REQUESTS`);
   `var appError: AppError`
-  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 96 codes as
-  `BackendErrorCodeTests` counts them (89 until Phase 4 of 2026-12-12, 86 until that day: 71 on 2026-12-02, the
-  fourteen of the coaches plan
+  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 105 codes as
+  `BackendErrorCodeTests` counts them (96 on 2026-12-12 after Phase 4, 89 until Phase 4, 86 until that day: 71 on
+  2026-12-02, the fourteen of the coaches plan
   and `DISPLAY_NAME_REQUIRED`, on Laurel's `main` at `161af0f`, 2026-12-08; the three of Phase 3 and the seven
-  of Phase 4 are in Laurel's uncommitted tree at the time of writing) are
-  these 89 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
+  of Phase 4 were in Laurel's uncommitted tree when this was written and are on its `main` since `33abd78`,
+  2026-12-13) are
+  the enum's 98 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case (restated 2026-12-26: the
+  sentence read "96 codes ... these 89 less `TERMS_REQUIRED`" beside an enum of 97; Laurel's `ErrorCodes.java`
+  holds 106 on that day, the 105 and `LATER_MATCH_PLAYED`, whose case is the tournament correction's)
   on purpose: the framework codes `VALIDATION_FAILED`, `UNAUTHENTICATED`, `INTERNAL_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
   `UNSUPPORTED_MEDIA_TYPE` and the operator codes `REPORT_NOT_FOUND` and `FEEDBACK_NOT_FOUND`, which fall to the
   route's fallback.
@@ -91,7 +95,8 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   sendIfServed<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws
   -> Response? }` [`lily/Core/Networking/APIClient+Failing.swift:APIClient.sendIfServed(_:failingWith:)`; in
   `APIFailureMapping.swift` until 2026-12-22]. The
-  status it looks for is `AppConfig.API.notFoundStatus` (404, `lily/Config/AppConfig+Packs.swift`).
+  statuses it looks for are `AppConfig.API.notFoundStatus` (404) and `AppConfig.API.methodNotAllowedStatus` (405),
+  both in `lily/Config/AppConfig+Packs.swift`.
 - Since 2026-12-22: `nonisolated enum PresignedPut`: `enum Failure: Error, Equatable, Sendable { case
   refused(status: Int), connection(String) }`; `static func send(_ fileURL: URL, to target: UploadTarget, over
   session: URLSession, onBytesSent: @escaping @Sendable (Int64) -> Void) async throws`;
@@ -132,6 +137,16 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
 - **2026-12-24, the last polish.** `APIError.retryAfterSeconds(_ header: String?) -> TimeInterval?` (static, `nonisolated`)
   [`lily/Core/Networking/Models/APIError.swift:APIError.retryAfterSeconds`].
 
+- **2026-12-25** (XB-01). `APIError.saysTheAccountIsDeleted: Bool`
+  (`lily/Core/Networking/APIFailureMapping.swift:APIError.saysTheAccountIsDeleted`).
+- **2026-12-25** (LH-02). `PresignedPut.makeSession(waitsForConnectivity:timeout:stall:)`: `stall` now defaults to
+  `AppConfig.Chat.Attachments.uploadStallTimeout` (`lily/Core/Networking/PresignedPut.swift:PresignedPut.makeSession`).
+- **2026-12-26.** `[lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode.laterMatchPlayed]`: `case
+  laterMatchPlayed = "LATER_MATCH_PLAYED"`, mapped by `appError` to `.overtaken(.laterMatchPlayed)`.
+
+- **2026-12-26.** `APIError.pauseBeforeReadingAgain: Duration?`
+  [`lily/Core/Networking/APIFailureMapping.swift:APIError.pauseBeforeReadingAgain`].
+
 ## Invariants
 
 - `BackendErrorCode.appError` is an exhaustive switch (a new code without a mapping fails to compile; exhaustive as a
@@ -158,13 +173,15 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   fallback `.bookingActionFailed` said only that it did not work
   [`APIFailureMapping.swift:BackendErrorCode.appError`].
 - `APIError.appError(fallback:)`: a non-`.http` error is the fallback; `AppConfig.API.unauthorizedStatus` is
-  `.sessionExpired`, `AppConfig.API.rateLimitedStatus` is `.rateLimited(retryAfter:)` and
+  `.sessionExpired` (2026-12-25: by then the client has renewed the token once and repeated the request, or the
+  401 is the client's own for a signed-in caller the pool holds no session for:
+  [Implementations](./Implementations/EGM.md)), `AppConfig.API.rateLimitedStatus` is `.rateLimited(retryAfter:)` and
   `AppConfig.API.contentTooLargeStatus` is `.requestTooLarge`, all three before the body is read (they may come without
   one); a known body code maps through `BackendErrorCode`; anything else is the fallback
   [`APIFailureMapping.swift:APIError.appError(fallback:)`].
 - `send(_:failingWith:)`: an `APIError` becomes its `appError(fallback:)`; a `URLError` other than `.cancelled`
   becomes `AppError.network`; `URLError.cancelled` and every other error pass through unchanged
-  [`APIFailureMapping.swift:APIClient.send(_:failingWith:)`].
+  [`APIClient+Failing.swift:APIClient.send(_:failingWith:)`].
 - The packs' codes (2026-12-12, Phase 4). Each of the seven has a case and an `AppError` of its own
   (`.offerHasPacks`, `.packNotFound`, `.packNotPending`, `.packNotActive`, `.packExhausted`, `.packIDReused`,
   `.tooManyPackRequests`), on whichever route answers it: `PACK_NOT_FOUND`, `PACK_NOT_ACTIVE` and
@@ -177,22 +194,37 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   `lily/Features/Coaches/Implementations/RemotePackRepository.swift:asPackRoute`].
 - `saysTheRouteIsMissing` (2026-12-12, Phase 4) is true for an `.http` error with status
   `AppConfig.API.notFoundStatus` whose body is absent or names a code with no case in `BackendErrorCode`
-  (Laurel's framework `NOT_FOUND` among them), and for nothing else: a 404 with a code the app knows
+  (Laurel's framework `NOT_FOUND` among them), and for one with status `AppConfig.API.methodNotAllowedStatus`
+  whatever its body (a path the backend serves for another method alone, as `GET /api/groups/{id}/invites` on a
+  backend that only takes the send there), and for nothing else: a 404 with a code the app knows
   (`COACH_NOT_FOUND`, `PACK_NOT_FOUND`) is a thing a route looked for and did not find, and any other status is
-  a failure whatever its body says [`APIFailureMapping.swift:APIError.saysTheRouteIsMissing`].
+  a failure whatever its body says. Only `sendIfServed` asks it, and only reads go through `sendIfServed`: a
+  write answered 405 is a failure [`APIFailureMapping.swift:APIError.saysTheRouteIsMissing`].
 - `sendIfServed(_:failingWith:)` (2026-12-12, Phase 4) answers `nil` exactly when the failure
   `saysTheRouteIsMissing`; otherwise it is `send(_:failingWith:)`: an `APIError` becomes its
   `appError(fallback:)`, a `URLError` other than `.cancelled` becomes `.network`, a cancellation and every other
-  error pass through. It is for a list an older backend may not have; a read of one thing, or a write, must
-  not use it, since "not served" would then read as success. Its one caller is the packs' list
+  error pass through. It is for a read whose absence has a safe meaning of its own, on a route an older
+  backend may not have: an empty list, or a state that says "nothing". A write must never use it, and neither
+  must a read whose `nil` would hide a failure (one thing the caller asked for by id), since "not served" would
+  then read as success. It has three callers, each of which names what `nil` means
+  (the rule read "a list ... a read of one thing must not use it ... its one caller is the packs' list" until
+  2026-12-26; Premium's read, of one record, has used it since 2026-12-19 and the pending invites' since
+  2026-12-25): the packs' list
   (`lily/Features/Coaches/Implementations/RemotePackRepository.swift:RemotePackRepository.packs(as:)`), which
-  answers an empty list and logs one warning; one pack, the request and the four writes go through the plain
-  send, so the same 404 there is their route's fallback
-  [`APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`]. Known gap: the client under it has
+  answers an empty list and logs one warning; a group's pending invites
+  (`lily/Features/Groups/Implementations/RemoteInviteRepository.swift:RemoteInviteRepository.pendingInvites(groupID:)`),
+  which answers `nil`, shown as no invites with one warning by `PendingInvitesViewModel.load()`; and who is
+  Premium (`lily/Features/Premium/Implementations/RemotePremiumRepository.swift:RemotePremiumRepository.state()`,
+  `GET /api/me/premium`), where no route reads as `PremiumState.none`: nobody is a member on a backend that
+  has no Premium, and the claim of a purchase goes through the plain send and fails loudly there. One pack,
+  the request and the four pack writes, an invite sent or withdrawn and the purchase's claim go through the
+  plain send, so the same 404 there is their route's fallback
+  [`APIClient+Failing.swift:APIClient.sendIfServed(_:failingWith:)`]. Known gap: the client under it has
   already logged that 404 at error, since an uncoded 404 is no refusal by its rule
   (`lily/Core/Networking/Implementations/URLSessionAPIClient.swift:isRefusal`), so against a Laurel without
-  packs every read of the list leaves one error line (`<endpoint> failed with status 404`) beside the
-  repository's warning, though nothing failed for the caller.
+  the route every such read leaves one error line (`<endpoint> failed with status 404`) though nothing failed
+  for the caller: beside the repository's warning for the packs' list and the invites, and with no line of
+  the caller's own for Premium, once a session (and again once the record ran out) in a build with Premium.
 - `LostRace.attemptTwice` retries exactly once, only on `AppError.tryAgain`, after `sleep(delay)`; a second
   `tryAgain` propagates like any refusal [`LostRace.swift:LostRace.attemptTwice`]. (Superseded 2026-12-24:
   it also retries once on `AppError.tryAgainLater` whose wait it sits out; the dated entries below.)
@@ -278,6 +310,29 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   `LostRace.attemptTwice` sits out a `tryAgainLater` only when its wait lies in
   `0...AppConfig.API.tryAgainLaterMaxWait`; any other (longer, negative, not a number) is rethrown with no wait
   and no repeat, and no such value is converted to an integer [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`].
+- `PresignedPut.makeSession(...)` since 2026-12-25 sets `urlCache = nil`, like every session the app builds
+  [`lily/Core/Networking/PresignedPut.swift:PresignedPut.makeSession`].
+
+- **2026-12-25.** `saysTheAccountIsDeleted` is true exactly for an `.http` of status 401 whose body's code is
+  `AppConfig.API.unauthenticatedCode`; a 401 with no body, with another code, and the code under another status
+  are false. `appError(fallback:)` is unchanged: every 401 is `.sessionExpired`.
+- **2026-12-25.** A session of `PresignedPut.makeSession()` gives up an upload under way after
+  `uploadStallTimeout` (30 s) without a byte moved and the whole upload, its wait for a connection included,
+  after `uploadTimeout` (800 s).
+- **2026-12-26.** `TRY_AGAIN`, `USER_NOT_FOUND` and `EVENT_STARTED` keep their shared mapping (`.tryAgain`,
+  `.userNotFound`, `.eventStarted`); the routes on which they mean something else restate them in their own repository
+  (`RemoteTournamentRepository.confirm`, `AppError.asInviteRefusal`, `RemoteEventRepository.update`).
+
+- **2026-12-26.** `pauseBeforeReadingAgain` is `nil` unless the body's code is `TRY_AGAIN`; then the header's wait when
+  it is above 0 and at most `AppConfig.API.tryAgainLaterMaxWait`, `AppConfig.API.tryAgainDelay` when there is
+  none, `nil` for a longer one [`lily/Core/Networking/APIFailureMapping.swift:APIError.pauseBeforeReadingAgain`].
+- **2026-12-26.** `WriteGate.run` and `CreateFlow` log a failure that `isRefusalOfAnyWrite` at warning, whatever the
+  screen's `isExpected` says [`lily/Core/Networking/WriteGate.swift:WriteGate`,
+  `lily/Core/Networking/CreateFlow.swift:CreateFlow`].
+- **2026-12-26 (part 11).** `BackendErrorCode.termsRequired` is removed: the enum has 98 cases, Laurel's 106 codes are
+  these 98 plus the eight without a case, and a `TERMS_REQUIRED` still answered reads as the fallback of the
+  route it arrived on [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. The earlier counts
+  in this contract (89, "less `TERMS_REQUIRED`") are superseded.
 
 ## Side Effects
 
@@ -364,3 +419,28 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
 
 - **2026-12-24, the last polish.** `RetryAfterHeaderTests` (22 hostile values, seven kept, the client over the wire for a 429 and a
   `TRY_AGAIN`); `LostRaceTests.aWaitThatIsNoneFailsTheWriteWithoutWaiting`.
+
+- **2026-12-25.** `RemoteMeRepositoryTests.theGatesCodeCountsOnlyOnA401`; `URLSessionAttachmentUploaderTests
+  .theSessionGivesUpAStalledUploadEarlyAndGivesTheLargestFileItsTime`, `.thePhotoUploadersSessionKeepsItsOwnLimits`.
+- **2026-12-26** (compiled, not run). `BackendErrorCodeTests` (the table holds `LATER_MATCH_PLAYED`);
+  `RemoteTournamentCorrectionTests`.
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Networking/ReadAgainTests.swift` (6),
+  `lilyTests/Networking/WriteGateTests.swift` (`whatAnyWriteCanMeetIsLoggedAsAWarningAndReported`),
+  `lilyTests/Networking/CreateFlowTests.swift` (a refused text is a warning),
+  `lilyTests/Networking/HourLongWaitTests.swift` (4).
+- 2026-12-26 (part 11): `BackendErrorCodeTests.theRetiredTermsCodeFallsToTheRoutesFallback`, `theEnumAndTheCodesWithoutACaseAreLaurelsList` (98).
+- **2026-12-26, the low bucket (T3).** No code change. `send(_:failingWith:)`'s comment says what passes through unmapped (an
+  error neither the backend's nor the transport's). Test (unrun):
+  `URLSessionAPIClientQueryAndLogTests.aHashInAPathSegmentIsEncoded` (`manual#<ulid>` leaves as `manual%23...`).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `CreateFlow.submit(clientID:details:describing:send:update:)` (generic over `Details: Equatable`): the flow
+  remembers the details of an attempt whose outcome nobody learned (the send failed with an unknown outcome and
+  the lookup failed too; `UnsettledAttempts`, for the life of the flow). A later attempt whose lookup finds the
+  caller's item after such an attempt with other details sends the draft as an update, the path
+  `.createIdReused` takes, instead of settling on what may be the first attempt's item
+  [`lily/Core/Networking/CreateFlow.swift:CreateFlow.submit(clientID:details:describing:send:update:)`].
+  `submit(clientID:describing:send:update:)` stays and compares nothing. The same details twice, or a first
+  attempt the lookup settled as not landed, behave as before. Tests (unrun):
+  `lilyTests/Networking/CreateFlowEditedDraftTests.swift` (5).

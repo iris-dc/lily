@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Uploads into the mock store: the progress ring moves in `mockUploadSteps` steps over `mockUploadDelay` (paced by
 /// an injected `Sleep`, so the tests need no clock), then the file's bytes land under the ticket's id.
 final class MockAttachmentUploader: AttachmentUploader {
@@ -26,3 +27,4 @@ final class MockAttachmentUploader: AttachmentUploader {
         }
     }
 }
+#endif

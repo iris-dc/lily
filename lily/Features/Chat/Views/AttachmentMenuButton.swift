@@ -49,8 +49,7 @@ struct AttachmentMenuButton: View {
                       matching: .any(of: [.images, .videos]))
         .onChange(of: pickerItems) { takePickedItems() }
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker { attachments.add(cameraImage: $0) }
-                .ignoresSafeArea()
+            CameraScreen { attachments.add(cameraImage: $0) }
         }
         .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) {
             takePickedFiles($0)

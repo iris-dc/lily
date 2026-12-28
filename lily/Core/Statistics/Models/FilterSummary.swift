@@ -1,6 +1,7 @@
 import Foundation
 
-/// The shape of a filter, without its values: which criteria were used, not the dates or the place.
+/// The shape of a filter: which criteria were used, with their plain settings (the radius in metres, the fewest
+/// attendees, the level, the times of day), and never the dates or the place.
 nonisolated struct FilterSummary: Encodable, Equatable, Sendable {
     /// Wire names in a fixed order, so equal selections encode equally, cut to `AppConfig.Statistics.maxFilterTypes`:
     /// Laurel answers a longer list with a 400 that drops the whole batch, and only unknown names could push a filter

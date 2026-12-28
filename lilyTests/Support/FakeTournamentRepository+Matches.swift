@@ -18,11 +18,23 @@ extension FakeTournamentRepository {
         return try answer(scored, in: detail)
     }
 
-    func confirm(id: String, matchID: String) async throws -> TournamentDetail {
+    /// A named score that is not the stored report is refused as the backend refuses it; nothing is written.
+    func confirm(id: String, matchID: String, scoreA: Int, scoreB: Int) async throws -> TournamentDetail {
         confirmedMatchIDs.append(matchID)
+        confirmedScores.append(Report(matchID: matchID, scoreA: scoreA, scoreB: scoreB))
         try throwIfScripted()
         let (detail, match) = try storedMatch(id, matchID)
+        guard match.scoreA == scoreA, match.scoreB == scoreB else { throw AppError.overtaken(.reportChanged) }
         return try answer(match.confirming(by: TestFixtures.user.id, at: .now), in: detail)
+    }
+
+    func correct(id: String, matchID: String, _ correction: MatchCorrection) async throws -> TournamentDetail {
+        corrections.append((matchID, correction))
+        try throwIfScripted()
+        let (detail, match) = try storedMatch(id, matchID)
+        let stored = store(detail.correcting(correction.applied(to: match, by: TestFixtures.user.id, at: .now), at: .now))
+        try throwLostAnswer()
+        return stored
     }
 
     func dispute(id: String, matchID: String) async throws -> TournamentDetail {

@@ -201,7 +201,8 @@ struct RealtimeReconnectTests {
     }
 
     /// The tokenless-reconnect budget is the signed-in user's too: another user signing in while a "no token" backoff is
-    /// pending drops the timer and starts the count over, and their own first connect without a token arms nothing.
+    /// pending drops the timer and starts the count and the table over; their own first connect without a token is
+    /// the first of their budget.
     @Test func aChangedUserStartsTheTokenlessReconnectBudgetOver() async {
         let tokens = FakeAuthTokenProvider(token: "eyJ.token")
         tokens.freshTokens = [nil]
@@ -215,8 +216,8 @@ struct RealtimeReconnectTests {
 
         tokens.token = nil
         await harness.controller.setDesired(active: true, user: AuthUser(id: "u-2", email: nil))
-        await settle(until: { harness.sleep.held.isEmpty })
-        #expect(harness.controller.reconnectsWithoutToken == 0 && harness.controller.state == .disconnected)
+        await settle(until: { harness.sleep.held.map(\.seconds) == [table[0] * jitter] })
+        #expect(harness.controller.reconnectsWithoutToken == 1 && harness.controller.state == .disconnected)
         #expect(harness.transport.connectCount == 1, "no token, no connect for the new user either")
     }
 

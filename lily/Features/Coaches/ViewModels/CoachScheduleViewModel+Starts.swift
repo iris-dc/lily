@@ -7,12 +7,27 @@ import Foundation
 /// cancels nothing, so a week whose read is out is waited for, never asked for again, and the page that closes
 /// ends what is out.
 extension CoachScheduleViewModel {
-    /// The week the pages lead on to; `nil` on the last one.
-    var nextWeek: WeekSpan? { canShowNextWeek ? week.next : nil }
+    /// What one load is for: the view's task restarts when any part moves.
+    struct LoadKey: Hashable {
+        let offerID: String?
+        let week: CalendarDay
+        let version: Int
+        /// How often the page stood again after a request that led nowhere.
+        let returns: Int
+    }
 
-    /// The week that holds the chosen start; `nil` while nothing is chosen.
-    var chosenWeek: WeekSpan? {
-        selectedStart.map { WeekSpan(containing: $0, calendar: calendar) }
+    /// What a kept answer is stamped with and held against: the count of the changes to coaches and of the
+    /// app's returns from the background. Both only ever go up, so their sum moves when either does, and a
+    /// week read before the app was last away is stale like one read before a change: a start somebody else
+    /// took meanwhile, or one whose time came, reached the page by no notice.
+    var startsVersion: Int { changes.version + stay() }
+
+    /// A start the page drew as free, or holds as the choice, came too close to be asked for: what the page
+    /// keeps is older than the clock, so nothing is chosen or asked for, and the weeks are read again; a
+    /// choice the fresh answer no longer offers goes with it.
+    func readAfterAStartsTimeCame() {
+        logger.info(.coaches, "A start of coach \(coach.id) the page held as free came too close to ask for; reading again")
+        Task { [weak self] in await self?.reload() }
     }
 
     /// Reads the starts on screen unless the page holds an answer that is still good.
@@ -38,7 +53,7 @@ extension CoachScheduleViewModel {
     /// What the week on screen needs read: nothing while its answer is good, and nothing on a page that closed.
     private var shownAsk: StartsAsk? {
         guard !isClosed, let offer else { return nil }
-        let version = changes.version
+        let version = startsVersion
         let read = keptWeeks(of: offer).read(showing: week, next: nextWeek, at: version, in: coach.zone)
         return read.map { StartsAsk(read: $0, offerID: offer.id, version: version) }
     }
@@ -47,7 +62,7 @@ extension CoachScheduleViewModel {
     /// week on screen is not read, and nothing while this one's answer is good.
     private func aheadAsk(of ahead: WeekSpan?) -> StartsAsk? {
         guard !isClosed, let offer else { return nil }
-        let version = changes.version
+        let version = startsVersion
         let read = keptWeeks(of: offer).readAhead(of: ahead, showing: week, at: version, in: coach.zone)
         return read.map { StartsAsk(read: $0, offerID: offer.id, version: version) }
     }
@@ -110,7 +125,7 @@ extension CoachScheduleViewModel {
     /// Asks for the read's dates and keeps the answer for each of its weeks, at the version it was asked at; a
     /// choice the answer no longer offers goes with it.
     private func fetch(_ read: StartsRead, of offer: CoachOffer) async throws {
-        let version = changes.version
+        let version = startsVersion
         let slots = try await repository.slots(coachID: coach.id, offerID: offer.id, from: read.from, days: read.days)
         let horizon = now().addingTimeInterval(AppConfig.Coaches.bookingHorizon)
         kept[offer.id, default: KeptWeeks()].keep(slots.slots, of: read, at: version, horizon: horizon)

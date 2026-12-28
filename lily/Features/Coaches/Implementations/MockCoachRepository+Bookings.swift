@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Bookings in the mock, by the backend's rules: a request holds every half hour it covers until it is declined,
 /// cancelled or its start passes; an unanswered request past its start reads expired; a repeat of a write that
 /// landed answers it again; an approval keeps the message the coach sent with it; a review moves the coach's
@@ -120,32 +121,43 @@ extension MockCoachRepository: BookingRepository {
     }
 
     /// Like the backend: the booker alone; a repeat answers the stored review; a review the validation refuses is
-    /// a bare `400`; then the session must be approved, over, and inside the window.
+    /// a bare `400`; then the session must be approved, over, and inside the window. The rating counts one review
+    /// per person and coach, the newest.
     func review(bookingID: String, _ draft: ReviewDraft) async throws -> CoachReview {
         let (booking, role) = try party(to: bookingID)
         guard role == .booker else { throw AppError.notYourBooking }
         let reviewID = "\(bookingID)-review"
-        let caller = identity.currentUserID
-        if let stored = storedReviews[booking.coachId]?.first(where: { $0.id == reviewID }) {
-            return stored.replacingAuthor(MockCoachFixtures.callerMarker, with: caller)
+        let signedIn = identity.currentUserID != nil
+        if let stored = storedReviews[booking.coachId]?.first(where: { $0.id == reviewID }) ?? supersededReviews[reviewID] {
+            return stored.read(signedIn: signedIn)
         }
         guard draft.isValid else { throw AppError.reviewFailed }
         let moment = now()
         guard booking.read(by: .booker, now: moment).canReview else { throw AppError.reviewNotAllowed }
         let review = CoachReview(id: reviewID,
                                  coachId: booking.coachId,
-                                 authorId: booking.bookerId,
                                  authorName: booking.bookerName,
                                  stars: draft.stars,
                                  tags: draft.tags,
                                  text: draft.trimmedText,
                                  offerName: booking.offer.name,
-                                 createdAt: moment)
+                                 createdAt: moment,
+                                 mine: true)
+        // One counted and listed review per person and coach, the newest: a later one takes the earlier one's
+        // place in the list and its stars in the rating, so the count stays where it was.
+        let earlier = storedReviews[booking.coachId]?.first(where: \.isMine)
+        if let earlier {
+            storedReviews[booking.coachId]?.removeAll { $0.id == earlier.id }
+            supersededReviews[earlier.id] = earlier
+        }
         storedReviews[booking.coachId, default: []].insert(review, at: 0)
         storedBookings[bookingID] = booking.markingReviewed()
-        storedCoaches[booking.coachId] = storedCoaches[booking.coachId].map { $0.rated($0.rating.adding(stars: draft.stars)) }
+        storedCoaches[booking.coachId] = storedCoaches[booking.coachId].map { coach in
+            let without = earlier.map { coach.rating.removing(stars: $0.stars) } ?? coach.rating
+            return coach.rated(without.adding(stars: draft.stars))
+        }
         logger.info(.coaches, "Mock review posted for booking \(bookingID) of coach \(booking.coachId)")
-        return review.replacingAuthor(MockCoachFixtures.callerMarker, with: caller)
+        return review.read(signedIn: signedIn)
     }
 
     /// The booking as one side reads it now: expiry and review eligibility judged on the read, the coach's side
@@ -226,3 +238,4 @@ extension MockCoachRepository: BookingRepository {
         storedCoaches[coachKey] = storedCoaches[coachKey]?.countingSessions(delta)
     }
 }
+#endif

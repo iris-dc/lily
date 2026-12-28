@@ -4,8 +4,8 @@ import Testing
 
 /// The mock holds a game's times to the backend's rules: a start ahead of now, a set finish after it, and both no
 /// further than the window reaches (731 days ahead, its end in). Anything else is refused as the backend's bare
-/// `VALIDATION_FAILED` reaches the app, each route's own fallback, with nothing stored. A game has no stored-time
-/// exception: an edit is judged like a create.
+/// `VALIDATION_FAILED` reaches the app, each route's own fallback, with nothing stored. An edit's new times are
+/// judged like a create's; the times it sends back as stored stand (`MockEventRepositoryBegunGameTests`).
 @MainActor
 struct MockEventRepositoryWindowTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -100,10 +100,15 @@ struct MockEventRepositoryWindowTests {
         #expect(try await repository.update(id: created.id, edit).endsAt == latest)
     }
 
-    /// The times are judged before the event is read, as the backend judges them before any read.
-    @Test func theWindowIsJudgedBeforeTheEventIsRead() async throws {
+    /// A finish that is not after the start is judged before the event is read, as the backend judges it before
+    /// any read; the window is judged against the stored times, so an edit of no game is not found first.
+    @Test func theFinishIsJudgedBeforeTheEventIsReadAndTheWindowAfter() async throws {
         var draft = newDraft()
-        draft.startsAt = latest.addingTimeInterval(60)
+        draft.endsAt = draft.startsAt
         await #expect(throws: AppError.eventUpdateFailed) { try await repository.update(id: "no-such-event", draft) }
+
+        draft.endsAt = nil
+        draft.startsAt = latest.addingTimeInterval(60)
+        await #expect(throws: AppError.eventNotFound) { try await repository.update(id: "no-such-event", draft) }
     }
 }

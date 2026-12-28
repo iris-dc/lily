@@ -38,9 +38,21 @@ target's default `@MainActor` isolation.
   flow offers no group choice unless a conformer overrides them; `placeSuggestions(for:)` has no default. The create
   and edit view models forward it to `GeocodingService.suggestions(for:near:)`, biased to the draft's spot, else the
   user's position (create) or the game's stored spot (edit).
-- **2026-12-23.** `EventDraftEditing` requires `latestTime: Date { get }`, the latest start and the latest finish
-  the pickers offer [`lily/Features/Events/Interfaces/EventDraftEditing.swift:EventDraftEditing.latestTime`]; it
-  has no default.
+- `EventDraftEditing` requires `latestTime: Date { get }`, the latest start and the latest finish the pickers
+  offer, and `earliestFinish: Date { get }`, the earliest finish the picker offers where the start lies before it
+  (a game that began) [`lily/Features/Events/Interfaces/EventDraftEditing.swift:EventDraftEditing.latestTime`,
+  `EventDraftEditing.earliestFinish`]; neither has a default.
+- `EventRepository.removeParticipant(eventId:userId:) async throws -> SportEvent`: the host takes one
+  person out of their own game and is answered the game as they now see it; a repeat for somebody this host
+  already removed answers the game as it is, somebody simply not in is `AppError.eventRemoval(.alreadyOut)`,
+  and a game that has begun takes no removal (`AppError.eventRemoval(.gameBegan)`).
+  `join(eventId:)` throws `AppError.eventRemoval(.removedByHost)` for somebody the host took out, until the host
+  invites them back [`lily/Features/Events/Interfaces/EventRepository.swift:EventRepository`].
+- **2026-12-26.** `[lily/Features/Events/Interfaces/EventRepository.swift:EventRepository.page]`: `func page(of scope:
+  EventScope, after cursor: String?) async throws -> Page<SportEvent>`, one page of the caller's own games (`joined`,
+  `past`), the first without a cursor.
+  `[lily/Features/Events/Interfaces/EventDraftEditing.swift:EventDraftEditing.fixedStart]`: `var fixedStart: Date? {
+  get }`, the start of a game that began, shown and not offered; the protocol extension answers `nil`.
 
 ## Invariants
 
@@ -64,3 +76,12 @@ target's default `@MainActor` isolation.
 
 - Run: `./scripts/ci.sh unit` from the repository root (the Events suites live under `lilyTests/Events`, e.g.
   `EventDraftEditingTests.swift`, `EventFilterStoreTests.swift`).
+- **2026-12-26** (compiled, not run). `OwnGamesPageTests`; `EditBegunEventTests`.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `EventDraftEditing` lost `showsGroupRow` and `explainsNoEligibleGroups` (requirement and default):
+  the form draws its group row when `lockedGroup != nil`
+  [`lily/Features/Events/Interfaces/EventDraftEditing.swift:EventDraftEditing`].
+- Invariants, Side Effects: none changed.
+- Verification: `lilyTests/Events/CreateEventGroupTests.swift`, `EditEventViewModelTests.swift` (written, not run).

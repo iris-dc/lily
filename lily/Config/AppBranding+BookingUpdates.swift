@@ -39,7 +39,7 @@ nonisolated extension AppBranding.Coaches {
         }
 
         /// The caption of the coach's notes; neither the card nor the notice carries a word of them.
-        static var notesTitle: String { localized("Session notes") }
+        static var notesTitle: String { AppBranding.Coaches.Notes.title }
         /// "Marta leaves notes on Lesson": to the person who booked.
         static func notesLeft(by coach: String, offer: String) -> String { localized("\(coach) leaves notes on \(offer)") }
         /// The card's line for the coach who wrote them.

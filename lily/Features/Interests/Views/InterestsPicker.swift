@@ -27,6 +27,7 @@ struct InterestsPicker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         ScrollView {
@@ -35,3 +36,4 @@ struct InterestsPicker: View {
         }
     }
 }
+#endif

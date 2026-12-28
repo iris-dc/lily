@@ -54,6 +54,10 @@ between the two sets (`lily/App/AppDependencies+Photos.swift:PhotoWiring`).
   `static func portrait(seed: String) -> Data`; `static func scene(_ index: Int) -> Data`
   [`lily/Core/Media/Implementations/MockPhotoArt.swift:MockPhotoArt`].
 
+- **2026-12-25** (LF-06, LB2-04). `SystemCameraAccess(logger:)`: `CameraAccess` over
+  `AVCaptureDevice.authorizationStatus(for: .video)`; `nonisolated static permission(for: AVAuthorizationStatus)`
+  (`lily/Core/Media/Implementations/SystemCameraAccess.swift:SystemCameraAccess`).
+
 ## Invariants
 
 - `PhotoEncoding.prepare` never decodes the full bitmap: it reads the header for the picture's size as it is seen
@@ -148,6 +152,12 @@ between the two sets (`lily/App/AppDependencies+Photos.swift:PhotoWiring`).
   and a court scene by index. `stableIndex` is the same for the same text on every launch, which `hashValue` is not
   [`MockPhotoArt.swift:MockPhotoArt.stableIndex(of:)`, `portrait(seed:)`, `scene(_:)`].
 
+- **2026-12-25.** `.restricted` and any status the SDK adds read as `.denied`. `request()` asks the system only
+  while the permission is `.notDetermined` and logs the answer once under `.ui` ("Camera access asked").
+- **2026-12-26 (part 11).** `DiskPhotoCache` looks a file up by `url.path(percentEncoded: false)`, as the attachment
+  cache does (both through `URL.diskPath` since the two steps were merged, 2026-12-26)
+  [`lily/Core/Media/Implementations/DiskPhotoCache.swift`].
+
 ## Side Effects
 
 - `PhotoEncoding.prepare` writes two files into `directory` (the temporary directory by default), atomically; the
@@ -160,7 +170,8 @@ between the two sets (`lily/App/AppDependencies+Photos.swift:PhotoWiring`).
   [`URLSessionPhotoFetcher.swift:URLSessionPhotoFetcher.bytes(at:)`].
 - `DiskPhotoCache`: creates, writes, touches and removes files under its directory. It logs `.cache` at info "Photo
   cache evicted <n> files (<bytes> B)" and at warning "Photo cache could not evict <n> files"
-  [`DiskPhotoCache.swift:DiskPhotoCache.evict()`].
+  [`DiskPhotoCache.swift:DiskPhotoCache.evict()`] (moved 2026-12-26: `LRUFileStore.evict()` in `lily/Core/System`,
+  which the cache holds).
 - `CachedPhotoLoader`: spawns one unstructured `Task` per address and side being decoded and one per address whose
   file is arriving, each cleared when it settles; holds decoded pictures in an `NSCache`; removes a cached file
   that will not decode. It logs `.cache` at debug "Photo cache hit", "Photo cache miss" and "Photo cache file
@@ -202,3 +213,24 @@ between the two sets (`lily/App/AppDependencies+Photos.swift:PhotoWiring`).
 - Not pinned by a unit suite: that a framed square is cut exactly square (the encoding tests allow each side a
   pixel either way), the memory budget in bytes, the uploader's session not waiting for a connection and its two timeouts,
   `URLSessionPhotoFetcher` against a live host, and what `MockPhotoArt` draws (seen in the UI tests' screens).
+
+- **2026-12-25.** `CameraAccessTests.aRefusalAndARestrictionAreBothRefusedAndOnlyNeverAskedIsAsked`.
+- 2026-12-26 (part 11): covered through the shared rule in `DiskAttachmentCachePathTests`; no test of its own.
+- **2026-12-26, the low bucket (T3).** `CachedPhotoLoader` remembers an address its host answered
+  `AppConfig.Media.finalRefusalStatuses` (403, 404, 410) for and answers `nil` without a request for
+  `AppConfig.Media.refusedAddressPause` (ten minutes); any other failure is tried again at the next ask, a file
+  arriving under the address lifts it, and the loader takes a clock (`now:`)
+  [`lily/Core/Media/Implementations/CachedPhotoLoader.swift:CachedPhotoLoader.image(for:side:)`]. `DiskPhotoCache`
+  asks by `URL.diskPath`. Correction of this contract's "never decodes the full bitmap": a frame that keeps less
+  than the photo's side is decoded at the file's full size
+  [`lily/Core/Media/Implementations/ImagePhotoPreparer.swift:PhotoEncoding.workingSide(upright:kept:maxDimension:)`].
+  `MockPhotoStore` and `MockPhotoArt` stay in every configuration (other areas' mocks draw from them). Tests
+  (unrun): `PhotoCacheAndLoaderTests.aRefusedAddressIsAskedForOnceUntilThePauseIsOver`,
+  `.aDownloadThatFailedWithoutARefusalIsTriedAgain`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `DiskPhotoCache` holds its files through `LRUFileStore` (name "Photo cache"): hits, stores, the eviction and
+  its two log lines are the shared store's; the naming and `remove` stay here
+  [`lily/Core/Media/Implementations/DiskPhotoCache.swift:DiskPhotoCache`]. No behaviour changed.
+- `MockPhotoArt` and `MockPhotoStore` (with `MockPhotoFetcher` and `MockPhotoUploader` in its file) are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one.

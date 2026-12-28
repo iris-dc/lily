@@ -123,6 +123,21 @@ final class StubBackend: Sendable {
         self.init { _ in .success(StubURLProtocol.Response(status: status, json: json, headers: headers)) }
     }
 
+    /// Answers `json` to a request bearing `token` and a bare 401 to every other credential, a missing one
+    /// included, as the backend refuses a token it does not accept before anything else.
+    convenience init(acceptingBearer token: String, json: String) {
+        self.init { request in
+            let sent = request.value(forHTTPHeaderField: AppConfig.API.Headers.authorization)
+            let accepted = sent == AppConfig.API.Headers.bearerPrefix + token
+            return .success(StubURLProtocol.Response(status: accepted ? 200 : 401, json: accepted ? json : ""))
+        }
+    }
+
+    /// The `Authorization` header of each request received, in order.
+    var credentials: [String?] {
+        requests.map { $0.value(forHTTPHeaderField: AppConfig.API.Headers.authorization) }
+    }
+
     func makeSession() -> URLSession {
         StubURLProtocol.makeSession()
     }

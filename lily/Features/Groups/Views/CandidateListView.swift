@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The body of a people sheet under its bar: the name search once there is someone to search among, then what the
-/// list has to show: room kept while the people load, a retry, nobody at all, nobody under the typed name, or one
-/// row per person. The answer fades in whole, the search field with its rows. The invite sheet and a group chat's
-/// picker draw their own rows in it.
+/// list has to show: room kept while the people load, a retry, the target's own word that it takes no invites,
+/// nobody at all, nobody under the typed name, or one row per person. The answer fades in whole, the search field
+/// with its rows. The invite sheet and a group chat's picker draw their own rows in it.
 struct CandidateListView<Row: View>: View {
     let content: CandidateListContent
     /// The people under the typed name.
@@ -54,6 +54,8 @@ struct CandidateListView<Row: View>: View {
                                       message: AppBranding.Groups.loadFailedMessage,
                                       actionTitle: AppBranding.Groups.tryAgain,
                                       action: onRetry)
+        case .closed(let words):
+            EmptyStateView(symbolName: DesignTokens.Symbols.invite, title: words.title, message: words.body)
         case .nobody:
             EmptyStateView(symbolName: DesignTokens.Symbols.invite, title: emptyTitle, message: Copy.emptyMessage)
         case .noMatches:

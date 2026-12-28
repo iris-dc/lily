@@ -11,12 +11,12 @@ struct AppDependenciesInboxTests {
         #expect(mocked.inboxRepository is MockInboxRepository)
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.inboxRepository is RemoteInboxRepository)
-        #expect(AppDependencies.makeMock().inboxRepository is MockInboxRepository)
+        #expect(makePreviewDependencies().inboxRepository is MockInboxRepository)
     }
 
     /// The tab badge, the Chats row, the realtime controller and the inbox screen must all read one store.
     @Test func inboxCollaboratorsAreSharedInstances() {
-        let dependencies = AppDependencies.makeMock()
+        let dependencies = makePreviewDependencies()
         #expect(dependencies.inbox === dependencies.groups.inbox)
         #expect(dependencies.realtime.inbox === dependencies.inbox)
     }

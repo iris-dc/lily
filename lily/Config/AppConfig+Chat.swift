@@ -17,6 +17,8 @@ nonisolated extension AppConfig {
         static let historyPageSize = 50
         static let catchUpPageSize = 200
         static let maxCatchUpPages = 3
+        /// A read of a room runs once, and once more when the room's subscription was confirmed while it ran.
+        static let maxCatchUpPasses = 2
         static let maxConcurrentCatchUps = 3
         /// How many rooms the Chats list warms with their first page when it appears — the first of Mine's order
         /// that hold no cached history — so a room opens on its rows instead of waiting for them; a warmed or opened
@@ -54,6 +56,9 @@ nonisolated extension AppConfig {
         static let mockMessagesPerRoom = 12
         /// Rows per mock room under `-mock-chat-replies`: deep enough to page and to scroll for dropped frames.
         static let mockLongRoomMessages = 300
+        /// How many deleted messages a mock catch-up page names before it says it left some out; the backend's
+        /// `chat.deleted-ids-per-page`.
+        static let mockDeletedIDsPerPage = 200
         /// A mock send whose text starts with this fails with a lost connection, so the failed bubble can be tried by hand.
         static let mockFailingPrefix = "!fail"
         /// How often the composer's cooldown caption counts down.

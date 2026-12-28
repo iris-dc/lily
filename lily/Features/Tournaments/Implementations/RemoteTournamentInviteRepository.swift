@@ -2,7 +2,8 @@ import Foundation
 
 /// Invites into a tournament from the Laurel backend, behind the invite seam the group sheet already uses: the routes
 /// are the tournament's, keyed by its id (its room shares it). Both fall back to `.inviteUnavailable`; `ALREADY_ENTERED`
-/// and `FORBIDDEN` are about the invitee and the inviter here, so they are re-read as the invite refusals.
+/// and `FORBIDDEN` are about the invitee and the inviter here, so they are re-read as the invite refusals, and
+/// `CANNOT_INVITE` is somebody the organiser took out of the tournament or the hosting group banned.
 final class RemoteTournamentInviteRepository: InviteRepository {
     private let client: any APIClient
 
@@ -32,12 +33,15 @@ final class RemoteTournamentInviteRepository: InviteRepository {
 }
 
 private extension AppError {
-    /// On an invite, the entry codes speak of the other person and of the caller's right to invite.
+    /// On an invite, the entry codes speak of the other person and of the caller's right to invite, `CANNOT_INVITE`
+    /// of the tournament's own two reasons, which the code does not tell apart, and `USER_NOT_FOUND` of somebody
+    /// out of the caller's reach.
     var asTournamentInviteRefusal: AppError {
         switch self {
         case .alreadyEntered: .inviteeAlreadyEntered
         case .insufficientRole: .cannotInviteToTournament
-        default: self
+        case .cannotInvite: .tournamentRemoval(.inviteeOut)
+        default: asInviteRefusal
         }
     }
 }

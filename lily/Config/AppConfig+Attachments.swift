@@ -10,6 +10,10 @@ nonisolated extension AppConfig.Chat {
         static let maxPerMessage = 10
         /// A file name longer than this (UTF-16 units, as Bean Validation counts) is a 400; Laurel's `max-file-name-length`.
         static let fileNameMaxLength = 255
+        /// What a shown file name never carries, as Laurel's `AttachmentPolicy` drops it from a stored one: the line
+        /// and paragraph separators, and the direction embeddings, overrides and isolates, with which a name
+        /// ending in one type reads as another.
+        static let fileNameDroppedScalars: [ClosedRange<UInt32>] = [0x2028...0x2029, 0x202A...0x202E, 0x2066...0x2069]
         /// An image after the device re-encoded it; Laurel's `image-max-bytes`.
         static let imageMaxBytes = 10 * 1024 * 1024
         /// Longest side of an image after downsampling, in pixels.
@@ -34,8 +38,15 @@ nonisolated extension AppConfig.Chat {
         static let videoMaxBytes = 50 * 1024 * 1024
         /// The longest video the composer takes, in seconds; refused before any export work when over.
         static let videoMaxDurationSeconds: TimeInterval = 180
-        /// Every video leaves the device at this preset: 720p H.264 in an MP4, so a 4K recording fits the caps.
-        static let videoExportPreset = AVAssetExportPreset1280x720
+        /// The presets a video may leave the device at, best first, each H.264 in an MP4. A clip goes out at the
+        /// first whose export the room's byte cap takes, so a clip of the longest allowed duration is sent
+        /// smaller instead of refused: the last preset's rate keeps three minutes well under either cap.
+        static let videoExportLadder = [
+            VideoExportStep(preset: AVAssetExportPreset1280x720, frame: CGSize(width: 1280, height: 720)),
+            VideoExportStep(preset: AVAssetExportPreset960x540, frame: CGSize(width: 960, height: 540)),
+            VideoExportStep(preset: AVAssetExportPreset640x480, frame: CGSize(width: 640, height: 480)),
+            VideoExportStep(preset: AVAssetExportPresetMediumQuality),
+        ]
         static let videoContentType = "video/mp4"
         static let videoFileExtension = "mp4"
         /// Where in a video the thumbnail frame is taken, in seconds; clamped into a shorter clip.
@@ -53,8 +64,16 @@ nonisolated extension AppConfig.Chat {
         /// A presigned link this close to its expiry is refreshed before the download.
         static let urlRefreshMargin: TimeInterval = 60
         static let maxConcurrentUploads = 2
-        /// How long one PUT may take; a foreground session, so backgrounding mid-upload fails the attachment.
-        static let uploadTimeout: TimeInterval = 120
+        /// How many picked items are prepared at once: each is a video export or a picture's decode and re-encode.
+        static let maxConcurrentPreparations = 2
+        /// The slowest uplink a transfer is waited out on, in bytes a second (512 kbit/s).
+        static let uploadFloorBytesPerSecond = 64 * 1024
+        /// How long one PUT may take in all, the wait for a connection included: the largest attachment a room
+        /// takes at the floor rate (800 s), inside the 15 minutes a ticket's link lives. A foreground session, so
+        /// backgrounding mid-upload fails the attachment.
+        static let uploadTimeout = TimeInterval(max(videoMaxBytes, fileMaxBytes) / uploadFloorBytesPerSecond)
+        /// How long no byte may move before an upload under way is given up: a dead link is not waited out.
+        static let uploadStallTimeout: TimeInterval = 30
         /// The mock uploader spreads its progress over this long, in `mockUploadSteps` steps.
         static let mockUploadDelay: Duration = .milliseconds(600)
         static let mockUploadSteps = 4

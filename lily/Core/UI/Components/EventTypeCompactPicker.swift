@@ -94,6 +94,7 @@ struct EventTypeCompactPicker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         Form {
@@ -104,6 +105,7 @@ struct EventTypeCompactPicker: View {
         .scrollContentBackground(.hidden)
     }
 }
+#endif
 
 /// The filter's compact type choice: the same folded picker, but multi-select, with the leading "any" bubble
 /// clearing the selection.

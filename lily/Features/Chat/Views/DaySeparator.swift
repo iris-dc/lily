@@ -14,6 +14,7 @@ struct DaySeparator: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack {
@@ -23,3 +24,4 @@ struct DaySeparator: View {
         }
     }
 }
+#endif

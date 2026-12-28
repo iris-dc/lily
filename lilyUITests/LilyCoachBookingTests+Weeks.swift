@@ -1,8 +1,7 @@
 import XCTest
 
 /// The schedule's weeks as pages, against the mock world: a sideways drag on the grid carries the next week in
-/// and the header's dates follow, and a start chosen in one week stays the bar's while another is on screen. A
-/// test in an extension is discovered only when `@objc`.
+/// and the header's dates follow, and a start chosen in one week stays the bar's while another is on screen.
 extension LilyCoachBookingTests {
     /// The week header's dates, mirrored by hand from `AccessibilityIdentifiers+Coaches.swift`.
     private static let weekTitle = "coach-week-title"

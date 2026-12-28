@@ -11,7 +11,7 @@ nonisolated struct SportGroup: Identifiable, Hashable, Codable, Sendable {
     let visibility: GroupVisibility
     /// Absent means any sport.
     private(set) var type: EventType?
-    let ownerName: String
+    private(set) var ownerName: String
     private(set) var memberCount: Int
     let maxMembers: Int
     /// Bumped by every leave, removal and ban; the chat channel is `rooms/<id>/<channelEpoch>`.
@@ -186,9 +186,20 @@ nonisolated struct SportGroup: Identifiable, Hashable, Codable, Sendable {
         return copy
     }
 
+    /// The group as its delete answers it: deleted, and naming nobody (the backend lets go of the owner's name
+    /// with the delete and answers `ownerName: ""`).
     func markingDeleted(at date: Date) -> SportGroup {
         var copy = self
         copy.deletedAt = date
+        copy.ownerName = ""
+        return copy
+    }
+
+    /// A deleted group's answer names nobody: the copy a closing screen still draws keeps the name it showed.
+    func keepingOwnerName(of shown: SportGroup) -> SportGroup {
+        guard ownerName.isEmpty else { return self }
+        var copy = self
+        copy.ownerName = shown.ownerName
         return copy
     }
 

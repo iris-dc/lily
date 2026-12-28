@@ -109,6 +109,7 @@ extension PlaceFields where Field == Never {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var name = ""
     @Previewable @State var coordinate: Coordinate? = AppConfig.Location.mockCenter
@@ -123,3 +124,4 @@ extension PlaceFields where Field == Never {
         }
     }
 }
+#endif

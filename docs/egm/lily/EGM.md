@@ -69,6 +69,9 @@ Everything runs without AWS credentials behind the mock set that
   show them on the coach's page, and every feature that draws a person draws their photo; data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
-  by `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel` and (2026-12-07)
-  `CoachingDashboardViewModel`; the coaches flag also by `NotificationKind.offered` and `PushPayload` in Core
-  and by `InboxItem` (Inbox) and `ChatTimeline` (Chat) (2026-12-07).
+  by `GroupDetailViewModel`, `EventDetailViewModel`, `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel`,
+  by People's `UserProfileViewModel` and, as a parameter's default, by `SessionMessenger` in Coaches (the list named
+  `CoachingDashboardViewModel` until 2026-12-26; it reads no flag); the coaches flag also by `NotificationKind.offered`
+  and `PushPayload` in Core, by `InboxItem` (Inbox) and `ChatTimeline` (Chat) (2026-12-07), and as a default by
+  `AppBranding.Activity.rowSubtitle(coaches:)` and `AppDependencies.makeActivityViewModel(coaches:)`; the
+  premium flag by `AppDependencies`, `ProfileView`, `UserProfileView`, `PremiumWelcome` and `PremiumMoments`.

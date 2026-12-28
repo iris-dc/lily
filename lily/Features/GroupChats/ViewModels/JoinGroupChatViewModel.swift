@@ -156,7 +156,7 @@ final class JoinGroupChatViewModel {
     private func landed(_ what: String, wasMember: Bool, despite error: any Error) async -> Bool {
         let readBack = LostAnswer(category: .groups,
                                   logger: logger,
-                                  leavesOutcomeUnknown: { $0 == .network || $0 == .inviteLinkUnavailable },
+                                  leavesOutcomeUnknown: { $0.leavesInviteLinkOutcomeUnknown },
                                   refetch: { [self] in try await repository.previewInvite(token: link.token) },
                                   apply: { [self] in show($0) })
         return await readBack.settle(what, despite: error) { wasMember ? nil : $0.isMember }.isLanded

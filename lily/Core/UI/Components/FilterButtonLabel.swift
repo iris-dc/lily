@@ -28,6 +28,7 @@ struct FilterButtonLabel: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ContentScreen { EmptyView() }
@@ -41,3 +42,4 @@ struct FilterButtonLabel: View {
             }
     }
 }
+#endif

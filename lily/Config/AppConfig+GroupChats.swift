@@ -21,6 +21,8 @@ nonisolated extension AppConfig {
         static let tokenPattern = "^[A-Za-z0-9_-]{22}$"
         /// What a link or a token prints as, so an interpolation by mistake discloses nothing.
         static let redacted = "<redacted>"
+        /// How long a copied link stays on the clipboard: long enough to switch apps and paste it, not for hours.
+        static let copyLifetime: TimeInterval = 600
     }
 }
 

@@ -32,9 +32,11 @@ struct CurrencyRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         CurrencyRow(currency: AppDependencies.makeMock().currency)
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

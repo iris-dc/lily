@@ -51,6 +51,10 @@ and are cited by name; the frame key names are the service's, kept in the wire t
   `handshakeProtocols(httpHost:token:)` (`subprotocolName`, a comma, `subprotocolHeaderPrefix` + base64url of the
   authorization). Encoding (`withoutEscapingSlashes`, `sortedKeys`) cannot fail for these shapes; synthesized
   `Encodable` omits a `nil` id [`lily/Core/Realtime/Models/EventsFrame.swift:EventsOutgoingFrame`].
+- Since 2026-12-26: `RealtimeDelivery` (`subscribed`, `envelope(RealtimeEnvelope)`)
+  [`lily/Core/Realtime/Models/RealtimeDelivery.swift:RealtimeDelivery`]; `RoomHearing` (`unheard`, `awaited`, `heard(UUID)`,
+  `isHeard`) [`lily/Core/Realtime/Models/RoomHearing.swift:RoomHearing`]; `RoomNews` (`event(RealtimeEnvelope)`, `caughtUp`,
+  `event`) [`lily/Core/Realtime/Models/RoomNews.swift:RoomNews`].
 
 ## Invariants
 
@@ -81,6 +85,9 @@ and are cited by name; the frame key names are the service's, kept in the wire t
   two reasons return `max(bound, backoff.next(random:))`, so a renewal never runs before the expiry-bound moment and a
   token that would renew at once falls into the backoff table instead
   [`RenewalDelay.swift:RenewalDelay.seconds(backingOff:random:)`].
+- 2026-12-26. `RenewalDelay.seconds(backingOff:random:)` returns the bound for a scheduled renewal and leaves
+  the backoff as it stands; the stale-token and inside-margin waits still take the backoff's next entry
+  [`lily/Core/Realtime/Models/RenewalDelay.swift:RenewalDelay.seconds`].
 
 ## Side Effects
 
@@ -89,3 +96,16 @@ and are cited by name; the frame key names are the service's, kept in the wire t
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Realtime`)
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `UnreadEvent` (`Decodable`): what names an event this build could not read. `logTail` is
+  ": <type> (item <id>, kind <kind>)", or nothing when the event names no type; each name is cut to
+  `AppConfig.PlainName.characters` and `maxLength`, so no line break and no words of the event reach the log
+  [`lily/Core/Realtime/Models/RealtimeEnvelope.swift:UnreadEvent.logTail`]. Tests (unrun):
+  `lilyTests/Realtime/UnreadEventTests.swift` (4).
+- `AppSyncEndpoints.isTrusted(_:)`: scheme in `AppConfig.Realtime.trustedEndpointSchemes`, no user part, and a
+  host that is `<api id>.appsync-api.<region>.amazonaws.com` or its `appsync-realtime-api` twin (exactly five
+  labels, the id and the region plain names) or lies under `AppConfig.Realtime.trustedOwnDomain`
+  [`lily/Core/Realtime/Models/AppSyncEndpoints.swift:AppSyncEndpoints.isTrusted`]. Tests (unrun):
+  `lilyTests/Realtime/AppSyncEndpointsTrustTests.swift`.

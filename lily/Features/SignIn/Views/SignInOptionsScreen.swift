@@ -95,9 +95,11 @@ struct SignInOptionsScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         SignInOptionsScreen(session: dependencies.sessionController, language: .english, detent: .constant(.large))
     }
 }
+#endif

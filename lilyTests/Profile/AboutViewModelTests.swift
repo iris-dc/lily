@@ -117,14 +117,73 @@ struct AboutViewModelTests {
     @Test func aRefusalReachesThePopupAndKeepsTheDraft() async {
         await store.loadIfNeeded()
         let viewModel = makeViewModel()
-        viewModel.draft.text = "Something rude"
+        viewModel.draft.text = "More at https://example.com"
         repository.updateResult = .failure(AppError.contentRejected)
 
         await viewModel.submit()
 
         #expect(errorCenter.current?.error == .contentRejected && !viewModel.isDone)
-        #expect(viewModel.draft.text == "Something rude" && viewModel.canSubmit, "Save stays available for a repeat")
+        #expect(viewModel.draft.text == "More at https://example.com" && viewModel.canSubmit, "Save stays available for a repeat")
         #expect(store.bio == nil)
-        #expect(logger.count(in: .auth, at: .error, mentioning: "About update failed") == 1)
+        #expect(logger.count(in: .auth, at: .warning, mentioning: "About update failed") == 1, "a refused text is no fault")
+        #expect(logger.count(in: .auth, at: .error) == 0)
+        #expect(!viewModel.isRefusedAsSuspended, "a refused text says nothing of the account")
+    }
+
+    // MARK: A suspended account
+
+    /// The backend refuses a suspended account's bio and hides the one it has: the popup says the account is
+    /// suspended and where to write, the draft and the stored bio stay, and the editor stops saying that other
+    /// players see the text. A refusal the editor expects, so a warning.
+    @Test func aSuspendedAccountsBioIsRefusedAsThatAndTheEditorSaysWhoSeesIt() async {
+        repository.profileResult = .success(.fixture(bio: "Padel on Sundays."))
+        await store.loadIfNeeded()
+        let viewModel = makeViewModel()
+        viewModel.draft.text = "Padel on Mondays."
+        repository.updateResult = .failure(AppError.accountSuspended)
+
+        await viewModel.submit()
+
+        let shown = errorCenter.current?.error
+        #expect(shown == .accountSuspended && !viewModel.isDone && viewModel.isRefusedAsSuspended)
+        #expect(shown.map { ErrorMessageMapper.message(for: $0).body.contains(AppConfig.Moderation.supportEmail) } == true)
+        #expect(viewModel.draft.text == "Padel on Mondays." && store.bio == "Padel on Sundays.", "nothing was written")
+        #expect(repository.updatedBios == ["Padel on Mondays."], "a refusal is the backend's word: no repeat, no read back")
+        #expect(repository.profileCallCount == 1)
+        #expect(logger.count(in: .auth, at: .warning, mentioning: "About update failed", "accountSuspended") == 1)
+        #expect(logger.count(in: .auth, at: .error) == 0)
+        #expect(AppBranding.About.suspendedFooter != AppBranding.About.footer)
+    }
+
+    /// Taking the bio down stays allowed, as the backend allows it: a blank lands, and the editor is done.
+    @Test func aSuspendedAccountStillTakesItsBioDown() async {
+        repository.profileResult = .success(.fixture(bio: "Padel on Sundays."))
+        await store.loadIfNeeded()
+        let viewModel = makeViewModel()
+        viewModel.draft.text = "Padel on Mondays."
+        repository.updateResult = .failure(AppError.accountSuspended)
+        await viewModel.submit()
+
+        viewModel.draft.text = ""
+        repository.updateResult = nil
+        await viewModel.submit()
+
+        #expect(repository.updatedBios == ["Padel on Mondays.", ""] && viewModel.isDone && store.bio == nil)
+        #expect(!viewModel.isRefusedAsSuspended, "a save that landed ends what the refusal said")
+    }
+
+    /// What the suspension refusal said of the account stands through a failure that says nothing of it.
+    @Test func aLaterFailureOfAnotherKindKeepsWhatTheSuspensionSaid() async {
+        await store.loadIfNeeded()
+        let viewModel = makeViewModel()
+        viewModel.draft.text = "Padel on Mondays."
+        repository.updateResult = .failure(AppError.accountSuspended)
+        await viewModel.submit()
+
+        repository.updateResult = .failure(AppError.contentRejected)
+        await viewModel.submit()
+
+        #expect(viewModel.isRefusedAsSuspended && !viewModel.isDone)
+        #expect(repository.updatedBios.count == 2)
     }
 }

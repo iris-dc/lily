@@ -130,8 +130,13 @@ nonisolated extension AccessibilityIdentifiers {
 
     /// One cell per half hour on the coach's own grid, by its column (0 is the week's first day) and its time of
     /// day: `coach-hours-open-1-1800`, `-closed-`, `-booked-`, `-requested-` or `-proposed-`.
-    static func coachHours(_ state: String, day: Int, time: String) -> String {
-        "coach-hours-\(state)-\(day)-\(time.filter(\.isNumber))"
+    static func coachHours(_ cell: CoachHoursCell, day: Int, time: String) -> String {
+        "coach-hours-\(cell.rawValue)-\(day)-\(time.filter(\.isNumber))"
+    }
+
+    /// What a cell of the coach's own grid holds, as its identifier names it.
+    enum CoachHoursCell: String {
+        case open, closed, booked, requested, proposed
     }
 
     /// The mark of the hours the coach's own grid leaves out, by the first time it skips: `coach-hours-gap-0600`.

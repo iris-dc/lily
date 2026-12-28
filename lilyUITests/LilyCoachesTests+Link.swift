@@ -22,8 +22,7 @@ enum CoachContactIDs {
 }
 
 /// A coach's share link against the mock world. A UI test cannot tap a universal link, so the app is launched
-/// with `-open-url` (`AppConfig.LaunchArguments.openURL`), which hands the link over the same way. A test in an
-/// extension is discovered only when `@objc`.
+/// with `-open-url` (`AppConfig.LaunchArguments.openURL`), which hands the link over the same way.
 extension LilyCoachesTests {
     /// The link opens that coach's page on the Coaches tab, for a guest too: the page anyone finds, with the
     /// meeting point under the place and its own link to pass on. Back leads to Find and the other coaches.

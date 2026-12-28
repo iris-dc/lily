@@ -77,6 +77,11 @@ of `NotificationKind.bookingUpdate` changed, to name them. The record is `docs/n
   (`coaches` since 2026-12-07: whether this build carries the coaches feature; the one caller,
   `LilyAppDelegate`, passes nothing) [`lily/Core/Push/Models/PushPayload.swift:PushPayload`,
   `lily/Core/Push/Models/PushPayload.swift:PushPayload.tap(from:coaches:)`].
+- `nonisolated struct OwedDeviceRemoval: Codable, Equatable, Sendable` (2026-12-25): `token` (lower case),
+  `account` (`String.sha256Hex` of the user id the device is registered under, never the id), `since`;
+  `init(token:userID:since:)`, `static func account(of userID: String) -> String`, `func isOwed(by userID: String) -> Bool`,
+  `func isSameDebt(as other: OwedDeviceRemoval) -> Bool` (the same token and account, whenever each came to be
+  owed) [`lily/Core/Push/Models/DeviceRegistration.swift:OwedDeviceRemoval`].
 
 ## Invariants
 
@@ -203,3 +208,6 @@ of `NotificationKind.bookingUpdate` changed, to name them. The record is `docs/n
   (`lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`, the sample `pushBookingWithdrawn` of
   `lilyTests/Support/WithdrawnRequestSamples.swift`). The samples are hand-written to the wire the backend's
   brief fixes; no run of either suite is recorded here, and no push is ever tapped on a simulator.
+- `OwedDeviceRemoval` (2026-12-25) is pinned through the coordinator: `PushSessionEndTests.theMarkNamesNoAccount`
+  (the stored JSON holds neither the user id nor the address; `account` is the id's digest) and the suite's
+  other tests ([`../EGM.md`](../EGM.md), same date).

@@ -1,6 +1,12 @@
 # Folder layout, in detail
 
-> The full folder tree with a line per file group. Moved out of `README.md` and `CLAUDE.md` on 2026-10-17 and kept as written. It is the README's tree as it stood then, with a line per file group. Read this file before touching the area; the rules that apply everywhere are in `AGENTS.md`.
+> The full folder tree with a line per file group. Moved out of `README.md` and `CLAUDE.md` on 2026-10-17 and kept as written (superseded, marked 2026-12-26: the tree is kept current, each entry carries the date it changed, and a name that left the code keeps its place with "(removed <date>)"; the dated entries after the tree say what each commit added). It is the README's tree as it stood then, with a line per file group. Read this file before touching the area; the rules that apply everywhere are in `AGENTS.md`.
+
+## Core at a glance (moved from `AGENTS.md`, 2026-12-26)
+
+What each area of `lily/Core/` holds, as `AGENTS.md` listed it until it came back under its own length rule (review finding LDOC-03); `AGENTS.md` points here, and a helper added to `Core` is added to this list. Look here before writing a helper: the rule is "no duplication".
+
+`Networking` (`APIClient`, `APIRequest`, `URLSessionAPIClient`, `send(_:failingWith:)`, `WriteGate`, `CreateFlow`, `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, `PlaceKeeping`, `AssociatedLink`, `StackPush`, the tab paths, `ShellCommandGate`), `Changes` (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`, `AppStays`, `ReadStamp`), `Concurrency` (`SingleFlight`, `Deadline`, `HeadStart`, `SlotGate`, `DetachedWork`, `Sleep`, `MomentaryFlag`), `Localization` (`localized(_:)`, `AppLocale`, `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Media` (`RemotePhoto`, `PhotoSpec`, the preparer, uploader, cache and loader of stored photos, `RemotePhotoView`, the crop, library, camera and viewer pages; the camera opens through `CameraScreen` alone, which asks for the person's leave first), `Errors` (`AppError`, `ErrorCenter`, `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`, `String.codePointCount`, `String.matchesWhole`, `String.asName` (how every typed name is read), `Collection.first(of:)`, `InstantWindow`), `System` (`Calendar.nextFullHour`, `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `RoundedWait`, `ClosedRange.holding`, `CalendarEditing`, `URL.diskPath`, `LRUFiles` and `LRUFileStore` (a cache directory's files, least recently used first out), `Pasteboard`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`, how every typed field is read; `String.unbroken`, a fact kept on one line; `String.sha256Hex`, a name for what must not be written; `String.asFileName`, a name read off the wire as one path component), `UI` (`Components`, `Layout`, `Effects`, `Theme`, `Interfaces`, `Implementations`).
 
 ```
 lily/
@@ -55,7 +61,12 @@ lily/
                  (PhotoWiring, the bucket and the network or the mock world's bucket in memory; PhotoDependencies,
                  the loader every photo is drawn through and the way a picked one is prepared and sent) and
                  AppDependencies+CoachPhotos (the own-coach store as the writer of a coach's photos, and the model
-                 of the page that manages them))
+                 of the page that manages them)); added to this entry 2026-12-26, having been left out of it:
+                 ShellCommands (the scene's menu commands, which a hardware keyboard reaches as shortcuts: the tabs
+                 and the three creations, through AppNavigation alone; 2026-10-08), AppDependencies+Knobs (the debug
+                 launch arguments that only the UI tests set, read into the root with a log line each; 2026-10-16),
+                 AppDependencies+Premium (PremiumWiring, the backend with the App Store or both in memory, the
+                 caller's Premium built once, the paywall's view model and the mock walk's scene; 2026-12-20)
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -176,7 +187,9 @@ lily/
                  become-a-coach flow asked for from outside its tab: requestCoachWizard, requestCoachWizardFromProfile,
                  takeCoachWizard over pendingCoachWizard; 2026-12-11) + AppNavigation+CoachesPop (popCoaches(from:):
                  the page on top of the Coaches stack taken off it, only while the path is still the one it
-                 stood on top of; 2026-12-12), InviteLinkRouter (the group chat invite link the
+                 stood on top of; 2026-12-12) + AppNavigation+Premium (the Premium offer as the shell's one cover,
+                 asked for from Home's card, a member's mark or Profile's card; 2026-12-20, added to this entry
+                 2026-12-26), InviteLinkRouter (the group chat invite link the
                  app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02), AssociatedLink
                  (what makes a URL one of the app's own links and how one is spelled, shared by the invite link and
                  a coach's share link; 2026-12-11; a link is written on iskra.red and taken on that host and on
@@ -204,7 +217,10 @@ lily/
                  PushEventRelay, NoPushOptIn), PushCoordinator (registration sync, the permission ask, the tapped reminder)
     Errors/      AppError, ErrorMessageMapper (single copy source; the groups, chat, moderation, people, tournament, poll,
                  account-deletion and group chat copy in ErrorMessageMapper+Groups / +Chat / +Events / +People / +Tournaments / +Polls /
-                 +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06) / +Photos (2026-12-22)), PhotoFailure
+                 +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06) / +Photos (2026-12-22) / +Premium
+                 (2026-12-20, added to this entry 2026-12-26)), PremiumFailure (what can go wrong with Premium,
+                 AppError.premium; 2026-12-20), AppError+Wrapping (wrapping(_:) and isCancellation(_:), out of
+                 AppError at its size limit; 2026-12-20), PhotoFailure
                  (a photo's eight failures, the payload of AppError.photo; 2026-12-22), ErrorCenter (drives the popup)
     Localization/ AppLanguage (the seven languages, the system's pick), LanguagePreference (system or fixed, a StoredChoice), AppLocale
                  (the process-wide language for lookups and formats; the region read per call), localized(_:) (the one lookup every
@@ -252,7 +268,8 @@ lily/
     Statistics/  Models (Interaction, InteractionKind, FilterSummary, InteractionBatch, InteractionReceipt), the
                  InteractionRecorder interface, RemoteInteractionRecorder (batching) and NoOpInteractionRecorder (mock runs)
     Location/    Coordinate model (+ CoreLocation bridge), LocationFix, PlaceSuggestion (a geocoder offer, 2026-11-06),
-                 PlaceMatchPolicy (which geocoded match may stand for a typed place; 2026-11-06),
+                 PlaceMatchPolicy (which geocoded match may stand for a typed place; 2026-11-06; removed
+                 2026-12-26 with the forward lookup),
                  interfaces (LocationService, LocationUpdateSource,
                  GeocodingService (a typed place to a spot and back, 2026-11-05: CoreLocationGeocoder over MapKit's requests,
                  MockGeocodingService deterministic around the fixtures)),
@@ -289,8 +306,8 @@ lily/
                  draws changes, and MapPanelMorphKey, what a join moves; round 4 of that day), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
                  amber glass circle, drawn through AvatarCircle; the preview card's type glyph; removed 2026-11-06), AsyncButton (an async action that keeps its look in flight: join, leave,
                  Message, the tournament controls; `BusyButton` and its spinner until 2026-11-29), TileCarousel + TileLink + TileContent (the group and tournament carousels, swapping to
-                 TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock
-                 (title, host or organiser line and group line of the two details), ChevronLink (secondary label + .caption2 chevron, the linked line OwnerTitleBlock and HostedInLine draw; 2026-11-01), ValidationHint (accent glyph hidden from accessibility + secondary words, the form footers' hints; 2026-11-01), ListSegment (a list segment's loading / empty / failed
+                 TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock (removed 2026-11-27, the detail redesign)
+                 (title, host or organiser line and group line of the two details), ChevronLink (secondary label + .caption2 chevron, the linked line OwnerTitleBlock (removed 2026-11-27) and HostedInLine draw; 2026-11-01), ValidationHint (accent glyph hidden from accessibility + secondary words, the form footers' hints; 2026-11-01), ListSegment (a list segment's loading / empty / failed
                  / content over ListState), VisibilityChip, DraftSheet (the one sheet around every create and edit form: Cancel, submit,
                  form sizing, own popup) over DraftScreen (the draft page itself, which the profile's editors push as it is: the submit in the bar, an optional Cancel, no way out while the write is out; 2026-12-03) + DraftSubmitButton + CaptionedControl (a caption over a control) + OptionalMarker (the one-word optional-field tag; 2026-11-11), GlassNavigationRow + GlassNavigationRowLabel (the glass
                  chevron row with a full-row tap target, an action Button or a NavigationLink(value:); 2026-11-10) and SettingsLinkRow
@@ -389,7 +406,9 @@ lily/
                  lifetime, each seeded from its snapshot, and since 2026-12-06 Find's coaches, loaded when the tab
                  first shows (since 2026-12-08 while Find is the pane on screen)); the Coaches tab's own views are in
                  Features/Coaches; since 2026-12-18 Services/HomeLoads (Home's reads, asked on every occasion Home
-                 has: one flight per occasion in a task of their own, the position read outside the flight)
+                 has: one flight per occasion in a task of their own, the position read outside the flight);
+                 Services/TabBadgeRenderer (draws the Chats tab's unread count over the glyph by hand, since the
+                 iOS 26 bar moves no badge of its own; 2026-11-12, added to this entry 2026-12-26)
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
                  not know as unknown), EventFilter (+ Explore: what its sports and radius leave of the tournaments and
                  groups beside the games; 2026-12-10) + PersistedEventFilter, EventFilterLine (the filter in words, for
@@ -416,7 +435,7 @@ lily/
                  EventDraft carry an optional EventGroupRef), Interfaces (EventRepository, EventFilterStore, EventDraftEditing),
                  Implementations (remote and mock repositories, MockEventFixtures with the mock's participant names in MockEventFixtures+Participants, the per-event rooms and rosters in +Rooms and the two more games `-mock-shared-venue` puts on one spot in +SharedVenue (2026-12-10), RemoteEventInviteRepository + MockEventInviteRepository (the InviteRepository seam over the event routes; 2026-11-15)),
                  ViewModels (list with its filter and freshness extensions, detail with who is in, create, edit, EventLoaderViewModel (an event by id, 2026-11-15)), Views (cards, EventCardList (the
-                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card (removed 2026-12-04), MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04; over MapTapRecognizer in the same file since later that day: one finger that travels no further than the tap's slop), EventMapCardList (the
+                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow (removed 2026-11-27, the detail redesign: the actions are the pinned DetailActionBar's) + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card (removed 2026-12-04), MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04; over MapTapRecognizer in the same file since later that day: one finger that travels no further than the tap's slop), EventMapCardList (the
                  selected map stack's scrolling cards, in one glass panel with its header for several, and the "+N more" pill;
                  2026-11-06; removed 2026-12-04), EventMapPanel (the selected map stack's pull-up panel: one event at a time, a pager
                  for several; a game or a tournament at a time since later that day) + EventMapPanelPage (one event in it: the
@@ -509,13 +528,16 @@ lily/
     Premium/     The subscription and its offer (2026-12-19; the screens later the same day): Models (PremiumState, with the member
                  number and the trial, and PremiumSource from the backend, PremiumClaim,
                  PremiumPlan with its period, trial and saving, PremiumReceipt and PremiumPurchaseOutcome, AccountToken: the UUID a
-                 purchase is made under, MockPremiumTransaction: what the mock store signs, PremiumOffer: where an offer was asked
+                 purchase is made under, MockPremiumTransaction: what the mock store signs, MemberMarkDoor: whether a
+                 member's chip on a profile leads whoever looks at it to the offer (2026-12-20, added to this entry
+                 2026-12-26), PremiumOffer: where an offer was asked
                  from, with PremiumHomeCard and PremiumMomentsRecord: Home's card and what it remembers, PremiumAdvantage: what
                  Premium adds, the one list the offer shows (2026-12-20, in place of the story's pages), PaywallCopy: a plan's
                  words on the offer), Interfaces (PremiumRepository: the backend;
                  PremiumPurchasing: the store; PremiumSettling: what the shell asks; GameJoinNoting: a landed join, told by the event
                  detail; WelcomeOffering: whether the welcome offer covers the shell's entry), Implementations (RemotePremiumRepository,
-                 StoreKitPremiumPurchaser over StoreKit 2, and the mock pair), State (PremiumStore: the backend's answer, buy, restore,
+                 StoreKitPremiumPurchaser over StoreKit 2, and the mock pair: MockPremiumPurchaser, the store in
+                 memory, and MockPremiumRepository, the backend's Premium in memory with Laurel's rules), State (PremiumStore: the backend's answer, buy, restore,
                  listen, settle, manage; PremiumWelcome: the offer made once to an account that registered on this device, after the
                  interests page; PremiumMoments: Home's card, an ended subscription once and a milestone of joined games), ViewModels
                  (PaywallViewModel: the advantages where the offer explains Premium, the plans read from the store, the purchase
@@ -542,14 +564,14 @@ lily/
                  the Discover screen; Home reads MyGroupsStore.communities directly), GroupDetail, GroupLoader,
                  CreateGroup, EditGroup, Members, InvitePeople (over an InviteTarget), Report), Views (GroupCarousel, GroupTile, DiscoverGroupsView, DiscoverGroupList, GroupRowList,
                  GroupRow (with GroupRowContent, the row from its fields), GroupCard, GroupBadge,
-                 GroupDetailView with GroupHeader, HostedInLine (the "Hosted in" line of the event and tournament title blocks),
-                 GroupActionRow, GroupDetailMenu, GroupEventsSegment, MembersList, MemberRow, GroupLoaderView, the Edit sheet (creating walks the
+                 GroupDetailView with GroupHeader (removed 2026-11-27, the detail redesign), HostedInLine (the "Hosted in" line of the event and tournament title blocks),
+                 GroupActionRow (removed 2026-11-27: the pinned DetailActionBar), GroupDetailMenu, GroupEventsSegment, MembersList, MemberRow, GroupLoaderView, the Edit sheet (creating walks the
                  wizard since slice 3, 2026-11-11, presented by GroupDetailView+Create: a cover on compact, a form sheet otherwise;
                  a thin wrapper over GroupDraftSheet over the shared DraftSheet around GroupDraftForm, whose permissions
                  section content is the standalone GroupPermissionToggles (2026-11-10; the visibility section and
                  GroupVisibilityChoice deleted 2026-11-11 — the wizard's cards own the create pick), InvitePeopleSheet over
                  InviteCandidateRow and CandidateListView (the search field and the list's states, shared with a group chat's
-                 people picker; 2026-12-01), ReportSheet (a reason, a comment, Send, thanks; a group, a tournament or a message), GroupDestinations);
+                 people picker; 2026-12-01), ReportSheet (a reason, a comment, Send, thanks; a group, a tournament, a person, a review or a photo, never a message), GroupDestinations);
                  GroupDraftForm's type is Core's FoldedTypePicker since 2026-12-13
     Chat/        Interfaces (ChatRepository, ChatHistoryCache, AttachmentUploader, AttachmentCache, MediaPreparer, GalleryItem, FrameClock), Models (ChatMessage,
                  MessageKind (text, event_created, the four tournament notes; an unknown kind decodes as `unknown(name)` and the
@@ -683,9 +705,9 @@ lily/
                  TournamentStatusChip + TournamentCardList, TournamentTile + TournamentCarousel, DiscoverTournamentsView,
                  TournamentMapPanelPage (one tournament in the Explore map's panel: the facts, the details, and the join,
                  directions and invite; 2026-12-04),
-                 GroupTournamentsSegment, TournamentDetailView with TournamentHeader + TournamentFacts, TournamentActionRow (2026-11-15),
+                 GroupTournamentsSegment, TournamentDetailView with TournamentHeader (removed 2026-11-27, the detail redesign) + TournamentFacts, TournamentActionRow (2026-11-15; removed 2026-11-27: the pinned DetailActionBar),
                  TournamentEntriesSegment + EntryRow + TournamentSegmentSlot + TournamentPreviewRoom (the room kept under an opener's copy, or Try again; 2026-12-10; TournamentEmptyState, what a screen with no tournament to draw says, is in TournamentDetailView's file), TournamentResultsSegment over BracketView, StandingsTable and MatchList (all drawing MatchCell), MatchSheet
-                 + MatchScheduleView (the organiser's time and place), TournamentParticipationControl + TournamentMenu, TeamNameSheet,
+                 + MatchScheduleView (the organiser's time and place), TournamentParticipationControl (removed 2026-11-27: the pinned bar and TournamentMenu) + TournamentMenu, TeamNameSheet,
                  the Edit sheet over TournamentDraftSheet and TournamentDraftForm (+ Schedule; creating walks the wizard since
                  slice 3, 2026-11-11), whose sections recompose
                  the standalone TournamentScheduleFields and TournamentEntriesFields (2026-11-10; the create-only
@@ -787,7 +809,7 @@ lily/
                  (CoachAboutFields, CoachPlaceFields), CoachOfferViews
                  (CoachEditorGround, CoachOffersList, CoachOfferEditorPage), CoachHoursViews (CoachRulesList,
                  CoachRuleEditorPage), CoachingDashboardView with CoachingCards (CoachingRequestCard,
-                 CoachingSessionCard, CoachingPersonHeader; since 2026-12-11 CoachingSessionLink, the part of a card
+                 CoachingSessionCard, CoachingPersonHeader; since 2026-12-11 CoachingSessionLink (removed by 2026-12-15), the part of a card
                  that opens its session, and CoachingChatButton), and since 2026-12-11 CoachingTodayLine
                  (CoachingTodaySection, CoachingTodayLine, CoachingQuietLine), CoachingToolChips (with
                  CoachingToolChipLabel) and CoachingWeekCard, CoachingScheduleView and
@@ -803,7 +825,7 @@ lily/
                  ApproveInviteViewModel, RequestSentModel and CoachShareViewModel; Views ApproveInviteSheet,
                  RequestSentPage with SayHelloSection (what the request's sheet turns into), CoachShareChip,
                  CoachShareSheet and CoachSharingEnvironment, MeetingPointLine (in CoachPageSections) and
-                 CoachMeetingPointField (in CoachProfileFields). By slice: Y1 the data layer and Y2 the tab, Find, the filter and a coach's
+                 CoachMeetingPointField (in CoachProfileFields; removed by 2026-12-15). By slice: Y1 the data layer and Y2 the tab, Find, the filter and a coach's
                  page (2026-12-06); Y3 booking and My sessions, Y4 the coach's side, Y5 reviews and the booking
                  notices, Y6 the review's fixes (2026-12-07); the paragraphs at the end of this file name each
                  slice's files, and what a slice added and a later one took away again (BecomeCoachDestination,
@@ -989,7 +1011,7 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  PackNoticeDoubles; Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
-                 TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
+                 TermsCountingReporter every harness uses (removed 2026-11-08 with the terms gate), InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
                  group chat fixtures and contract JSON, the invite link's fixtures and Laurel's three link samples; 2026-12-01,
                  links 2026-12-02; GroupChats/ gained InviteLinkSecrecyTests, which fails when a log line carries a token), LocationDoubles, PushDoubles, FeedbackDoubles,
                  ProfileDoubles (FakeProfileRepository, the Profile fixture and InterestsPrompt.make), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
@@ -1104,6 +1126,14 @@ Pass of 2026-11-02 (deep-review finding L008): the poll and pin files of 2026-10
 Pre-merge review of 2026-11-06: the Events Views entry now names EventFilterSheet instead of "filter button and panel", and
 the place tests added by the review fixes (CreateEventPlaceTests, EditEventPlaceTests, EventDraftPlaceTests,
 PlaceSuggestionTests, PlaceMatchPolicyTests) are listed under lilyTests.
+
+Part 11, track t2 (2026-12-26): `Core/Location/Models/PlaceMatchPolicy.swift` and `PlaceMatchPolicyTests` are gone.
+New: `Features/Create/Views/WizardPlacePage.swift` and `WizardHostingGroupPage.swift` (the place and
+hosting-group steps the three flows share), `Features/Tournaments/Models/TournamentReadOccasion.swift`; under
+lilyTests: `Events/` MockEventRepositoryStartMovesTests, EditEventStartMovesTests, EventDraftAgedStartTests,
+RemoteEventRepositoryStartMovesTests; `Tournaments/` MockTournamentStoredStartTests, MockTournamentSeedsTests,
+TournamentDetailWholeWriteTests, TournamentDetailCallerTests, TournamentPeopleHostedTests; `Networking/`
+URLSessionAPIClientPathTests.
 
 Slice 1 of the creation-wizard plan (2026-11-10): the create forms' section contents became standalone views the forms
 recompose (GlassNavigationRow under Core/UI/Components; PlaceNameField, PlaceSuggestionRows, HostingGroupRow,
@@ -1689,7 +1719,7 @@ deleted.
 `inbox-people-and-push.md`, `auth-and-backend.md`, `localization.md` and `build-test-and-simulator.md`, same
 date), each added to its line above.** Uncommitted when this was written, over the first three phases'
 uncommitted tree; the list is `phase4-files.txt` in the round's reviews folder
-(`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/`), 62 new files under `lily/`, 52 under
+(`~/.claude/projects/<project>/reviews/2026-12-11-coaches/`), 62 new files under `lily/`, 52 under
 `lilyTests/` and five under `lilyUITests/`. New, for the data and the writes: in `Features/Coaches`
 `Models/OfferPack.swift`, `OfferPackDraft.swift`, `SessionPack.swift` (with `PackOffer` and `PackStatus`),
 `SessionPack+Left.swift` and `PackRequest.swift`, `Interfaces/PackRepository.swift`, `PackWriting.swift`,
@@ -1857,7 +1887,7 @@ UI test files, new, every one an extension of an existing class: `LilyCoachBooki
 `+SessionFolds.swift` (`openSessionsFold`) and `+SystemShare.swift` (`systemShare`,
 `assertTheSystemShareIsUp`, `closeTheSystemShare`). No file was renamed in place. The files that only changed
 are `git status --short` of that tree, kept as
-`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/files.txt`. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+`~/.claude/projects/<project>/reviews/2026-12-13-corrections/files.txt`. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
 
 **The same round after the judges' fix waves (2026-12-14; the why in `design-and-ui.md`, `events.md`, `groups.md`,
 `profile-and-feedback.md`, `shell-and-navigation.md`, `coaches.md`, `localization.md` and
@@ -2168,3 +2198,210 @@ width, where each line of ink ends, the colour at a point, where two pictures di
 `autoDismissDelay`, which stays in `AppConfig.swift`). Test files, new:
 `lilyTests/Auth/SessionControllerLostResetTests.swift` (a reset whose answer is lost still owes the sign-out
 everywhere) and `lilyTests/Errors/ErrorPopupDelayTests.swift` (how long a popup stays, by its words).
+
+**Part 2 of the 2026-12-22 review's fixes, step Y1: the token of a signed-in request and the sign-in slot
+(2026-12-25; the why in `auth-and-backend.md`, same date).** New under `lily/`: `Core/Auth/Models/AccessToken.swift`
+(what a token read answers: the token, or why there is none), `Core/Auth/Implementations/CognitoAuthService+Token.swift`
+(the service's token read and its report of a session that lost its token, moved out of `CognitoAuthService.swift`)
+and `Core/Networking/Implementations/URLSessionAPIClient+Token.swift` (which token a request carries, and the one
+renewal a token the backend refused gets). Test files, new: `lilyTests/Networking/URLSessionAPIClientTokenTests.swift`,
+`lilyTests/App/SignedInRequestTokenTests.swift` (the same end to end), `lilyTests/Auth/CognitoAuthServiceTokenTests.swift`
+(the token tests, moved out of `CognitoAuthServiceTests.swift`), `lilyTests/Auth/SessionControllerLeftCallerTests.swift`
+(a caller that went away, an answer in the deadline's own turn) and
+`lilyTests/SignIn/EmailSignInViewModelLeftStepTests.swift` (a step switched or a field changed while a request is
+out); in `lilyTests/Support`, `PoolBackedRoot.swift` (the composition root over the real Cognito service and a
+scripted pool, with the real API client on a stubbed backend).
+
+**Part 2 of the 2026-12-22 review's fixes, step Y2: the device after a session's end, a fresh install, and where
+attachment downloads are kept (2026-12-25; the why in `inbox-people-and-push.md`, `auth-and-backend.md` and
+`chat.md`, same date).** New under `lily/`: `Core/Push/PushCoordinator+SessionEnd.swift` (the coordinator's
+`SessionObserver` half: the removal owed, the system told to deliver nothing, what is paid and by whom),
+`Core/Auth/Interfaces/InstallRecord.swift` and `Core/Auth/Implementations/UserDefaultsInstallRecord.swift`
+(whether this install has run before, which tells a fresh install from an update or a restored device) and
+`Core/Foundation/String+Digest.swift` (`String.sha256Hex`, a name for a text that must not be written).
+Test files, new: `lilyTests/Push/PushSessionEndTests.swift` and `PushEveryEndingTests.swift` (the device after
+every way a session ends), `lilyTests/Auth/FreshInstallTests.swift` and
+`lilyTests/Networking/SessionsKeepNoResponsesTests.swift` (no session the app builds has a URL cache).
+
+**Part 2 of the 2026-12-22 review's fixes, step Y3: the app's half of Laurel's changes (2026-12-25; the why in
+`coaches.md`, `chat.md`, `events.md`, `groups.md` and `inbox-people-and-push.md`, same date).** New under `lily/`:
+`Config/AppBranding+PendingInvites.swift` (the pending invites page's copy, the private group's leave message and
+the host's removal question), `Core/Errors/EventRemovalFailure.swift` (the two ways the host's removal of a
+participant is told), `Features/Events/Implementations/MockEventRepository+Roster.swift` (the mock's roster, the
+host's removal, the read rule of a private group's game and what a departure from the group does to its games)
+and `MockEventFixtures+HostedGame.swift` (the game `-mock-hosted-game` adds),
+`Features/Events/ViewModels/EventDetailViewModel+Presence.swift` (whether the game on the detail is still there
+for the caller), `Features/Groups/Interfaces/PendingInviteRepository.swift`, `Features/Groups/Models/PendingInvite.swift`,
+`Features/Groups/ViewModels/PendingInvitesViewModel.swift` and `Features/Groups/Views/PendingInvitesView.swift` (a
+group's invites nobody answered yet, for its owner and admins), `Features/Inbox/ViewModels/InboxViewModel+Verdicts.swift`
+(what an invite's card says in place of its buttons). Test files, new: `lilyTests/Coaches/CoachReviewCodingTests.swift`,
+`lilyTests/Chat/DeletedQuoteTests.swift`, `lilyTests/Events/EventDetailPresenceTests.swift`,
+`EventPeopleRemovalTests.swift` and `MockEventRosterTests.swift`, `lilyTests/Groups/PendingInvitesTests.swift`,
+`MockPendingInvitesTests.swift` and `GroupDetailPrivateLeaveTests.swift`, `lilyTests/Inbox/InboxViewModelVerdictTests.swift` and
+`MockInboxSenderRightTests.swift`, `lilyTests/App/GamesFollowMembershipsTests.swift`; UI files, new:
+`lilyUITests/LilyChatTests+DeletedQuote.swift` and `LilyGroupsTests+PendingInvites.swift`.
+
+**Part 6 of the 2026-12-22 review's fixes, step Y6a: events, tournaments and coaches (2026-12-25; the why in
+`events.md`, `groups.md`, `tournaments.md` and `coaches.md`, same date).** New under `lily/`:
+`Core/Changes/ReadStamp.swift` (what a screen's copy was read for, and when it is owed a read),
+`Features/Groups/ViewModels/DiscoverGroupsViewModel+Paging.swift` (how Discover follows a cursor past pages that
+show nothing new),
+`Features/Tournaments/ViewModels/TournamentDetailViewModel+Freshness.swift` (when the detail is read again; the
+view's one entry moved here), `Features/Coaches/Models/PendingScheduleEdits.swift` (the dates changed on the
+coach's schedule page while their writes are out), `Features/Coaches/ViewModels/CoachingScheduleViewModel+Edits.swift`
+(drawing, sending and settling those edits) and `Features/Coaches/Models/StartsOccasion.swift` (what one run of
+a page of starts' task is for). Test files, new: `lilyTests/Changes/ReadStampTests.swift`,
+`lilyTests/Groups/DiscoverGroupsPagingTests.swift`, `lilyTests/Tournaments/TournamentDetailFreshnessTests.swift`,
+`lilyTests/Tournaments/TournamentDetailReturnHostedTests.swift`, `lilyTests/Coaches/PendingScheduleEditsTests.swift`,
+`lilyTests/Coaches/CoachingScheduleEditsTests.swift`, `lilyTests/Coaches/CoachStartsReturnTests.swift` and
+`lilyTests/Coaches/CoachScheduleReturnHostedTests.swift`; in `lilyTests/Support`, `LoggedMockWorld.swift` (the
+mock world signed in and writing to a spy logger, taken out of `CoachesRootHost`).
+
+**2026-12-25, the second fix track's second step (the map's spot, account deletion, Premium, media, the popup,
+the email rule).** New in `lily/`: `Core/Media/Models/CameraPermission.swift` (with `CameraStanding`),
+`Core/Media/Interfaces/CameraAccess.swift`, `Core/Media/Implementations/SystemCameraAccess.swift`,
+`Core/Media/Services/CameraGate.swift` and `Core/Media/Views/CameraScreen.swift` (the camera behind the person's
+leave: the one place `CameraPicker` is made); `Core/UI/Interfaces/ScreenReading.swift` and
+`Core/UI/Implementations/SystemScreenReader.swift` (what the error centre says to VoiceOver);
+`Features/Premium/Models/SubscriptionBilling.swift`, `Features/Premium/Interfaces/SubscriptionBillingReading.swift`
+and `Features/Premium/State/PremiumStore+Billing.swift` (what the delete-account page reads of the subscription,
+and a purchase made under no account); `Features/Chat/Models/VideoExportStep.swift` (a preset a video may leave
+at, with the frame it scales down to). `DeletionClaim` joined `Features/Groups/Models/DeletionPlan.swift`. New in
+`lilyTests/`: `App/DeleteAccountSessionTests`, `Profile/DeleteAccountRequestTests`,
+`Profile/DeleteAccountSubscriptionTests`, `Premium/PremiumStoreBillingTests`, `Media/CameraAccessTests`,
+`Errors/ErrorPopupSpeechTests`, `UI/ErrorPopupLayoutTests` (hosted). New in `lilyUITests/`:
+`LilyEventEditTests+WizardMap.swift`.
+
+**Step Y8 (2026-12-26; the app's half of the backend's changes).** New in `lily/`: `Core/Errors/OvertakenWrite.swift`
+and `ErrorMessageMapper+Overtaken.swift`; `Features/Events/ViewModels/EventListViewModel+Paging.swift`;
+`Features/Events/Implementations/MockEventRepository+Schedule.swift` (the times a create and an edit may carry);
+`Features/Tournaments/Models/MatchCorrection.swift`; `Features/Tournaments/Implementations/
+MockTournamentRepository+Corrections.swift` and `+Membership.swift`. `PageOrList` joined `Core/Networking/Models/
+Page.swift`, `MockHostedGame` joined `MockEventFixtures+HostedGame.swift`. New in `lilyTests/`:
+`Groups/InviteReachTests`, `Groups/DeletedGroupOwnerNameTests`, `People/ConversationStartThrottleTests`,
+`App/TournamentsFollowMembershipsTests`, `Tournaments/{MockTournamentMembershipTests,MatchCorrectionTests,
+MockTournamentCorrectionTests (+Refusals),TournamentDetailCorrectionTests,RemoteTournamentCorrectionTests}`,
+`Chat/{ChatViewModelVotersRetryTests,MockChatRepositoryPinExpiryTests}`, `Events/{OwnGamesPageTests,
+EventListPagingTests,EditBegunEventTests,MockEventRepositoryBegunGameTests}`, `Profile/ActivityPagingTests`,
+`Config/ReadRadiusTests`. New in `lilyUITests/`: `LilyTournamentTests+Correction.swift`,
+`LilyEventEditTests+Begun.swift`.
+
+**Step Y7 (2026-12-26).** New in `lily/`: `Core/Validation/String+Name.swift` (a name on one line, as the backend
+judges one), `Core/Errors/TournamentRemovalFailure.swift`, `Core/Push/Interfaces/DeviceSweepDebts.swift`,
+`Core/Auth/Implementations/CognitoAuthService+DeviceSweep.swift`, `Features/Coaches/Models/PageReadStarts.swift`,
+`Features/Inbox/Models/InviteSender.swift`, `Features/Inbox/ViewModels/InboxViewModel+Moderation.swift`. New in
+`lilyTests/`: `Validation/TextRulesOracleTests`, `Validation/NameRuleTests`, `Networking/ReadAgainTests`,
+`Networking/HourLongWaitTests`, `Push/PushDeviceSweepTests`, `Auth/CognitoAuthServiceDeviceSweepTests`,
+`Feedback/MockFeedbackRepositoryTests`, `Tournaments/TournamentRemovalTests`, `Coaches/MockCoachBackendCapsTests`,
+`Coaches/PageReadStartsTests`, `Inbox/InboxViewModelModerationTests`, `People/UserProfileModerationTests`. New
+in `lilyUITests/`: `LilyPeopleTests+Moderation.swift`.
+
+Pass of 2026-12-26 (the review's test gaps, part 8): new app files `Core/Media/Services/PickReading.swift` (the
+library page's read of what was picked) and `Features/Profile/Models/PhotoPagePath.swift` (where the photo's page
+stands on the profile sheet's stack). New unit suites: `lilyTests/App/AppDependenciesRealWiringTests.swift`,
+`lilyTests/Localization/UnitRunLanguageTests.swift`, `lilyTests/Media/PickReadingTests.swift`,
+`lilyTests/Profile/PhotoPagePathTests.swift`, `lilyTests/Tournaments/MockTournamentManualMemberTests.swift`. New UI
+files: the class `lilyUITests/LilyChatBubbleTests.swift` (shard 10) and the extension files
+`LilyChatTests+Video.swift`, `LilyTournamentTests+Dispute.swift`, `LilyRosterTests+Manage.swift`,
+`LilyPremiumTests+Restore.swift`, `LilyCoachingTests+Cancel.swift`, `LilyProfileTests+Library.swift`; the shared
+helpers `LilyUITestCase+Distance.swift` (a place line's distance) and `LilyUITestCase+Moderation.swift` (the report
+sheet and the block's question).
+
+**2026-12-26, the coaches' low bucket of the 2026-12-22 review.** New in `lily/Features/Coaches/`:
+`Models/ConfirmQuestion.swift` (a question's words, a session page's questions, a session card's foot),
+`Models/CoachFilterScales.swift` (the filter's distance and rating sliders), `Services/ConversationOpening.swift`
+(the wait before a conversation is shown), `Views/QuestionAlert.swift`, `Views/LoadFailedState.swift`,
+`Views/SessionLinkCard.swift`, `Views/CaptionedTextArea.swift`, `Views/CoachPhotoSource.swift`,
+`Views/ActiveTask.swift`. `CoachPhotoGrid` no longer declares `PhotoSource` (it speaks `CoachPhotoStep`), and
+`SessionNotesSheet` no longer holds a field of its own. New in `lilyTests/Coaches/`: `CoachFilterScalesTests`,
+`SessionQuestionTests`.
+
+**2026-12-26, the review's low bucket (T3).** New in `lily/`: `Core/System/URL+DiskPath.swift` (`URL.diskPath`),
+`Core/Foundation/Sequence+Hex.swift` (`hexString`), `Core/Changes/PendingEntryFlag.swift`,
+`Core/UI/Components/CapacityFill.swift`, `Core/UI/Layout/UIApplication+Windows.swift`,
+`Config/AppConfig+Statistics.swift` (the `Statistics` block of `AppConfig.swift`). `MockCoachOptions` moved from
+`App/AppDependencies+Coaches.swift` to `App/AppDependencies+Mock.swift`. New in `lilyTests/`:
+`System/LRUFilesTests`, `Foundation/SequenceHexTests`, `Concurrency/DeadlineTests`, `UI/CapacityFillTests`,
+`Premium/PremiumStoreReadTests`.
+
+**2026-12-26, the follow-up after the merge (part 11).** New in `lily/`: `Core/System/LRUFileStore.swift` (the
+file work the two disk caches share), `Core/Foundation/String+FileName.swift` (`asFileName`),
+`Config/AppConfig+PlainNames.swift` (`AppConfig.PlainName`), `Core/Navigation/ShellCommandGate.swift`,
+`Features/GroupChats/Views/InviteLinkFailedState.swift`. `UnsettledAttempts` stands in
+`Core/Networking/CreateFlow.swift`, `UnreadEvent` in `Core/Realtime/Models/RealtimeEnvelope.swift`. New in
+`lilyTests/`: `Groups/MyGroupsStoreUnlistedTests`, `Realtime/UnreadEventTests`,
+`Realtime/AppSyncEndpointsTrustTests`, `Foundation/StringFileNameTests`, `Chat/ImagePreparerPrivacyTests`,
+`Profile/DeleteAccountPollPaceTests`, `Networking/CreateFlowEditedDraftTests`,
+`Navigation/ShellCommandGateTests`, `GroupChats/NewGroupChatViewModelTests+Logging`. Every `Mock*.swift` and
+every `#Preview` is behind `#if DEBUG` (`build-test-and-simulator.md`, this date).
+
+**2026-12-26, the chat of a started tournament (part 11).** New in `lily/`:
+`Features/Tournaments/Models/TournamentRoomStanding.swift` (where a player stands to the room, what a detail
+knows of it, `Tournament.hasRoomOfItsOwn`), `Features/Tournaments/Models/AppError+TournamentWrites.swift` (how
+the detail reads a write's failure; out of the view model's file),
+`Features/Tournaments/ViewModels/TournamentDetailViewModel+Room.swift`,
+`Features/Tournaments/Implementations/MockTournamentRepository+Room.swift`,
+`Core/Errors/TournamentRoomFailure.swift`, `Core/Errors/ErrorMessageMapper+TournamentRooms.swift`,
+`Config/AppBranding+TournamentRooms.swift`. New in `lilyTests/`: `Tournaments/TournamentRoomPermissionsTests`,
+`TournamentDetailRoomTests`, `TournamentRoomRemovalTests`, `RemoteTournamentRoomTests`, `MockTournamentRoomTests`,
+`MockTournamentRoomRefusalsTests`, `Support/FakeTournamentRepository+Room.swift`. New in `lilyUITests/`:
+`LilyTournamentTests+Room.swift`.
+
+**2026-12-26, the owner's answers.** New: `scripts/package-updates.py` (the monthly watch of the Swift packages)
+and `scripts/test_package_updates.py` (its unittest suite, run by `ci.sh lint`), `.github/workflows/package-updates.yml`,
+`lilyTests/App/ExportComplianceTests`, `lilyTests/Auth/DisabledAccountTests`,
+`lilyUITests/LilySignInTests+SwitchedOffAccount.swift`. For the organiser's undo of a removal from a started
+tournament's chat, new in `lily/Features/Tournaments/`: `Models/RoomRemoval.swift` (one removal that stands, and
+the list's order), `ViewModels/TournamentDetailViewModel+RoomRemovals.swift` (the list read with the detail, the
+undo, the chat's three questions answered in one place), `Views/TournamentChatRemovalsView.swift` (the page the
+menu opens, and its row), `Implementations/MockTournamentRepository+RoomRemovals.swift`. New in `lilyTests/`:
+`Tournaments/TournamentRoomUndoTests.swift` (with `RoomRemovalTests`), `Tournaments/MockTournamentRoomRemovalsTests`.
+New under `docs/egm/`: the room's contract as a part, `EGM-Room.md`, in `lily/Features/Tournaments/Implementations`
+and in `lily/Features/Tournaments/ViewModels`, both of which stood near the 50 KB a contract may reach.
+
+## 2026-12-26: the contract of `lily/Config` rewritten in the present tense, in parts
+
+`lily/Config` holds 180 files in four families, and its contract had grown to 296 KB by appending. It is rewritten
+from the code and split by family: `docs/egm/lily/Config/EGM.md` is the head (what the directory is for, the rules
+every family keeps, the index) and four parts stand beside it, each with its own Interface, Invariants, Side
+Effects and Verification: `EGM-AppConfig.md` (46 files; with the table of the constants that mirror Laurel's
+properties and must change with them), `EGM-AppBranding.md` (62), `EGM-DesignTokens.md` (35) and
+`EGM-AccessibilityIdentifiers.md` (37). A part says what each file holds and which rules it keeps, not every
+constant: the code is the list. The append-only history, as it stood on this date, is
+`docs/notes/egm-history/Config.md` (superseded entries in it are not marked reliably).
+
+Why: the owner's decision on the review's finding LDOC-13: a contract must fit one read (under 50 KB), so it is
+rewritten when its directory changes, never appended to, and the dated history lives in the notes. The same
+date's entries for `lily/App`, `lily/Core/Navigation` and `lily/Features/Shell/Views` are in
+`shell-and-navigation.md`, for `lily/Core/UI/Layout` and `lily/Core/UI/Components` in `design-and-ui.md`, and for
+`lily/Core/Errors` in `auth-and-backend.md`. No Swift file was renamed or deleted.
+
+`AGENTS.md`'s `EGM.md` rule says the same in its four lines (rewrite in the present tense, never append; dated
+history in `docs/notes/`; under 50 KB, else `EGM-<SubArea>.md` parts and an index; the pre-rewrite histories under
+`docs/notes/egm-history/`). Three things it said before moved here so its line count did not grow: a contract never
+lies inside `lily/`, which ships every non-Swift file (the "Synchronized folder groups" rule and `ci.sh lint` keep
+that); the blueprints go up to the root `EGM.md`; and what counts as a change that must reach the contract in the
+same commit is a change to a public symbol, a condition, a refusal or a log line.
+
+The final review's fix wave (2026-12-27), the chat and network slice: new in `lily/`
+`Features/Chat/Services/ChatCatchUp+Preload.swift` (the Chats list's warm-up, moved out of `ChatCatchUp.swift`
+at its line limit). New in `lilyTests/`: `Chat/ChatCatchUpSerialReadsTests`, `Realtime/RealtimeLateConfirmationTests`.
+
+**2026-12-27, the final fix wave.** New in `lily/`: `Features/Events/Models/EventDraft+Schedule.swift` (a
+draft's start and finish against the clock and the window: what the pickers offer and what keeps it from being
+sent; out of `EventDraft.swift`, which stood at the file limit) and
+`Features/Events/Models/AppError+Participation.swift` (how the detail of a game reads the failure of a join or
+a leave; out of the view model's file). New in `lilyTests/`: `Tournaments/TournamentDetailRoomReturnTests` (the
+way back into a tournament's chat, split from `TournamentDetailRoomTests`) and `Events/EventListOwnWritesTests`
+(what stands over a lagging answer, split from `EventListPagingTests`).
+
+**2026-12-27, the second round.** New in `lily/`: `Features/Events/Views/EventDetailForms.swift` (the forms a
+game's detail raises, as sheets or, on a sheet's own stack, as pushed pages; `EventEditDestination`,
+`EventInviteDestination`). `EditEventSheet.swift` also holds `EditEventPage`, and `Features/Groups/Views/
+InvitePeopleSheet.swift` also `InvitePeoplePage`, the same forms as pages.
+
+**2026-12-27, the second round (profile, premium).** New in `lily/`: `Features/Profile/Models/
+ChoiceListPlacement.swift` (where a settings card's list of choices opens and how many whole rows it shows) and
+`Features/Premium/State/PremiumStore+Restore.swift` ("Restore purchases", out of `PremiumStore.swift`, which stood
+at the type's limit). New in `lilyTests/`: `Profile/ChoiceListPlacementTests` and
+`Premium/PremiumStoreRefundedCopyTests` (a copy of a purchase the store took back, on each way it is posted).

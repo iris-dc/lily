@@ -2,7 +2,7 @@ import XCTest
 
 /// The share of a coach's page on a regular width, where the system's share is a popover that must hang on
 /// something: the bar's item of somebody's page, and the Share inside the sheet with the QR code. In its own file
-/// to keep the class's main file in its length limit. A test in an extension is discovered only when `@objc`.
+/// to keep the class's main file in its length limit.
 extension LilyIPadTests {
     /// A corner clear of both popovers, the one under the bar's trailing item and the one on the sheet in the
     /// middle of the window: a tap there is outside the system's share and closes it.

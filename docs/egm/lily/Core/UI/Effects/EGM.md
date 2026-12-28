@@ -234,7 +234,7 @@ stands on it.
   logged from the app on the simulator, the sign-in sheet's "Resend code": before, `isPressed` 151 to 152 ms after
   touch-down and never drawn for a quick tap; after, the dim 1 ms after touch-down at every press length
   (`resend-press-before.log`, `resend-press-after.log` under
-  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`; `docs/notes/design-and-ui.md`).
+  `~/.claude/projects/<project>/reviews/2026-12-04-corrections/round4/`; `docs/notes/design-and-ui.md`).
 - `BottomEdgeFade` (2026-12-07) has no unit test: a mask is checked as rendered, on the interests page, on the
   steps of the become-a-coach flow and on the review sheet once it is written in, by screenshot on a simulator
   per `AGENTS.md`. `SheetTopFade` (2026-12-08) has none either: it is checked as rendered on the review sheet,
@@ -246,3 +246,11 @@ stands on it.
   holds every cell within the band the damped ripple and breath allow, and the mass beside the core under full
   opacity at the crest. How the background reads behind content is checked as rendered, by screenshot on a
   simulator per `AGENTS.md`.
+
+- **2026-12-26, the low bucket (T3).** `AuroraReveal.opacity(at:start:duration:)` answers 1 for a date more than `duration`
+  before `start` (a wall clock set back after the launch); within `duration` before it the answer is still 0
+  [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal.opacity(at:start:duration:)`]. `LaunchAnimations.freeze(resumingAfter:later:)`
+  takes what runs its fallback (`Later`; `nil`, the default, is the main queue)
+  [`lily/Core/UI/Effects/LaunchAnimations.swift:LaunchAnimations.freeze(resumingAfter:later:)`]. Tests (unrun):
+  `AuroraRevealTests.staysShownWhenTheClockIsSetBackPastTheLaunch`; `LaunchAnimationsTests` is serialised and its
+  fallback test runs the held block itself.

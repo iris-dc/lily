@@ -7,5 +7,8 @@ import Foundation
 protocol AccountDeletionSession: AnyObject {
     func beginAccountDeletion()
     func cancelAccountDeletion()
+    /// The session is over and nothing says the account is deleted: it ends as any expired session does, with
+    /// its popup. Acts only once the flow has backed out (`cancelAccountDeletion()`).
+    func endExpiredSession() async
     func endDeletedSession() async
 }

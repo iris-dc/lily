@@ -26,9 +26,11 @@ struct InterestsScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         InterestsScreen(viewModel: dependencies.makeInterestsViewModel())
     }
 }
+#endif

@@ -5,6 +5,7 @@ import Testing
 /// The mock's group chats mirror the backend's rules, over the shared group mock.
 @MainActor
 struct MockGroupChatRepositoryTests {
+    private let outOfReach = AppError.overtaken(.personOutOfReach)
     private let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
     private let logger = SpyLogger()
     private let groups: MockGroupRepository
@@ -72,7 +73,7 @@ struct MockGroupChatRepositoryTests {
         await #expect(throws: AppError.groupChatCreationFailed) {
             try await chats.create(draft([marta, TestFixtures.user.id]))
         }
-        await #expect(throws: AppError.userNotFound) { try await chats.create(draft([marta, "mock-user-nobody"])) }
+        await #expect(throws: outOfReach) { try await chats.create(draft([marta, "mock-user-nobody"])) }
         let taken = GroupChatDraft(clientId: MockGroupFixtures.kickersID, name: "Sunday five", memberIDs: [marta, jonas])
         await #expect(throws: AppError.groupChatCreationFailed) { try await chats.create(taken) }
         let takenWithAStranger = GroupChatDraft(clientId: MockGroupFixtures.kickersID,
@@ -178,7 +179,7 @@ struct MockGroupChatRepositoryTests {
         await #expect(throws: AppError.groupChatFull) { try await chats.add(userIDs: [aiko, tom], to: nearlyFull.id) }
         #expect(try await chats.add(userIDs: [aiko], to: nearlyFull.id).memberCount == 50, "one still fits")
         await #expect(throws: AppError.groupChatFull) { try await chats.add(userIDs: [tom], to: nearlyFull.id) }
-        await #expect(throws: AppError.userNotFound) { try await chats.add(userIDs: ["mock-user-nobody"], to: friday) }
+        await #expect(throws: outOfReach) { try await chats.add(userIDs: ["mock-user-nobody"], to: friday) }
         await #expect(throws: AppError.groupChatUpdateFailed) { try await chats.add(userIDs: [], to: friday) }
         await #expect(throws: AppError.groupChatUpdateFailed) { try await chats.add(userIDs: [TestFixtures.user.id], to: friday) }
         let ownGroup = MockGroupFixtures.kickersID

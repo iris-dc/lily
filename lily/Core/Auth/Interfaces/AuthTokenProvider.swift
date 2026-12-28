@@ -2,12 +2,15 @@ import Foundation
 
 /// Hands the API client the credential to send. Read per request, so a token refreshed or dropped meanwhile is picked up.
 protocol AuthTokenProvider {
-    /// The signed-in user's Cognito access token, or `nil` for a guest (and when no token can be produced: the request
-    /// then goes out without one and the backend's 401 becomes `AppError.sessionExpired`; a refresh token the pool
-    /// refuses is also reported once through `SessionExpiryReporter`, so the session ends).
-    func accessToken() async -> String?
-    /// A token refreshed at the pool even when the current one is still valid; `nil` for a guest or when the refresh
-    /// failed. Only the realtime connection uses it (a reconnect before expiry, a 401 at connect): the REST client
-    /// keeps `accessToken()`, which refreshes only an expired token.
-    func freshAccessToken() async -> String?
+    /// The signed-in user's Cognito access token, or why there is none (`AccessToken`): the API client sends a
+    /// signed-in caller's request only with one. A session the pool no longer holds, or refuses to refresh, is
+    /// also reported once through `SessionExpiryReporter`, so the session ends.
+    func accessToken() async -> AccessToken
+    /// A token refreshed at the pool even when the current one is still valid. The realtime connection asks for
+    /// it (a reconnect before expiry, a 401 at connect), and the REST client once for a token the backend
+    /// refused; every other read is `accessToken()`, which refreshes only an expired token.
+    func freshAccessToken() async -> AccessToken
+    /// The backend refused a token the pool had just refreshed: no further refresh mends that, so the session
+    /// is reported as over, as a refresh the pool refuses is.
+    func reportTokenRefusedByBackend()
 }

@@ -8,14 +8,23 @@ import SwiftUI
 /// a match reminder) shows the name until the detail answers; a system row or a reminder about a match opens it with
 /// that match's sheet up. The chat is pushed on this stack, so Back returns here. The view model decides what the
 /// caller may do; this draws it and hosts the sheets (edit, team name, match, invite, report) and confirmations.
+/// Once the tournament started, a player leaves its chat from the menu and comes back from the bar, where the chat
+/// was; a detail reached from that chat closes with it. The organiser's menu then opens the list of the players
+/// they took out of the chat, pushed on this stack.
+/// The view names the occasions the detail may be read on (it appears, a tournament changed anywhere, the app is
+/// on the screen again, the reader turns to another segment or opens a match); the view model reads when its
+/// copy is owed one.
 struct TournamentDetailView: View {
     @State var viewModel: TournamentDetailViewModel
     @State var section: TournamentDetailSection = .results
     @State var presentedSheet: Sheet?
     @State var confirmation: TournamentConfirmation?
+    /// The organiser's list of the players they took out of the chat, pushed from the menu.
+    @State private var showsChatRemovals = false
     /// The scroll view's width, for the bracket's inset: the readable column's edge on a wide screen.
     @State var contentWidth: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     let dependencies: AppDependencies
 
     typealias Copy = AppBranding.Tournaments
@@ -36,6 +45,8 @@ struct TournamentDetailView: View {
 
     var body: some View {
         @Bindable var viewModel = viewModel
+        let occasion = TournamentReadOccasion(version: dependencies.tournamentChanges.version,
+                                              isActive: scenePhase == .active)
         return ContentScreen {
             // One branch, and one phase, for the previewed and the loaded detail, so the scroll view keeps its
             // identity (and its offset) when the fetch answers; an opener that knew the name alone fades into it.
@@ -70,15 +81,24 @@ struct TournamentDetailView: View {
                                    onStart: { confirmation = .start },
                                    onEdit: { presentedSheet = .edit },
                                    onCancel: { confirmation = .cancel },
-                                   onReport: { presentedSheet = .report })
+                                   onReport: { presentedSheet = .report },
+                                   onLeaveChat: { confirmation = .leaveRoom },
+                                   onChatRemovals: { showsChatRemovals = true })
                 }
             }
         }
-        // Re-runs on every tournament change made elsewhere (a live room event, a sibling screen); an own write is
-        // acknowledged by the view model and costs no second request.
-        .task(id: dependencies.tournamentChanges.version) {
+        // Re-runs on every appearance, on every tournament change made elsewhere (a live room event, a sibling
+        // screen) and when the app is on the screen again; an own write's answer is acknowledged by the view model
+        // and asks for no second read, and nothing is read while the app is not in front.
+        .task(id: occasion) {
+            guard occasion.isActive else { return }
             await viewModel.loadIfNeeded()
         }
+        // The tournament's room carries its live events: it stays subscribed while this detail is shown, whatever
+        // its place among the caller's chats, so a change made elsewhere bumps `tournamentChanges` and is read.
+        .watchesRoom(viewModel.destination.id, through: dependencies.roomWatching)
+        // The reader turned to another part of the detail: a copy that is owed a read gets it before they act on it.
+        .onChange(of: section) { readIfOwed() }
         // The view model decides once per screen which match a system row or a reminder named, so Try again after an
         // offline first load still raises it, and the sheet never pops up at a later version bump.
         .onChange(of: viewModel.linkedMatchToShow, initial: true) { _, matchID in
@@ -91,8 +111,9 @@ struct TournamentDetailView: View {
             viewModel.consumeLinkedMatch()
         }
         // Deleted while on screen: there is nothing left to show here (a first load's 404 keeps its empty state).
-        .onChange(of: viewModel.isGone) {
-            if viewModel.isGone { dismiss() }
+        // The chat this detail was reached from was left here: it closes on the way back, and this with it.
+        .onChange(of: viewModel.isGone || viewModel.closesWithItsChat) { _, isOver in
+            if isOver { dismiss() }
         }
         // Naming a team enters the caller alone, so the invite sheet follows: adding players is the next step, not a
         // hunt. A cancelled sheet (nothing entered) opens nothing.
@@ -100,8 +121,13 @@ struct TournamentDetailView: View {
             if previous == .teamName, current == nil, viewModel.tournament?.hasEntered == true {
                 presentedSheet = .invite
             }
+            if case .match = current { readIfOwed() }
         }
         .chatDestination(item: $viewModel.openedRoom, dependencies: dependencies)
+        // The list rides this detail's view model, so a removal taken back there is gone from the roster's menus too.
+        .navigationDestination(isPresented: $showsChatRemovals) {
+            TournamentChatRemovalsView(viewModel: viewModel)
+        }
         .sheet(item: $presentedSheet) { sheet($0) }
         .alert(item: $confirmation,
                title: confirmationTitle(for:),
@@ -141,7 +167,12 @@ struct TournamentDetailView: View {
 
     /// Try again, from the failed first load and from the room under a preview whose load failed.
     func retryLoad() {
-        Task { await viewModel.load() }
+        Task { await viewModel.load(askedByReader: true) }
+    }
+
+    /// An occasion of the reader's own making, beside the keyed task's.
+    private func readIfOwed() {
+        Task { await viewModel.loadIfNeeded() }
     }
 
     private func confirmationTitle(for confirmation: TournamentConfirmation) -> String {
@@ -172,6 +203,8 @@ struct TournamentDetailView: View {
             if let entry = viewModel.detail?.entry(id: entryID) {
                 await viewModel.removePlayer(member, from: entry)
             }
+        case .leaveRoom, .removeFromRoom, .letBackIntoRoom:
+            await viewModel.confirmRoom(confirmation)
         }
     }
 }
@@ -197,6 +230,7 @@ struct TournamentEmptyState: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let destination = MockTournamentFixtures.make(now: .now)[1].tournament.destination
@@ -205,3 +239,4 @@ struct TournamentEmptyState: View {
                              dependencies: dependencies)
     }
 }
+#endif

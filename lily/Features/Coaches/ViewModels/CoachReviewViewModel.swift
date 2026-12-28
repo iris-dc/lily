@@ -70,13 +70,15 @@ final class CoachReviewViewModel {
 
     /// Posts the review. A second tap while it is out is dropped, and a repeat after a lost answer is the
     /// backend's stored review again. A refusal was reported by the writer; the sheet stays for another try unless
-    /// the session, read again, can no longer be reviewed.
+    /// the session, read again, can no longer be reviewed. Only a copy that says so closes it: a store that
+    /// holds none (its list never answered) says nothing of the session, and what was typed stays.
     func post() async {
         guard canPost else { return }
         isPosting = true
         let posted = await writer.review(booking, draft)
         isPosting = false
-        guard posted || bookings.booking(id: booking.id)?.canReview != true else { return }
+        let isClosedToReview = bookings.booking(id: booking.id).map { !$0.canReview } ?? false
+        guard posted || isClosedToReview else { return }
         if !posted { logger.info(.coaches, "Booking \(booking.id) can no longer be reviewed; the review sheet closes") }
         isDone = true
     }

@@ -14,12 +14,17 @@ nonisolated enum MockGroupFixtures {
     static let basketballID = "mock-group-basketball"
     static let volleyID = "mock-group-volley"
     static let climbingID = "mock-group-climbing"
+    #if DEBUG
     /// The other side of the fixture conversation; `startDirect(with:)` for her answers the fixture instead of a new room.
     static let conversationCounterpart = Counterpart(userId: memberID(for: "Marta"),
                                                      displayName: "Marta",
                                                      avatar: MockPhotoStore.fixturePortrait(of: memberID(for: "Marta")))
     static let martaConversationID = directConversationID(for: conversationCounterpart.userId)
+    #endif
 
+    /// With the ids, `memberID(for:)` and `ref(for:)`, what the landing's miniatures are drawn from (`IntroFixtures`,
+    /// through the mock feed's games and the fixture cup): built into every configuration. The mock groups
+    /// themselves, their rosters and conversations are a debug build's.
     private static let templates: [Template] = [
         Template(
             id: kickersID,
@@ -105,6 +110,7 @@ nonisolated enum MockGroupFixtures {
         ),
     ]
 
+    #if DEBUG
     /// Marta wrote first, two weeks ago.
     private static let conversationAgeDays = 14.0
 
@@ -209,14 +215,15 @@ nonisolated enum MockGroupFixtures {
         }
     }
 
-    static func memberID(for name: String) -> String {
-        "mock-user-\(name.lowercased())"
-    }
-
     /// The direct conversation with a person is a private two-member group of kind `direct` under this id, so the
     /// fixture conversation and the ones `MockGroupRepository.startDirect(with:name:)` creates agree.
     static func directConversationID(for userID: String) -> String {
         "mock-dm-" + userID
+    }
+    #endif
+
+    static func memberID(for name: String) -> String {
+        "mock-user-\(name.lowercased())"
     }
 
     /// The badge a mock event hosted in one of these groups carries; `nil` for an unknown id.

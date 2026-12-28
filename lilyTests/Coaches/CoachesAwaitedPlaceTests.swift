@@ -50,6 +50,7 @@ struct CoachesAwaitedPlaceTests {
                                       errorCenter: ErrorCenter(logger: logger),
                                       recorder: SpyInteractionRecorder(),
                                       logger: logger,
+                                      geocoder: MockGeocodingService(),
                                       places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
                                       onConversation: opened.record)
 

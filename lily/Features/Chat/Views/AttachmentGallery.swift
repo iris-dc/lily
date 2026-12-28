@@ -12,6 +12,8 @@ struct AttachmentGallery: View {
     let alignment: Alignment
     let onTap: (AttachmentSelection) -> Void
     let onOpenFile: (URL) -> Void
+    /// A file that could not be downloaded or copied for its preview.
+    var onFileFailure: (any Error) -> Void = { _ in }
     @Environment(\.galleryCornerRadius) private var cornerRadius
 
     var body: some View {
@@ -19,7 +21,12 @@ struct AttachmentGallery: View {
         AttachmentColumn(items: message.attachments, alignment: alignment) { index, attachment, layout in
             tile(attachment, at: index, among: media, in: layout)
         } card: { attachment in
-            FileAttachmentCard(attachment: attachment, message: message, loader: loader, own: own, onOpen: onOpenFile)
+            FileAttachmentCard(attachment: attachment,
+                               message: message,
+                               loader: loader,
+                               own: own,
+                               onOpen: onOpenFile,
+                               onFailure: onFileFailure)
         }
     }
 
@@ -193,6 +200,7 @@ extension View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .trailing, spacing: DesignTokens.Spacing.md) {
@@ -205,3 +213,4 @@ extension View {
         .padding()
     }
 }
+#endif

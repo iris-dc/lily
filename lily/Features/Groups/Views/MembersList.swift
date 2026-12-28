@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The roster of a group with the actions the caller has on each row, and, for admins, the banned list with Unban.
-/// Removing and banning ask first, through the detail's one dialog; promotions and demotions act at once.
+/// Removing and banning ask first, through the dialog of the screen the list stands on (the members page, a group
+/// chat's info); promotions and demotions act at once.
 struct MembersList: View {
     let viewModel: MembersViewModel
-    /// Hands a destructive row action to the detail, which asks and performs it.
+    /// Hands a destructive row action to the screen the list stands on, which asks and performs it.
     let confirm: (GroupConfirmation) -> Void
 
     private typealias Copy = AppBranding.Groups

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Chat without a backend: fixture rooms for the caller's groups, sends that echo back over the mock realtime bus
 /// after `AppConfig.Chat.mockEchoDelay`, and, when asked (`-mock-chat-replies`), rooms of `mockLongRoomMessages`
 /// rows and a fixture member who answers after `mockAutoReplyDelay`. A clear moves the caller's floor past every
@@ -7,7 +8,8 @@ import Foundation
 /// Every id minted here (a send, a reply, a floor) comes from `MockChatFixtures.sentMessageID`, so it sorts after the
 /// room's fixture rows and after every earlier id of the run, as the backend's ULIDs do: pages, floors and the stores
 /// compare ids as strings. Attachments live in `MockAttachmentStore` (`MockChatRepository+Attachments.swift`); polls
-/// and pins follow the backend's rules in `MockChatRepository+Polls.swift`.
+/// and pins follow the backend's rules in `MockChatRepository+Polls.swift`. Like the backend, a catch-up page names
+/// what was deleted since its watermark, and a send moves its sender's read marker when nothing was unread.
 final class MockChatRepository: ChatRepository {
     /// Stored state is internal, not private, so `MockChatRepository+Polls.swift` can reach it.
     var rooms: [String: [ChatMessage]] = [:]
@@ -21,9 +23,13 @@ final class MockChatRepository: ChatRepository {
     /// proposal for a row about a new time, and one per pack and event, as the backend keeps them
     /// (`MockChatRepository+Bookings.swift`).
     var postedBookingRows: Set<String> = []
+    /// Per room, in the order they were made: each delete beside the newest row the room held then, which is how
+    /// a catch-up page tells the deletes made since its watermark.
+    private var deletions: [String: [(messageID: String, newestID: String)]] = [:]
     private var replyIndex = 0
     private var sequence = 0
-    private let groups: MockGroupRepository
+    /// Internal, not private, where the `+Polls` file asks who a voter is.
+    let groups: MockGroupRepository
     private let transport: MockRealtimeTransport
     let identity: any IdentityProvider
     let logger: any Logging
@@ -83,16 +89,28 @@ final class MockChatRepository: ChatRepository {
         let (group, messages) = try await visibleRoom(groupID)
         let later = messages.filter { $0.id > messageID }
         let size = AppConfig.Chat.catchUpPageSize
-        return page(Array(later.prefix(size)), hasMore: later.count > size, in: group)
+        return page(Array(later.prefix(size)), hasMore: later.count > size, in: group, deletedSince: messageID)
     }
 
-    /// Every page carries the room's pins and poll revision, as the backend's do.
-    private func page(_ items: [ChatMessage], hasMore: Bool, in group: SportGroup) -> MessagePage {
-        MessagePage(items: items,
-                    hasMore: hasMore,
-                    channelEpoch: group.channelEpoch,
-                    pollRevision: pollRevisions[group.id] ?? 0,
-                    pins: pins[group.id] ?? [])
+    /// Every page carries the room's pins and poll revision, as the backend's do; a catch-up page (`watermark`)
+    /// also names the visible messages deleted since, oldest delete first, at most
+    /// `AppConfig.Chat.mockDeletedIDsPerPage` of them, and says when it left some out.
+    private func page(_ items: [ChatMessage],
+                      hasMore: Bool,
+                      in group: SportGroup,
+                      deletedSince watermark: String? = nil) -> MessagePage {
+        let floor = floors[group.id] ?? ""
+        let deleted = watermark.map { watermark in
+            (deletions[group.id] ?? []).filter { $0.newestID >= watermark && $0.messageID > floor }.map(\.messageID)
+        }
+        let cap = AppConfig.Chat.mockDeletedIDsPerPage
+        return MessagePage(items: quotesAsTheyStand(items, in: group.id),
+                           hasMore: hasMore,
+                           channelEpoch: group.channelEpoch,
+                           pollRevision: pollRevisions[group.id] ?? 0,
+                           pins: standingPins(in: group.id),
+                           deletedIds: deleted.map { Array($0.prefix(cap)) },
+                           deletesTruncated: (deleted?.count ?? 0) > cap)
     }
 
     /// Like the backend: the same client id from the same sender answers the stored message, a reply carries the
@@ -121,9 +139,13 @@ final class MockChatRepository: ChatRepository {
                                   replyTo: try replyQuote(for: draft, in: groupID, messages),
                                   attachments: try storedAttachments(payload.attachments ?? [], in: groupID, by: callerID),
                                   poll: draft.poll?.preview)
+        // Asked before the message is stored: afterwards the room's newest line is the caller's own.
+        let hadNothingUnread = !group.hasUnread
         post(message, in: group, echoAfter: AppConfig.Chat.mockEchoDelay)
         if autoReplies { scheduleReply(in: group) }
-        return SentMessage(message: message, channelEpoch: group.channelEpoch)
+        var marker: String?
+        if hadNothingUnread { marker = try? groups.markRead(id: groupID, messageID: message.id) }
+        return SentMessage(message: message, channelEpoch: group.channelEpoch, lastReadMessageId: marker)
     }
 
     func delete(groupID: String, messageID: String) async throws -> ChatMessage {
@@ -134,6 +156,7 @@ final class MockChatRepository: ChatRepository {
         if message.isDeleted { return message }
         let deleted = message.markingDeleted()
         rooms[groupID]?[index] = deleted
+        deletions[groupID, default: []].append((messageID, messages.last?.id ?? messageID))
         pins[groupID]?.removeAll { $0.messageId == messageID }
         publish(.messageDeleted(groupID: groupID, id: messageID), to: group, after: AppConfig.Chat.mockEchoDelay)
         return deleted
@@ -239,3 +262,16 @@ final class MockChatRepository: ChatRepository {
         }
     }
 }
+
+extension MockChatRepository {
+    /// Like the backend, which judges a quote at every read: it keeps its words only while its original is stored
+    /// and not deleted, on a reply and on a pin's note alike.
+    func quotesAsTheyStand(_ items: [ChatMessage], in groupID: String) -> [ChatMessage] {
+        let live = Set((rooms[groupID] ?? []).filter { !$0.isDeleted }.map(\.id))
+        return items.map { message in
+            guard let quote = message.replyTo, !live.contains(quote.messageId) else { return message }
+            return message.withholdingQuotedWords()
+        }
+    }
+}
+#endif

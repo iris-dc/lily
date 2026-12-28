@@ -39,8 +39,21 @@ extension CoachStartsPicking {
         week.isOnAnotherClock(than: coachZone)
     }
 
-    func isSelected(_ cell: WeekGrid.Cell) -> Bool {
-        guard let selectedStart else { return false }
-        return cell == .free(startsAt: selectedStart)
+    /// The week the pages lead on to; `nil` on the last one.
+    var nextWeek: WeekSpan? { canShowNextWeek ? week.next : nil }
+
+    /// The week that holds the chosen start; `nil` while nothing is chosen.
+    var chosenWeek: WeekSpan? {
+        selectedStart.map { WeekSpan(containing: $0, calendar: calendar) }
+    }
+
+    func showNextWeek() {
+        guard canShowNextWeek else { return }
+        show(week.next)
+    }
+
+    func showPreviousWeek() {
+        guard canShowPreviousWeek else { return }
+        show(week.previous)
     }
 }

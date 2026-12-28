@@ -50,19 +50,26 @@ struct RemoteInviteRepositoryTests {
         #expect(sent.expiresAt == APIJSONCoding.parseInstant("2026-10-06T10:00:00Z"))
     }
 
-    /// A source a newer backend adds (a shared tournament, a conversation) decodes and captions the shared thing's name
-    /// alone instead of failing the sheet; the known sources caption as before and round-trip through their wire names.
+    /// A source a newer backend adds (a conversation) decodes and captions the shared thing's name alone instead of
+    /// failing the sheet; the known sources caption in their own words and round-trip through their wire names. A
+    /// player a tournament's organiser took out comes as met in that tournament.
     @Test func aCandidateOfAnUnseenSourceDecodesAndCaptionsTheName() throws {
         let json = """
-        {"items":[{"userId":"seed-dev","displayName":"Dev","via":"tournament","viaName":"Kickers Cup","isInvited":false},\
-        {"userId":"seed-marta","displayName":"Marta","via":"group","viaName":"Kreuzberg Kickers","isInvited":false}]}
+        {"items":[{"userId":"seed-dev","displayName":"Dev","via":"conversation","viaName":"Dev","isInvited":false},\
+        {"userId":"seed-marta","displayName":"Marta","via":"group","viaName":"Kreuzberg Kickers","isInvited":false},\
+        {"userId":"seed-tom","displayName":"Tom","via":"tournament","viaName":"Kickers Cup","isInvited":false},\
+        {"userId":"seed-sam","displayName":"Sam","via":"event","viaName":"Thursday futsal","isInvited":false}]}
         """
         let page = try ContractSamples.decode(Page<InviteCandidate>.self, from: json)
-        #expect(page.items.count == 2)
+        #expect(page.items.count == 4)
         let dev = page.items[0]
-        #expect(dev.via.isUnknown && dev.via.wireName == "tournament" && dev.caption == "Kickers Cup")
+        #expect(dev.via.isUnknown && dev.via.wireName == "conversation" && dev.caption == "Dev")
         #expect(page.items[1].via == .group && page.items[1].caption == "In Kreuzberg Kickers")
+        #expect(page.items[2].via == .tournament && page.items[2].caption == "Played in Kickers Cup")
+        #expect(page.items[3].via == .event && page.items[3].caption == "Played Thursday futsal")
         #expect(InviteCandidateSource(wireName: "event") == .event && InviteCandidateSource.event.wireName == "event")
+        #expect(InviteCandidateSource(wireName: "tournament") == .tournament)
+        #expect(InviteCandidateSource.tournament.wireName == "tournament")
     }
 
     @Test func thePayloadEncodesTheUserIdAlone() throws {

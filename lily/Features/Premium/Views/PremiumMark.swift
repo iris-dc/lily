@@ -46,6 +46,7 @@ extension View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.xl) {
@@ -55,3 +56,4 @@ extension View {
         }
     }
 }
+#endif

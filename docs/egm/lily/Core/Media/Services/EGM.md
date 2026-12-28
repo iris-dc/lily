@@ -29,6 +29,9 @@ the two PUTs, and answers the upload's id for the write that makes it a stored p
   @escaping @MainActor (Double) -> Void) async throws -> String`
   [`lily/Core/Media/Services/PhotoSender.swift:PhotoSender`].
 
+- **2026-12-25** (LF-06, LB2-04). `CameraGate(access: (any CameraAccess)?)`, `@Observable`: `standing: CameraStanding`,
+  `ask() async` (`lily/Core/Media/Services/CameraGate.swift:CameraGate`).
+
 ## Invariants
 
 - `ImageFile.load` from a file reads the header first and decodes no pixel of a picture whose declared size is
@@ -60,6 +63,9 @@ the two PUTs, and answers the upload's id for the write that makes it a stored p
   here, and another try asks for a new ticket. It does not remove the prepared files: the caller discards them
   once the photo is stored or given up [`PhotoSender.swift:PhotoSender.send(_:ticket:progress:)`].
 
+- **2026-12-25.** `standing` starts as `CameraStanding(access.permission)`, `.camera` without an access; `ask()`
+  calls `request()` only while `.asking` and at most once.
+
 ## Side Effects
 
 - `ImageFile.load` reads the file (`CGImageSourceCreateWithURL`) or the bytes (`CGImageSourceCreateWithData`), both
@@ -84,3 +90,15 @@ the two PUTs, and answers the upload's id for the write that makes it a stored p
 - `PhotoSender` is pinned through the models that send with it: `lilyTests/Profile/ProfilePhotoModelTests` and
   `lilyTests/Coaches/CoachPhotosModelTests` (a ticket asked, an upload, the id handed to the write; a failed
   upload; another try with the same files).
+
+- **2026-12-25.** `CameraAccessTests` (`aRefusedCameraIsNeverOpenedAndNobodyIsAskedTwice`,
+  `someoneNeverAskedIsAskedFirstAndTheirAnswerDecides`, `someoneWhoAllowsTheCameraGetsItAtOnce`).
+
+- **2026-12-26 (review finding LF-07).** `enum PickReading` [`lily/Core/Media/Services/PickReading.swift:PickReading`]:
+  `static func read<Pick>(_ picks: [Pick], bytes: (Pick) async -> Data?) async -> Outcome?` reads the picks one
+  after the other in the order given and answers `Outcome(pictures:unread:)` (`unread` is the number of picks whose
+  `bytes` answered `nil`), or `nil` when its task was cancelled by the end of the read. No side effect of its own.
+  It is the read `PhotoLibraryPage.startReading()` held inline until now, unchanged. Verification:
+  `lilyTests/Media/PickReadingTests` (`picturesComeInTheOrderTheyWerePicked`,
+  `aPickThatGaveNoBytesIsCountedBesideTheOnesThatDid`, `picksThatAllGaveNothingAnswerNoPictureAndCountEveryOne`,
+  `aReadWhosePageWentAwayAnswersNothing`); written and not run on this date.

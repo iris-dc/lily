@@ -117,7 +117,7 @@ nonisolated enum RealtimeEnvelope: Hashable, Sendable, Decodable {
         }
     }
 
-    /// The epoch the event names, when it names one; any epoch that differs from the subscribed one means resubscribe.
+    /// The epoch the event names, when it names one; one newer than the subscribed epoch means resubscribe.
     var channelEpoch: Int? {
         switch self {
         case .memberJoined(_, _, _, let epoch), .memberLeft(_, _, let epoch, _): epoch
@@ -126,5 +126,32 @@ nonisolated enum RealtimeEnvelope: Hashable, Sendable, Decodable {
         case .tournamentChanged(let change): change.channelEpoch
         case .message, .messageDeleted, .groupDeleted, .inboxItem, .matchUpdated, .unknown: nil
         }
+    }
+}
+
+/// What names an event this build could not read, for the one log line about it: its type and, where it carries an
+/// inbox item, that item's id and kind. Nothing else of the event is read, and each name is cut to the characters
+/// an id or a wire name is made of (`AppConfig.PlainName`), so no line break and no words of the event reach the log.
+nonisolated struct UnreadEvent: Decodable, Sendable {
+    private let type: String?
+    private let item: Item?
+
+    private struct Item: Decodable, Sendable {
+        let id: String?
+        let kind: String?
+    }
+
+    /// ": inbox_item (item 01J..., kind booking_requested)", or nothing when the event names no type.
+    var logTail: String {
+        guard let type = Self.name(type) else { return "" }
+        let facts = [Self.name(item?.id).map { "item \($0)" }, Self.name(item?.kind).map { "kind \($0)" }]
+            .compactMap(\.self)
+        return facts.isEmpty ? ": \(type)" : ": \(type) (\(facts.joined(separator: ", ")))"
+    }
+
+    private static func name(_ text: String?) -> String? {
+        let kept = (text ?? "").unicodeScalars.filter { AppConfig.PlainName.characters.contains($0) }
+        let name = String(String.UnicodeScalarView(kept.prefix(AppConfig.PlainName.maxLength)))
+        return name.isEmpty ? nil : name
     }
 }

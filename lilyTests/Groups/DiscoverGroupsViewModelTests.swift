@@ -191,6 +191,7 @@ struct DiscoverGroupsViewModelTests {
     @Test func pagingAfterAQueryChangeSendsTheScopeTheCursorCameFrom() async {
         harness.repository.result = .success([.fixture(id: "a")])
         harness.repository.nextCursor = "c1"
+        harness.repository.pagesByCursor = ["c1": Page(items: [.fixture(id: "b")], nextCursor: nil)]
         let viewModel = makeViewModel()
         await viewModel.loadIfStale()
 

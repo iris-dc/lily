@@ -215,6 +215,7 @@ extension EmailSignInViewModelTests {
         viewModel.cancel()
         harness.auth.releaseRequests()
         await task?.value
+        await harness.theRequestsEnd()
 
         #expect(harness.controller.state == .signedOut)
         #expect(harness.auth.signInProviders.isEmpty)

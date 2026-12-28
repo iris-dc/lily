@@ -54,28 +54,14 @@ struct SayHelloSection: View {
     /// The field says whom it writes to in its placeholder; at the accessibility type sizes a placeholder is
     /// cut, so the words stand over the field instead.
     private var field: some View {
-        let placeholder = Copy.writeTo(model.coachCalledName)
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            if typeSize.isAccessibilitySize {
-                Text(placeholder)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-                    .accessibilityHidden(true)
-            }
-            HStack(alignment: .bottom, spacing: DesignTokens.Spacing.sm) {
-                TextField(typeSize.isAccessibilitySize ? "" : placeholder, text: $model.text, axis: .vertical)
-                    .textInputAutocapitalization(.sentences)
-                    .lineLimit(DesignTokens.Layout.helloFieldLines)
-                    .lilyMultilineField()
-                    .accessibilityLabel(placeholder)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.sayHelloField)
+        // The pause's line stands under the field's own block, in that block's spacing.
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            CaptionedTextArea(title: Copy.writeTo(model.coachCalledName),
+                              text: $model.text,
+                              lines: DesignTokens.Layout.helloFieldLines,
+                              identifier: AccessibilityIdentifiers.sayHelloField,
+                              crossedLimit: model.isTextTooLong ? AppConfig.Chat.messageMaxLength : nil) {
                 send
-            }
-            if model.isTextTooLong {
-                ValidationHint(AppBranding.Forms.tooLong(limit: AppConfig.Chat.messageMaxLength))
-                    .font(.footnote)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
             }
             if let pause = pauseCaption(tick: tick) {
                 Text(pause)

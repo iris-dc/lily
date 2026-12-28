@@ -83,6 +83,7 @@ struct TournamentTeamTests {
 
         #expect(viewModel.mayRemovePlayers(from: entry), "the status alone gates a removal")
         #expect(!viewModel.mayManage(entry), "the deadline closes adding")
+        #expect(viewModel.participation == .leave, "and the caller's own leave is offered as long as a removal is")
     }
 
     /// The name goes out trimmed, the sheet's closure runs on the landed write, and the fresh detail lists the
@@ -94,10 +95,12 @@ struct TournamentTeamTests {
         let entry = try #require(viewModel.detail?.entry(id: "e-mine"))
         var closed = false
 
-        let added = await viewModel.addPlayer(named: "  Ola Zimna  ", to: entry) { closed = true }
+        let chosen = UUID().uuidString
+        let added = await viewModel.addPlayer(named: "  Ola Zimna  ", to: entry, clientMemberID: chosen) { closed = true }
 
         #expect(added && closed)
         #expect(harness.repository.addedMembers.map(\.name) == ["Ola Zimna"])
+        #expect(harness.repository.addedMembers.map(\.clientMemberID) == [chosen], "the id the sheet chose goes out")
         #expect(viewModel.myTeam?.members.contains { $0.displayName == "Ola Zimna" && $0.isManual } == true)
     }
 

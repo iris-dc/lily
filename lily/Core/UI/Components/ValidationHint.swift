@@ -25,6 +25,7 @@ struct ValidationHint: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         Form {
@@ -37,3 +38,4 @@ struct ValidationHint: View {
         .scrollContentBackground(.hidden)
     }
 }
+#endif

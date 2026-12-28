@@ -9,6 +9,8 @@ set -euo pipefail
 SCHEME="lily"
 UNIT_TARGET="lilyTests"
 UI_TARGET="lilyUITests"
+# The language the unit run pins its host to (xcodebuild -testLanguage, ISO 639-1).
+UNIT_TEST_LANGUAGE="en"
 # The iPad layouts have a UI test class of their own, run on an iPad; the rest of the UI suite stays on the iPhone.
 IPAD_UI_TEST_CLASS="LilyIPadTests"
 IPAD_UI_TESTS="$UI_TARGET/$IPAD_UI_TEST_CLASS"
@@ -32,7 +34,7 @@ UI_SHARDS=(
   "LilyCoachingTests LilyDiscoverTests LilyLanguageTests"
   "LilyCoachSessionsTests LilyRosterTests LilyCoachReviewTests"
   "LilyCoachBookingTests LilySettingsTests"
-  "LilyCoachesTests LilyGroupsTests"
+  "LilyCoachesTests LilyGroupsTests LilyChatBubbleTests"
 )
 RESULTS_DIR="${RESULTS_DIR:-build/results}"
 DERIVED_DATA="${DERIVED_DATA:-build/DerivedData}"
@@ -45,6 +47,9 @@ ARCHIVE_PATH="${ARCHIVE_PATH:-build/lily.xcarchive}"
 # catalog, the string catalogs and the privacy manifest (which App Store Connect reads at the bundle root) belong there.
 APP_FOLDER="lily"
 PRIVACY_MANIFEST="$APP_FOLDER/PrivacyInfo.xcprivacy"
+# The data sets the asset catalog may hold: the mock attachment picker's photo, clip and document, which ship in
+# every configuration (about 340 KB). A catalog takes any file, so a new data set must be named here to ship.
+ALLOWED_DATASETS="MockAttachmentFile MockAttachmentPhoto MockAttachmentVideo"
 # The app the UI stages warm the simulator up with, and how long its one launch is given before it is terminated.
 APP_BUNDLE_ID="iris.lily"
 WARM_UP_SECONDS=8
@@ -242,7 +247,72 @@ check_app_folder() {
     done <<< "$stray"
     exit 1
   fi
+  # At any depth: a catalog's folders (a group, a namespace) ship what they hold like its top level does.
+  local dataset name
+  while IFS= read -r dataset; do
+    name=$(basename "$dataset" .dataset)
+    if [[ " $ALLOWED_DATASETS " != *" $name "* ]]; then
+      echo "the asset catalog ships every data set it holds; $dataset is not one of: $ALLOWED_DATASETS" >&2
+      exit 1
+    fi
+  done < <(find "$APP_FOLDER/Assets.xcassets" -name '*.dataset' | sort)
   plutil -lint "$PRIVACY_MANIFEST"
+}
+
+# App Store Connect holds every upload until it is told what encryption the build uses, unless the build says so
+# itself. The app uses the exempt kind alone (TLS and the system's own), and each of its configurations, the ones
+# that carry its bundle id, must say so: a unit test reads the Debug build's plist, nothing else reads Release's.
+PROJECT_FILE="lily.xcodeproj/project.pbxproj"
+EXPORT_COMPLIANCE_SETTING="INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;"
+check_export_compliance() {
+  echo "==> export compliance"
+  local configurations declared
+  configurations=$(grep -c "PRODUCT_BUNDLE_IDENTIFIER = $APP_BUNDLE_ID;" "$PROJECT_FILE" || true)
+  declared=$(grep -c "$EXPORT_COMPLIANCE_SETTING" "$PROJECT_FILE" || true)
+  if [[ "$configurations" -eq 0 || "$declared" -ne "$configurations" ]]; then
+    echo "$PROJECT_FILE: $declared of the app's $configurations configurations set $EXPORT_COMPLIANCE_SETTING" >&2
+    exit 1
+  fi
+}
+
+# A path under a home folder holds the login name of whoever wrote it, and a tracked file carries it into every
+# clone: a folder under /Users, or the folder Claude Code names after a checkout's path (the path with dashes).
+# Documents write the home folder as ~, the sibling checkouts as ../laurel and ../rose, and that folder as
+# <project>. Every tracked text file is read, and a new one before its first commit; nothing is allowed to stay.
+# Only the place is printed, never the line, which would put the name into the log of a run.
+HOME_PATH_PATTERN='/Users/[A-Za-z0-9._-]+|-Users-[A-Za-z0-9._]+'
+check_no_home_paths() {
+  echo "==> home-folder paths"
+  # The pattern against lines made here, so that this file holds no such path itself.
+  local somebody="alex" matched places
+  matched=$(printf '%s\n' "/Users/${somebody}/lily" "projects/-Users-${somebody}-lily/notes" "~/lily ../laurel /Users/<name>" \
+    | grep -cE -e "$HOME_PATH_PATTERN" || true)
+  if [[ "$matched" -ne 2 ]]; then
+    echo "the home-path pattern matched $matched of its 3 fixture lines, expected 2" >&2
+    exit 1
+  fi
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    # A checkout git cannot read is no export without one: nothing was checked, so nothing passes.
+    if [[ -e .git ]]; then
+      echo "git cannot read this work tree: its tracked files were not read for home-folder paths" >&2
+      exit 1
+    fi
+    echo "not a git work tree: no tracked files to read"
+    return 0
+  fi
+  # git grep answers 0 for a match and 1 for none; anything else is git failing, which is no clean tree.
+  local found status=0
+  found=$(git grep -n -I --untracked -E -e "$HOME_PATH_PATTERN" -- .) || status=$?
+  if [[ "$status" -gt 1 ]]; then
+    echo "git grep failed (exit $status): the tracked files were not read for home-folder paths" >&2
+    exit 1
+  fi
+  places=$(printf '%s' "$found" | cut -d: -f1,2)
+  if [[ -n "$places" ]]; then
+    echo "$places" | head -20 | sed 's|$|: a path that names a login; write ~/..., ../laurel, ../rose or <project>|' >&2
+    echo "$(echo "$places" | wc -l | tr -d ' ') such lines in tracked files" >&2
+    exit 1
+  fi
 }
 
 # Names every test that failed and then passed within one run (a CI retry), so the log shows the flake.
@@ -250,7 +320,16 @@ report_retried_tests() {
   local label="$1" log="$2" retried
   retried=$(grep -oE "Test Case '[^']+' failed" "$log" | sed -E "s/Test Case '([^']+)' failed/\1/" | sort -u \
     | while IFS= read -r name; do grep -qF "Test Case '${name}' passed" "$log" && echo "$name"; done || true)
-  [[ -z "$retried" ]] || echo "==> ${label}: passed only on a retry: ${retried//$'\n'/, }"
+  [[ -n "$retried" ]] || return 0
+  retried=${retried//$'\n'/, }
+  echo "==> ${label}: passed only on a retry: ${retried}"
+  # On GitHub a green job's log is opened by nobody: the annotation and the summary put the names on the run's page.
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::warning title=Passed only on a retry (${label})::${retried}"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+      echo "**${label}: passed only on a retry:** ${retried}" >> "$GITHUB_STEP_SUMMARY"
+    fi
+  fi
 }
 
 # The destination is the iPhone unless XCODEBUILD_DESTINATION says otherwise (the iPad stage sets it).
@@ -312,15 +391,25 @@ check_executed_tests_gate() {
   message=$( (require_executed_tests skipped "$dir/skipped.log") 2>&1 || true)
   [[ "$message" == *"every test was skipped"* ]] \
     || { echo "require_executed_tests must say 'every test was skipped' for skipped.log" >&2; ok=0; }
-  # A retried test (failed, then passed, in one log) is named; a log without one prints nothing.
+  # A retried test (failed, then passed, in one log) is named; a log without one prints nothing. Off GitHub first,
+  # whatever runs this lint.
   printf '%s\n' "Test Case '-[lilyUITests.LilyIPadTests testSplit]' failed (185.6 seconds)." \
     "Test Case '-[lilyUITests.LilyIPadTests testSplit]' passed (27.1 seconds)." \
     "Test Case '-[lilyUITests.LilyIPadTests testGrid]' passed (14.0 seconds)." > "$dir/retried.log"
-  message=$(report_retried_tests retried "$dir/retried.log")
+  message=$(GITHUB_ACTIONS="" report_retried_tests retried "$dir/retried.log")
   [[ "$message" == *"passed only on a retry: -[lilyUITests.LilyIPadTests testSplit]" ]] \
     || { echo "report_retried_tests must name testSplit alone for retried.log; it printed: ${message}" >&2; ok=0; }
-  message=$(report_retried_tests clean "$dir/xctest.log")
+  message=$(GITHUB_ACTIONS="" report_retried_tests clean "$dir/xctest.log")
   [[ -z "$message" ]] || { echo "report_retried_tests must print nothing for xctest.log; it printed: ${message}" >&2; ok=0; }
+  # On GitHub the retried test is an annotation and a line of the step summary; a clean log writes neither.
+  message=$(GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY="$dir/summary.md" report_retried_tests retried "$dir/retried.log")
+  [[ "$message" == *"::warning title=Passed only on a retry (retried)::-[lilyUITests.LilyIPadTests testSplit]" ]] \
+    || { echo "report_retried_tests must annotate testSplit on GitHub; it printed: ${message}" >&2; ok=0; }
+  grep -qF "passed only on a retry:** -[lilyUITests.LilyIPadTests testSplit]" "$dir/summary.md" 2>/dev/null \
+    || { echo "report_retried_tests must name testSplit in the step summary" >&2; ok=0; }
+  message=$(GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY="$dir/clean.md" report_retried_tests clean "$dir/xctest.log")
+  [[ -z "$message" && ! -e "$dir/clean.md" ]] \
+    || { echo "report_retried_tests must annotate nothing for xctest.log; it printed: ${message}" >&2; ok=0; }
   rm -rf "$dir"
   [[ $ok -eq 1 ]] || exit 1
 }
@@ -330,7 +419,8 @@ check_executed_tests_gate() {
 run_prebuilt_tests() {
   local label="$1" destination="$2" warm_up_test="$3"; shift 3
   local xctestrun
-  xctestrun=$(find "$PRODUCTS_DIR" -maxdepth 1 -name '*.xctestrun' 2>/dev/null | head -1 || true)
+  # The newest: build-for-testing names the file after its SDK and leaves an earlier SDK's beside it.
+  xctestrun=$(ls -t "$PRODUCTS_DIR"/*.xctestrun 2>/dev/null | head -1 || true)
   if [[ -z "$xctestrun" ]]; then
     echo "No .xctestrun under $PRODUCTS_DIR; run './scripts/ci.sh build-and-unit' (or restore the build products) first" >&2
     exit 1
@@ -360,19 +450,31 @@ check_warm_up_tests() {
   echo "==> warm-up tests"
   local test
   for test in "$WARM_UP_TEST_IPHONE" "$WARM_UP_TEST_IPAD"; do
-    grep -q "func ${test##*/}()" lilyUITests/*.swift \
+    grep -rq --include='*.swift' "func ${test##*/}()" lilyUITests \
       || { echo "warm-up test ${test##*/} is not declared under lilyUITests/" >&2; exit 1; }
   done
 }
 
-# The UI test classes declared under the directory (lilyUITests/ by default), one per line: every class deriving from
-# LilyUITestCase or XCTestCase directly, whatever its name, except the base class. -o lets the `final` and
-# `@MainActor final` prefixes through; the trailing [[:space:],{] keeps a `LilyUITestCaseProtocol`-style name out
-# (no \b: BSD grep).
+# The UI test classes declared under the directory (lilyUITests/ by default) and its subfolders, one per line: every
+# class deriving from LilyUITestCase or XCTestCase, directly or through another such class, whatever its name, except
+# the base class. -o lets the `final` and `@MainActor final` prefixes through; the trailing [[:space:],{] keeps a
+# `LilyUITestCaseProtocol`-style name out (no \b: BSD grep).
 ui_test_classes() {
-  local dir="${1:-lilyUITests}"
-  grep -hoE "class [A-Za-z0-9_]+: *(${UI_BASE_CLASS}|XCTestCase)[[:space:],{]" "$dir"/*.swift \
-    | sed -E 's/^class ([A-Za-z0-9_]+):.*/\1/' | grep -vx "$UI_BASE_CLASS" | sort
+  local dir="${1:-lilyUITests}" pairs class parent grew=1
+  local known=" $UI_BASE_CLASS XCTestCase " found=""
+  pairs=$(grep -rhoE --include='*.swift' "class [A-Za-z0-9_]+: *[A-Za-z0-9_]+[[:space:],{]" "$dir" \
+    | sed -E 's/^class ([A-Za-z0-9_]+): *([A-Za-z0-9_]+).*/\1 \2/' || true)
+  # A class deriving from a class already listed is a test class too, however deep the chain.
+  while [[ $grew -eq 1 ]]; do
+    grew=0
+    while read -r class parent; do
+      [[ -n "$class" && "$known" == *" $parent "* && "$known" != *" $class "* ]] || continue
+      known+="$class "
+      found+="$class"$'\n'
+      grew=1
+    done <<< "$pairs"
+  done
+  printf '%s' "$found" | sort
 }
 
 # The grep's own test: a class named outside the LilyXxxTests scheme or deriving from XCTestCase directly must be
@@ -386,11 +488,16 @@ check_ui_test_classes_grep() {
   printf '%s\n' 'class LilyUITestCase: XCTestCase {' > "$dir/LilyUITestCase.swift"
   printf '%s\n' 'extension LilyFooTests {' > "$dir/LilyFooTests+Helpers.swift"
   printf '%s\n' 'final class LilyUITestCaseSpy: LilyUITestCaseProtocol {' > "$dir/Spy.swift"
+  # A class in a subfolder, and two that derive from a test class, the second declared before the class it derives from.
+  mkdir -p "$dir/Coaches"
+  printf '%s\n' 'final class NestedTests: LilyUITestCase {' > "$dir/Coaches/NestedTests.swift"
+  printf '%s\n' 'final class AAGrandchildTests: DerivedTests {' > "$dir/AAGrandchildTests.swift"
+  printf '%s\n' 'class DerivedTests: ScratchTests {' > "$dir/DerivedTests.swift"
   found=$(ui_test_classes "$dir" || true)
   rm -rf "$dir"
-  if [[ "$found" != $'IPadLayoutTests\nScratchTests' ]]; then
-    echo "ui_test_classes must list exactly IPadLayoutTests and ScratchTests from the fixture files; it listed:" \
-      "${found//$'\n'/ }" >&2
+  if [[ "$found" != $'AAGrandchildTests\nDerivedTests\nIPadLayoutTests\nNestedTests\nScratchTests' ]]; then
+    echo "ui_test_classes must list exactly AAGrandchildTests, DerivedTests, IPadLayoutTests, NestedTests and" \
+      "ScratchTests from the fixture files; it listed: ${found//$'\n'/ }" >&2
     exit 1
   fi
 }
@@ -467,6 +574,71 @@ require_swiftlint() {
   fi
 }
 
+# The mock world is a debug build's: every Mock*.swift under lily/ stands whole inside one `#if DEBUG` and every
+# `#Preview` stands inside one, so a Release binary ships neither. The Release build catches a preview or a default
+# argument that names a mock; nothing else would catch a new mock file that nobody names, or one with a helper
+# fenced and its class left out. The landing's miniatures are drawn from fixture pieces that every build holds:
+# MOCK_FILES_IN_EVERY_BUILD are the files it needs whole, MOCK_FILES_PARTLY_FENCED those that fence everything but
+# such pieces, which must still hold an `#if DEBUG`. A new mock file belongs on neither list.
+MOCK_FILES_IN_EVERY_BUILD="MockGroupFixtures+Template.swift"
+MOCK_FILES_PARTLY_FENCED="MockChatFixtures.swift MockEventFixtures.swift MockGroupFixtures.swift \
+MockTournamentFixtures.swift MockTournamentFixtures+PadelOpen.swift MockTournamentFixtures+TempelhofSevens.swift"
+# Succeeds for a file that stands whole inside one `#if DEBUG`: its first line that is no blank, comment or import
+# opens it, the `#endif` that closes it is the file's last line, and it has no `#else` branch of its own.
+is_fenced_whole() {
+  awk '
+    /^[[:space:]]*$/ { next }
+    !started && (/^[[:space:]]*\/\// || /^(@[A-Za-z_]+ )?import /) { next }
+    !started { if ($0 !~ /^#if DEBUG$/) { bad = 1; exit } started = 1; depth = 1; next }
+    closed { bad = 1; exit }
+    /^[[:space:]]*#if / { depth++; next }
+    /^[[:space:]]*#(else|elseif)/ { if (depth == 1) { bad = 1; exit } next }
+    /^[[:space:]]*#endif/ { depth--; if (depth == 0) closed = 1; next }
+    END { exit (bad || !started || !closed) ? 1 : 0 }
+  ' "$1"
+}
+check_mock_world_is_debug_only() {
+  echo "==> mocks and previews"
+  local path name listed failed=0 seen=" "
+  while IFS= read -r path; do
+    name="${path##*/}"
+    seen+="$name "
+    if [[ " $MOCK_FILES_IN_EVERY_BUILD " == *" $name "* ]]; then
+      continue
+    elif [[ " $MOCK_FILES_PARTLY_FENCED " == *" $name "* ]]; then
+      if ! grep -q '^ *#if DEBUG$' "$path"; then
+        echo "$path: a mock file with no #if DEBUG ships in Release" >&2
+        failed=1
+      fi
+    elif ! is_fenced_whole "$path"; then
+      echo "$path: a mock file stands whole inside one #if DEBUG, from its first line of code to its last" >&2
+      failed=1
+    fi
+  done < <(find "$APP_FOLDER" -type f -name 'Mock*.swift' | sort)
+  # A name that excuses no file any more would excuse the next file of that name.
+  for listed in $MOCK_FILES_IN_EVERY_BUILD $MOCK_FILES_PARTLY_FENCED; do
+    if [[ "$seen" != *" $listed "* ]]; then
+      echo "the mock check excuses $listed, which is no file under $APP_FOLDER/; remove the entry" >&2
+      failed=1
+    fi
+  done
+  local stray
+  stray=$(find "$APP_FOLDER" -type f -name '*.swift' -print0 | xargs -0 awk '
+    FNR == 1 { depth = 0 }
+    /^ *#if / { depth++; if ($0 ~ /^ *#if DEBUG$/) debug[depth] = 1; else debug[depth] = 0; next }
+    /^ *#else/ || /^ *#elseif/ { debug[depth] = 0; next }
+    /^ *#endif/ { if (depth > 0) depth--; next }
+    /^#Preview/ { inside = 0; for (i = 1; i <= depth; i++) if (debug[i]) inside = 1; if (!inside) print FILENAME ":" FNR }
+  ')
+  if [[ -n "$stray" ]]; then
+    while IFS= read -r path; do
+      echo "$path: a #Preview outside #if DEBUG is compiled into Release" >&2
+    done <<< "$stray"
+    failed=1
+  fi
+  [[ "$failed" -eq 0 ]] || exit 1
+}
+
 run_lint() {
   echo "==> lint"
   require_swiftlint
@@ -479,7 +651,14 @@ run_lint() {
   echo "==> l10n"
   python3 -I scripts/test_l10n_check.py
   python3 -I scripts/l10n-check.py
+  # The monthly package watcher's rules over fixtures (no network): the workflow that runs the watcher is the one
+  # place it would otherwise be found broken, a month late.
+  echo "==> package watcher"
+  python3 -I scripts/test_package_updates.py
   check_app_folder
+  check_export_compliance
+  check_no_home_paths
+  check_mock_world_is_debug_only
   check_ui_test_classes_grep
   check_ui_shards
   check_warm_up_tests
@@ -494,8 +673,10 @@ use_software_keyboard() {
 }
 
 # The test stages, each holding its flags once; the argument is the action, test or test-without-building.
+# The unit tests' host reads its copy in the language the system picks for the app, and the suites compare against
+# English text, so the run names the language as the UI tests do (-app-language en); the region stays the simulator's.
 run_unit_tests() {
-  run_xcodebuild unit-tests "$1" -only-testing:"$UNIT_TARGET"
+  run_xcodebuild unit-tests "$1" -only-testing:"$UNIT_TARGET" -testLanguage "$UNIT_TEST_LANGUAGE"
 }
 
 run_ui_tests() {

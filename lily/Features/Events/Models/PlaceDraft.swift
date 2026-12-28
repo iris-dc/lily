@@ -23,7 +23,7 @@ nonisolated struct PlaceDraft: Equatable, Sendable {
         case placeMissing
     }
 
-    var trimmedName: String { name.trimmed }
+    var trimmedName: String { name.asName }
 
     /// In form order: what is missing under `requiring`, then a name over `maxLength` UTF-16 units (`wireLength`, the
     /// backend's count).

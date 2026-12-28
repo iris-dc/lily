@@ -41,8 +41,6 @@ struct ApproveInviteRequestTests {
     }
 
     @Test func anApprovalWithAMessageMapsItsRefusals() async {
-        refuse(400, "CONTENT_REJECTED")
-        await #expect(throws: AppError.contentRejected) { try await bookings.approve(id: "b1", message: "Hi") }
         refuse(400, "VALIDATION_FAILED")
         await #expect(throws: AppError.bookingActionFailed) { try await bookings.approve(id: "b1", message: "Hi") }
         refuse(409, "BOOKING_NOT_PENDING")
@@ -68,8 +66,6 @@ struct ApproveInviteRequestTests {
     }
 
     @Test func theUsualTextMapsItsRefusalsAndItsFallback() async {
-        refuse(400, "CONTENT_REJECTED")
-        await #expect(throws: AppError.contentRejected) { try await ownCoach.saveInvitation("x") }
         refuse(404, "COACH_NOT_FOUND")
         await #expect(throws: AppError.coachNotFound) { try await ownCoach.saveInvitation("x") }
         refuse(400, "VALIDATION_FAILED")

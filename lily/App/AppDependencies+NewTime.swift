@@ -15,6 +15,7 @@ extension AppDependencies {
                                 changes: coachChanges,
                                 errorCenter: errorCenter,
                                 logger: logger,
+                                stay: { [stays] in stays.current },
                                 onLeave: { [navigation] booking in
                                     destination.handOver?.hand(booking)
                                     navigation.popCoaches(from: standing)

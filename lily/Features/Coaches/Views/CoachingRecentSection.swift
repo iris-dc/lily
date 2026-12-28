@@ -43,22 +43,11 @@ struct CoachingRecentRowView: View {
     let format: SessionTimeFormat
 
     var body: some View {
-        NavigationLink(value: SessionDestination(booking: row.booking, role: .coach)) {
-            GlassCard {
-                HStack(alignment: .center, spacing: DesignTokens.Spacing.sm) {
-                    InitialsBeside(name: row.booking.shownBookerName) { lines }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: DesignTokens.Symbols.chevron)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
+        SessionLinkCard(destination: SessionDestination(booking: row.booking, role: .coach),
+                        name: row.booking.shownBookerName,
+                        identifier: AccessibilityIdentifiers.coachingRecentRow(row.id)) {
+            lines
         }
-        .buttonStyle(.plain)
-        .lilyHoverable()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityIdentifiers.coachingRecentRow(row.id))
     }
 
     private var lines: some View {
@@ -87,6 +76,7 @@ struct CoachingRecentRowView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
     let bookings = MockCoachFixtures.bookings(coaches: coaches, now: .now, callerIsCoach: true)
@@ -99,3 +89,4 @@ struct CoachingRecentRowView: View {
         }
     }
 }
+#endif

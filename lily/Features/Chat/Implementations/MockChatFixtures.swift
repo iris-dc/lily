@@ -6,7 +6,10 @@ import Foundation
 /// marker name real rows; a line written in the run (`sentMessageID`) sorts after every fixture row of its room and
 /// after every earlier line of the run, as the backend's ULIDs do.
 nonisolated enum MockChatFixtures {
+    /// Also who speaks in the landing's miniatures (`IntroFixtures`), so this line alone is built into every
+    /// configuration; the rest of the mock rooms is a debug build's.
     static let senders = ["Marta", "Jonas", "Ayşe"]
+    #if DEBUG
     /// What Marta answers under `-mock-chat-replies`, in turn.
     static let replies = [
         "Sounds good, count me in.",
@@ -229,4 +232,5 @@ nonisolated enum MockChatFixtures {
                                                                               withPad: "0",
                                                                               startingAt: 0)
     }
+    #endif
 }

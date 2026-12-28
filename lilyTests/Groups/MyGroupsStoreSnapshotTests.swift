@@ -13,13 +13,16 @@ struct MyGroupsStoreSnapshotTests {
     private let fresh = [SportGroup.fixture(id: "fresh", role: .admin)]
     private let key = ListSnapshotKey(list: "groups-mine", userID: TestFixtures.user.id)
 
+    private let quiet = HeldSleep()
+
     private func makeStore() -> MyGroupsStore {
         MyGroupsStore(repository: repository,
                       identity: identity,
                       changes: ChangeTracker(),
                       errorCenter: ErrorCenter(logger: logger),
                       logger: logger,
-                      snapshots: snapshots)
+                      snapshots: snapshots,
+                      sleep: { [quiet] in try await quiet.sleep(for: $0) })
     }
 
     @Test func startsFromTheSnapshotWithoutCountingItAsALoad() async {
@@ -56,8 +59,9 @@ struct MyGroupsStoreSnapshotTests {
         #expect(makeStore().groups == held)
     }
 
-    /// A change with more than one step (a room moved by a message, a load keeping a later last message) is one write.
-    @Test func eachChangeIsOneWrite() async {
+    /// A load, an add and a reload are one write each. A chat line that moves a room is none by itself: its
+    /// snapshot waits for the lines to pause.
+    @Test func eachChangeIsOneWriteAndALineWaits() async {
         let room = SportGroup.fixture(id: "room",
                                       lastMessageId: "m1",
                                       lastMessageAt: Date(timeIntervalSince1970: 1_800_000_000),
@@ -68,13 +72,35 @@ struct MyGroupsStoreSnapshotTests {
         #expect(snapshots.saveCount == 1)
 
         store.noteMessage(.fixture(id: "m2", sentAt: Date(timeIntervalSince1970: 1_800_000_100)), in: room.id)
-        #expect(snapshots.saveCount == 2 && store.groups.first?.id == room.id)
+        #expect(snapshots.saveCount == 1 && store.groups.first?.id == room.id)
 
         store.add(.fixture(id: "b", role: .member))
-        #expect(snapshots.saveCount == 3)
+        #expect(snapshots.saveCount == 2, "the next change that is no line writes the moved room with it")
 
         await store.reload()
-        #expect(snapshots.saveCount == 4 && store.groups.first?.id == room.id)
+        #expect(snapshots.saveCount == 3 && store.groups.first?.id == room.id)
+    }
+
+    /// A busy chat brings many lines a second, each a whole encode and a file on the main actor if written at
+    /// once: the burst is one write, made when the lines pause, and it holds the last line's order.
+    @Test func aBurstOfLinesWritesTheSnapshotOnce() async {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let room = SportGroup.fixture(id: "room", lastMessageId: "m0", lastMessageAt: start, role: .member)
+        repository.result = .success([.fixture(id: "a", lastMessageAt: start + 1, role: .member), room])
+        let store = makeStore()
+        await store.loadIfStale()
+        #expect(snapshots.saveCount == 1 && store.groups.first?.id == "a")
+
+        for index in 1...5 {
+            store.noteMessage(.fixture(id: "m\(index)", sentAt: start + Double(10 * index)), in: room.id)
+        }
+        await settle(until: { quiet.held == [AppConfig.Lists.snapshotQuiet] })
+        #expect(snapshots.saveCount == 1, "nothing is written while the lines come")
+
+        quiet.release()
+        await settle(until: { snapshots.saveCount == 2 })
+        #expect(snapshots.saveCount == 2)
+        #expect(snapshots.load([SportGroup].self, for: key)?.first?.lastMessageId == "m5")
     }
 
     /// A guest has no Mine: the clearing a signed-out run does leaves no empty snapshot behind.

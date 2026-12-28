@@ -65,7 +65,7 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   `destination(for:) async -> SystemRowDestination?`, since 2026-12-18, the fixes before the merge,
   `destination(for:heldBy:) async -> SystemRowDestination?`, which a tap asks (the entry of that date), `copy(_:)`,
   `canDelete(_:) -> Bool`.
-- `[ChatViewModel+Moderation.swift:ChatViewModel]` `reportTarget(for:) -> ReportTarget`, `block(senderOf:) async`.
+- `[ChatViewModel+Moderation.swift:ChatViewModel]` `block(senderOf:) async`. A message itself is not reported.
 - `[ChatViewModel+Pins.swift:ChatViewModel]` `pins: [PinnedMessage]`, `canChangePins`, `canPin(_:)`,
   `pinning(of:) -> MessageMenuItems.Pinning`, `isPinned(_:)`, `pin(_:) async`, `unpin(_ messageID:) async`.
 - `[ChatViewModel+Polls.swift:ChatViewModel]` `canCreatePolls`, `sendPoll(_ poll: PollDraft) async`,
@@ -115,6 +115,8 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   `func retireLandedBubbles() async`
   [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.sleep`,
   `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
+- Since 2026-12-26: `ChatViewModel.isInBackground`, `isOnScreen`, `sceneDidBecomeActive()`
+  [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel`].
 
 ## Invariants
 
@@ -168,7 +170,9 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   unless the backend answered `.messageNotFound`.
 - `[ChatViewModel.swift:ChatViewModel.report]` Cancellation is silent; `.notAMember` and `.groupNotFound`
   (`endsRoomAccess`) remove the group locally and set `isGone`; refusals in `isChatRefusal` log at warning, faults at
-  error; everything but cancellation reaches `ErrorCenter.report`.
+  error; everything but cancellation reaches `ErrorCenter.report`. `.contentRejected` is no refusal a room
+  expects: nothing judges what a message says
+  [`lily/Features/Chat/ViewModels/ChatViewModel.swift:AppError.isChatRefusal`].
 - `[ChatViewModel+Live.swift:ChatViewModel.handle]` An own live echo (`clientMessageId` and sent by the current
   user) confirms the pending bubble; `memberLeft` naming the caller or `groupDeleted` sets `isGone`;
   `tournamentChanged`, `matchUpdated`, `messageDeleted`, `membershipChanged`, `inboxItem`, `unknown` change nothing
@@ -267,6 +271,36 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   retires nothing [`lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
   A send refused with an error that ends the room's access (`report`) removes the room, and with it the bubble
   [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.report`].
+- Quotes and pins of a deleted message (2026-12-25). `quoteIsDeleted(_:)` is the quote's own word or the room's
+  tombstone of its id; `systemText(for:)` hands the pin's note `withholdingQuotedWords()` while the original is
+  gone, so it reads "... pinned «Message deleted»"; the caller's own delete calls the room's `applyDeleted(id:)`
+  once the backend answered (or answered `.messageNotFound`), never before (any other refusal restores the
+  message and nothing else had moved)
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Reply.swift:ChatViewModel.quoteIsDeleted`,
+  `lily/Features/Chat/ViewModels/ChatViewModel+Events.swift:ChatViewModel.systemText`,
+  `lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.delete`].
+- 2026-12-26. The live task reads `realtime.news(for:)`: `.caughtUp` runs `noteRead()` and
+  `retireLandedBubbles()` [`lily/Features/Chat/ViewModels/ChatViewModel+Live.swift:ChatViewModel.startLive`]. A send's answer and
+  a lost answer's read-back hand the stored id to `readMarker.ownMessageStored(_:onScreen: isOnScreen)`;
+  `isOnScreen` is a live task and the app not in the background (`sceneDidEnterBackground` to
+  `sceneDidBecomeActive`) [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.perform`].
+- **2026-12-26.** `[lily/Features/Chat/ViewModels/ChatViewModel+Polls.swift:ChatViewModel.voters]`: the read is asked
+  through `LostRace.attemptTwice`, so one `TRY_AGAIN` is repeated; a second one is reported as `.chatUnavailable`.
+- **2026-12-26 (part 11).** The Side Effects sentence that lists `reset` among the flusher's calls is superseded:
+  `ReadMarkerFlusher.reset()` is gone, and `perform` calls `sendMovedMarker(to:)` before `ownMessageStored` when
+  the send's answer names the message as read [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:perform`].
+  The roster is read on the first appearance and again only when `RoomStanding(group)` moved since the last read
+  that answered [`lily/Features/Chat/ViewModels/ChatViewModel.swift:loadMembers`]; `RoomStanding` carries the
+  caller's `role`, so a chat covered by another screen adopts a role changed meanwhile
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Resume.swift:RoomStanding`]. `sendPoll` during the cooldown
+  keeps the poll as a failed bubble with Retry (INFO "Poll <id> kept unsent in group <id>: the composer is
+  cooling down") [`lily/Features/Chat/ViewModels/ChatViewModel+Polls.swift:sendPoll`]. `copyWords(of:)` puts an
+  unsent bubble's words on the pasteboard [`lily/Features/Chat/ViewModels/ChatViewModel+Events.swift:copyWords(of:)`].
+  `AttachmentComposerModel`: `add(_:)` removes `source.ownedFile` when the message is full; `retry(_:)` judges
+  the slot as the strip holds it and cancels a task still there; at most
+  `AppConfig.Chat.Attachments.maxConcurrentPreparations` (2) items are prepared at once (`preparations`, a
+  `SlotGate`) [`lily/Features/Chat/ViewModels/AttachmentComposerModel.swift:add(_:)`, `retry(_:)`;
+  `lily/Features/Chat/ViewModels/AttachmentComposerModel+Upload.swift:prepared(from:)`].
 
 ## Side Effects
 
@@ -275,7 +309,7 @@ caller who had gone back, and onto the stack for whoever signed in next when the
 - `[ChatViewModel]` Realtime: `RealtimeSessionController.setOpenRoom`, `closeRoom`, `ensureSubscribed`, `moveEpoch`,
   `removeGroupLocally`, the reads `hasEndedLocally`, `roomInMine` (2026-12-01) and `isOpenRoom(_:heldBy:)`, and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
   Outbox writes through `pending`. Read marker through `ReadMarkerFlusher.opened`, `flush`, `noteRead`,
-  `reset`. `SystemRowContent.recordChange(for:)` on live messages (since 2026-12-12, Phase 4, the coach-changes
+  `reset` (`reset` was never called from here and is removed, 2026-12-26; `sendMovedMarker(to:)` joined). `SystemRowContent.recordChange(for:)` on live messages (since 2026-12-12, Phase 4, the coach-changes
   counter moves for a `pack_update` row too); `recorder.record(.chatOpened)` once;
   `pasteboard.copy`; `ErrorCenter.report` for the popup.
 - `[ChatViewModel]` Logs under `.chat` (`.cache` for "Room cache hit/miss for group"): "Message sent", "deleted in
@@ -343,3 +377,10 @@ caller who had gone back, and onto the stack for whoever signed in next when the
 
 - **2026-12-24, the last polish.** `ChatViewModelHeldSendTests` (7 tests, 9 cases, on the held sleep); `ChatViewModelLandedBubbleTests` (4);
   `ChatViewModelDeadEndTests.aRoomTheSenderIsOutOfTakesTheBubbleWithIt`.
+- 2026-12-25: `lilyTests/Chat/DeletedQuoteTests.swift` (the open chat's five cases, the live event through the real
+  controller); the walk `lilyUITests/LilyChatTests+DeletedQuote.swift`.
+- 2026-12-26: `ChatViewModelReadMarkerTests` (`rowsACatchUpBroughtIntoTheOpenRoomAreRead` and the three
+  own-send cases); `ChatViewModelHistoryTests.aCachedRoomShowsItsRowsAtOnceAndCatchesUpSilently` (the newest
+  page once, none while the room follows).
+- **2026-12-26** (compiled, not run). `ChatViewModelVotersRetryTests` (3).
+- 2026-12-26 (part 11): `ChatViewModelRosterTests`, `AttachmentComposerModelGateTests`, `ChatViewModelPollTests.aPollSentDuringTheCooldownIsNotLost`, `ChatViewModelDeadEndTests.aFailedBubblesWordsCanBeCopied`, two send-marker cases in `ChatViewModelReadMarkerTests`.

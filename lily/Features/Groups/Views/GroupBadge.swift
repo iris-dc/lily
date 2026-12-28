@@ -16,8 +16,10 @@ struct GroupBadge: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GroupBadge(ref: MockGroupFixtures.make(now: .now)[0].ref)
     }
 }
+#endif

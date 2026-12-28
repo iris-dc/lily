@@ -33,6 +33,10 @@ nonisolated extension AppBranding.Tournaments {
         static var dispute: String { localized("Dispute") }
         static var record: String { localized("Record result") }
         static var walkover: String { localized("Walkover") }
+        static var correct: String { localized("Correct result") }
+        static var correctionNotice: String {
+            localized("You can correct this result. The tournament's chat will show the change.")
+        }
         static var disputed: String { localized("Disputed") }
         static var awaitingOtherSide: String { localized("Waiting for the other side to confirm") }
         static var disputedNotice: String { localized("Disputed. The organiser decides.") }

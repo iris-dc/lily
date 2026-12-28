@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 
+#if DEBUG
 /// The in-memory stand-in for the bucket behind `-mock-events`: tickets name `mock://attachments/<id>` URLs after the
 /// backend's policy (`UploadPolicy`) let the request through, the mock uploader drops the bytes here, a send is refused
 /// unless every ref was uploaded by the caller into the same group (the backend's HEAD check) and is still kept (an
@@ -199,3 +200,4 @@ nonisolated final class MockAttachmentURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
+#endif

@@ -17,8 +17,8 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
     var transientErrors: [AppError] = []
     /// Thrown by `tournament(id:)` when set (a refetch that fails).
     var detailError: (any Error)?
-    /// Thrown once by an entry or match write after it stored its result, as a commit whose answer never arrived; the
-    /// refetch and later writes answer normally.
+    /// Thrown once by an entry or match write, a start or a cancel after it stored its result, as a commit whose
+    /// answer never arrived; the refetch and later writes answer normally.
     var lostAnswerError: (any Error)?
     let hold = RequestHold()
     var organizerUserID = "host"
@@ -39,6 +39,13 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
         let userID: String
     }
     private(set) var removedEntries: [(id: String, entryID: String)] = []
+    /// The calls of the room's routes, recorded by the `+Room` file, hence not `private(set)`.
+    var roomWrites: [RoomWrite] = []
+    /// The organiser's removals from the room that stand, as `roomRemovals(id:)` answers them: a removal adds
+    /// one and an undo takes it away, as on the backend. Thrown instead when `removalsError` is set.
+    var removals: [RoomRemoval] = []
+    var removalsError: (any Error)?
+    var removalListReads = 0
     /// Recorded by the `+Team` file, hence not `private(set)`.
     var addedMembers: [AddedMember] = []
     private(set) var cancelledIDs: [String] = []
@@ -47,6 +54,8 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
     /// The results, recorded by the `+Matches` file, hence not `private(set)`.
     var reports: [Report] = []
     var confirmedMatchIDs: [String] = []
+    var confirmedScores: [Report] = []
+    var corrections: [(matchID: String, correction: MatchCorrection)] = []
     var disputedMatchIDs: [String] = []
     var walkovers: [(matchID: String, winnerEntryID: String)] = []
 
@@ -159,7 +168,9 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
         try throwIfScripted()
         let detail = try stored(id)
         guard detail.tournament.canStart else { throw AppError.notEnoughEntries }
-        return store(detail.starting(at: .now))
+        let started = store(detail.starting(at: .now))
+        try throwLostAnswer()
+        return started
     }
 
     /// Answers the match alone, as the backend does; the stored detail follows so a refetch agrees.
@@ -178,7 +189,9 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
         cancelledIDs.append(id)
         try throwIfScripted()
         let detail = try stored(id)
-        return store(detail.replacing(tournament: detail.tournament.cancelling(at: .now)))
+        let cancelled = store(detail.replacing(tournament: detail.tournament.cancelling(at: .now)))
+        try throwLostAnswer()
+        return cancelled
     }
 
     private var callerMember: EntryMember {

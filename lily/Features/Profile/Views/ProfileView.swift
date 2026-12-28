@@ -97,6 +97,9 @@ struct ProfileView: View {
         // A member's mark on a profile pushed on this stack leads straight to the offer: this is a sheet already,
         // and a sheet never presents another. On the stack itself, whose environment its pushed pages read.
         .environment(\.memberMarkOpensOffer, true)
+        // A chat a pushed detail or profile opens goes onto this sheet's own path, like every page here, and so
+        // does a form a detail would raise as a sheet anywhere else.
+        .pushesByValue(onto: $path, inSheet: true)
         .errorPopup(dependencies.errorCenter)
         // A guest who signed in on the pushed pages is back on the root, now their own profile.
         .onChange(of: session.state.user?.id) { _, id in

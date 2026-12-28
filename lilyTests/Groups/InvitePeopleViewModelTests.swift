@@ -40,6 +40,51 @@ struct InvitePeopleViewModelTests {
         #expect(harness.logs(.error).count == 1)
     }
 
+    /// A game withheld while its host is suspended answers a player's read of the candidates as it answers the
+    /// cap, and anybody else's as not found: the sheet says so where the list would stand, blames no connection
+    /// and raises no popup; a later read that answers brings the list back.
+    @Test(arguments: [AppError.eventInviteLimit, .eventNotFound])
+    func aGameThatTakesNoInvitesSaysSoInPlaceOfTheList(refusal: AppError) async {
+        harness.invites.candidatesResult = .failure(refusal)
+        let viewModel = harness.makeInvitePeopleViewModel(for: .event(id: "e1"))
+
+        await viewModel.load()
+
+        #expect(viewModel.content == .closed(ErrorMessageMapper.message(for: refusal)))
+        #expect(harness.presentedError == nil && !viewModel.showsSearch && viewModel.candidates.isEmpty)
+        let warnings = harness.logger.messages(in: .events, at: .warning)
+        #expect(warnings.mentioning("No invites into", "event e1", "\(refusal)").count == 1)
+        #expect(harness.logger.messages(in: .events, at: .error).isEmpty)
+
+        harness.invites.candidatesResult = .success([marta])
+        await viewModel.load()
+        #expect(viewModel.content == .people && viewModel.visible == [marta])
+    }
+
+    /// The same answer on the send (the cap reached since the list was read) is a refusal of that invite: the
+    /// popup says it and the row stays open.
+    @Test func aRefusedSendIntoAGameThatTakesNoMoreInvitesReachesThePopup() async {
+        harness.invites.candidatesResult = .success([marta])
+        let viewModel = harness.makeInvitePeopleViewModel(for: .event(id: "e1"))
+        await viewModel.load()
+        harness.invites.inviteResult = .failure(.eventInviteLimit)
+
+        await viewModel.invite(marta)
+
+        #expect(harness.presentedError == .eventInviteLimit && viewModel.content == .people)
+        #expect(viewModel.candidates.first?.isInvited == false)
+    }
+
+    /// Any other failed read of a game's candidates is a failure still.
+    @Test func aGamesOtherRefusalsOfTheReadStayFailures() async {
+        harness.invites.candidatesResult = .failure(.cannotInviteToEvent)
+        let viewModel = harness.makeInvitePeopleViewModel(for: .event(id: "e1"))
+
+        await viewModel.load()
+
+        #expect(viewModel.content == .failed && harness.presentedError == .cannotInviteToEvent)
+    }
+
     @Test func aSecondLoadWhileOneIsOutIsDropped() async {
         harness.invites.holdsRequests = true
         let viewModel = harness.makeInvitePeopleViewModel(for: group)
@@ -87,7 +132,7 @@ struct InvitePeopleViewModelTests {
         await viewModel.invite(marta)
 
         #expect(harness.invites.sentInvites == [FakeInviteRepository.SentInviteRequest(groupID: "g", userID: "u-2")])
-        #expect(viewModel.candidates.map(\.isInvited) == [true, false] && !viewModel.isSending(marta))
+        #expect(viewModel.candidates.map(\.isInvited) == [true, false] && viewModel.sendingUserIDs.isEmpty)
         #expect(harness.logs(.info).mentioning("sent", "u-2", "group g").count == 1 && harness.presentedError == nil)
     }
 
@@ -107,7 +152,7 @@ struct InvitePeopleViewModelTests {
 
         let first = Task { await viewModel.invite(marta) }
         await settle(until: { harness.invites.sentInvites.count == 1 })
-        #expect(viewModel.isSending(marta))
+        #expect(viewModel.sendingUserIDs == [marta.userId])
         await viewModel.invite(marta)
         harness.invites.releaseRequests()
         await first.value
@@ -138,15 +183,6 @@ struct InvitePeopleViewModelTests {
         #expect(harness.presentedError == .alreadyMember && viewModel.candidates.first?.isInvited == false)
         #expect(harness.logs(.error).count == 1)
         #expect(harness.logs(.error).mentioning("u-2", "\(AppError.alreadyMember)").count == 1)
-    }
-
-    @Test func aTermsRefusalReachesThePopup() async {
-        let viewModel = await openSheet([marta])
-        harness.invites.inviteResult = .failure(.termsRequired)
-
-        await viewModel.invite(marta)
-
-        #expect(harness.presentedError == .termsRequired)
     }
 
     @Test func captionsNameWhatIsShared() {

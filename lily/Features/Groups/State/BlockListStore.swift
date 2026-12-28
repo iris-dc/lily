@@ -14,6 +14,10 @@ final class BlockListStore: SessionObserver {
     private let repository: any ModerationRepository
     private let identity: any IdentityProvider
     private let logger: any Logging
+    /// Told who was just blocked, wherever the block was made (a chat, the inbox, a profile): the backend leaves
+    /// that person's conversation out of Mine and what they sent out of the inbox from now on, and the stores
+    /// that hold them follow. Handed over by the root.
+    @ObservationIgnored var onBlocked: ((String) -> Void)?
 
     init(repository: any ModerationRepository, identity: any IdentityProvider, logger: any Logging) {
         self.repository = repository
@@ -68,6 +72,7 @@ final class BlockListStore: SessionObserver {
         blockedUserIDs = list
         loadedUserID = caller
         logger.info(.groups, "User \(userID) blocked (\(list.count) blocked)")
+        onBlocked?(userID)
     }
 
     func sessionDidEnd() {

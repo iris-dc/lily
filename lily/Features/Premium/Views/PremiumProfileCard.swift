@@ -60,6 +60,7 @@ struct PremiumProfileCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.xl) {
@@ -69,3 +70,4 @@ struct PremiumProfileCard: View {
         .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

@@ -53,6 +53,7 @@ struct CoachingWeekCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let now = Date.now
     let agenda = CoachingAgenda(bookings: [], now: now, calendar: .current)
@@ -65,3 +66,4 @@ struct CoachingWeekCard: View {
         }
     }
 }
+#endif

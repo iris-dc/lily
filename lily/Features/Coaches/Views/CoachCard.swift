@@ -7,25 +7,15 @@ struct CoachCard: View {
     var distance: String?
     /// The moment the next free start is worded against.
     var now: Date = .now
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// The avatar beside the text, or over it at the accessibility sizes, where a column beside a fixed circle
-    /// would hold two words a line.
-    private var header: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: DesignTokens.Spacing.md))
-    }
 
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                header {
-                    AvatarCircle(initials: coach.shownName.initials,
-                                 size: DesignTokens.Layout.coachCardAvatar,
-                                 photo: coach.avatar)
+                // The avatar beside the text, or over it at the accessibility sizes, where a column beside a
+                // fixed circle would hold two words a line.
+                InitialsBeside(name: coach.displayName, size: DesignTokens.Layout.coachCardAvatar, photo: coach.avatar) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        Text(coach.shownName)
+                        Text(coach.displayName)
                             .font(LilyTheme.Fonts.cardTitle)
                         Text(coach.headline)
                             .font(.subheadline)
@@ -101,6 +91,7 @@ struct CoachRatingLine: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     ContentScreen {
@@ -112,3 +103,4 @@ struct CoachRatingLine: View {
         .padding()
     }
 }
+#endif

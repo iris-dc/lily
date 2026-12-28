@@ -29,9 +29,14 @@ extension AppDependencies {
     /// Whether the backend takes photos, so the ways to add one are offered.
     var offersPhotos: Bool { me.photosEnabled }
 
-    /// The delete-account flow over the me repository and the session's dedicated account-deleted end.
+    /// The delete-account flow over the me repository, the session's dedicated account-deleted end and, in a
+    /// build with Premium, the caller's subscription, which the deletion does not end.
     func makeDeleteAccountViewModel() -> DeleteAccountViewModel {
-        DeleteAccountViewModel(repository: meRepository, session: sessionController, errorCenter: errorCenter, logger: logger)
+        DeleteAccountViewModel(repository: meRepository,
+                               session: sessionController,
+                               subscription: AppConfig.FeatureFlags.premium ? premium.store : nil,
+                               errorCenter: errorCenter,
+                               logger: logger)
     }
 
     /// The caller's own history: past games over the events boundary, finished tournaments over the tournaments one

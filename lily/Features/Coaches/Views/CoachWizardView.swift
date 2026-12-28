@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The become-a-coach flow over the shared wizard shell: seven steps in the creation wizard's chrome (how coaching
-/// works, what the caller coaches, about them, their offers, where, when, and the last look at what players will
-/// see, whose button sends the draft), the pages a step pushes over itself (an offer's editor, a rule's editor,
-/// the map), and the end that stands once the coach is stored. The shell owns the stack, the discard question, the
-/// locks while the save is out, the popup and the one aurora; this maps each path entry to its page and reports
-/// the draft's edits.
+/// The become-a-coach flow over the shared wizard shell: eight steps in the creation wizard's chrome (how coaching
+/// works, what the caller coaches, about them, their offers, where, when, their photos, and the last look at what
+/// players will see, whose button sends the draft; the photos step is left out where photos are not taken), the
+/// pages a step pushes over itself (an offer's editor, a rule's editor, the map, the library, the camera), and the
+/// end that stands once the coach is stored. The shell owns the stack, the discard question, the locks while the
+/// save is out, the popup and the one aurora; this maps each path entry to its page and reports the draft's edits.
 struct CoachWizardView: View {
     @State private var model: CoachWizardModel
     private let errorCenter: ErrorCenter
@@ -70,14 +70,16 @@ struct CoachWizardView: View {
             CoachRuleEditorPage(editor: editor, index: index, standsInWizard: true, typed: model.typedRule(on: step)) {
                 model.keep($0, on: step)
             }
-        case .map: WizardMapPage(draft: $editor.draft.area)
+        case .map: WizardMapPage(draft: $editor.draft.area, placeChosen: editor.draft.area.isChosen)
         case .intro, .sports, .about, .offers, .place, .hours, .photos, .preview, .photoLibrary, .photoCamera, .done:
             EmptyView()
         }
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     CoachWizardView(model: dependencies.makeCoachWizardModel(), errorCenter: dependencies.errorCenter)
 }
+#endif

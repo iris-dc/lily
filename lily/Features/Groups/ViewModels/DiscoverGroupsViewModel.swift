@@ -22,9 +22,12 @@ final class DiscoverGroupsViewModel {
     /// True from a failed search until the next answer, so the screen stops waiting for one that will not come.
     private(set) var searchFailed = false
     /// Cursor of the next page; `nil` once the last page arrived.
-    @ObservationIgnored private(set) var nextCursor: String?
+    var nextCursor: String?
+    /// The last ask spent its requests on pages that showed nothing new and still holds a cursor: the list is not
+    /// at its end, and no card will appear to ask for the rest. Written by the `+Paging` file, as the cursor is.
+    var endedShort = false
     /// Bumped by every new search, so a page that answers for an older query or filter is dropped.
-    @ObservationIgnored private var searchGeneration = 0
+    @ObservationIgnored private(set) var searchGeneration = 0
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     /// Who the pages were fetched for; "Joined" on a card is the server's answer for that caller.
     @ObservationIgnored private(set) var searchedUserID: String?
@@ -45,12 +48,12 @@ final class DiscoverGroupsViewModel {
     var reportsSearchFailures = true
 
     private let changes: ChangeTracker
-    private let repository: any GroupRepository
+    let repository: any GroupRepository
     private let identity: any IdentityProvider
     private let locationService: any LocationService
     private let errorCenter: ErrorCenter
     private let recorder: any InteractionRecorder
-    private let logger: any Logging
+    let logger: any Logging
     private let sleep: Sleep
     private let now: () -> Date
     /// Where a plain browse's first page is kept for the first frame of the next launch (the carousel on Explore); a
@@ -104,8 +107,9 @@ final class DiscoverGroupsViewModel {
     /// and the first search, so the screen waits rather than drawing an empty grid before the list was asked.
     var isInitialLoad: Bool { !hasSearched && groups.isEmpty && !searchFailed }
 
-    /// The search has answered and nothing matched.
-    var nothingMatched: Bool { hasSearched && groups.isEmpty && !isLoading }
+    /// The search has answered, the list is at its end and nothing matched. An answer that still carries a cursor
+    /// is not that, however empty (`canLookFurther`).
+    var nothingMatched: Bool { hasSearched && groups.isEmpty && !isLoading && nextCursor == nil }
 
     var canLoadMore: Bool { nextCursor != nil && !isLoadingMore && !isLoading }
 
@@ -147,6 +151,7 @@ final class DiscoverGroupsViewModel {
         isLoading = false
         groups = []
         nextCursor = nil
+        endedShort = false
         hasSearched = false
         searchFailed = false
         searchedUserID = nil
@@ -186,7 +191,9 @@ final class DiscoverGroupsViewModel {
     /// Replaces the pages with the first one for the current query and type. A newer search started meanwhile wins:
     /// its generation differs, so this answer is dropped. A position that arrived or moved while the request was out
     /// earns one search right away, so the page around the user replaces the answer without waiting for the next
-    /// appearance; a failure or a cancellation never does, so a backend that is down is not asked in a loop.
+    /// appearance; a failure or a cancellation never does, so a backend that is down is not asked in a loop. An
+    /// answer for a query or a type that moved meanwhile earns none: what changed it has its own search pending,
+    /// after its debounce.
     /// Pull-to-refresh calls it, as the lists call `load()`.
     func search() async {
         searchGeneration += 1
@@ -195,7 +202,7 @@ final class DiscoverGroupsViewModel {
         let answered = await performSearch(near: browsePosition, generation: generation)
         guard generation == searchGeneration else { return }
         isLoading = false
-        if answered, searchedPosition != browsePosition {
+        if answered, searchedScope == requestScope, searchedPosition != browsePosition {
             logger.debug(.cache, "Position changed while Discover searched; searching again")
             await search()
         }
@@ -211,10 +218,9 @@ final class DiscoverGroupsViewModel {
         let version = changes.version
         let scope = requestScope
         do {
-            let page = try await repository.groups(in: scope, cursor: nil, near: position)
-            guard generation == searchGeneration else { return false }
+            guard let page = try await ask(scope, from: nil, near: position, generation: generation) else { return false }
             groups = page.items
-            nextCursor = page.nextCursor
+            noteEnd(of: page)
             hasSearched = true
             searchFailed = false
             searchedUserID = userID
@@ -222,7 +228,7 @@ final class DiscoverGroupsViewModel {
             searchedPosition = position
             searchedScope = scope
             if Self.isPlainBrowse(scope) { snapshots.save(groups, for: Self.snapshotKey(for: userID)) }
-            recordSearch(resultCount: page.items.count)
+            recordSearch(resultCount: page.items.count, scope: scope)
             return true
         } catch {
             guard !AppError.isCancellation(error), generation == searchGeneration else { return false }
@@ -239,13 +245,12 @@ final class DiscoverGroupsViewModel {
         guard let cursor = nextCursor, let scope = searchedScope, canLoadMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        let generation = searchGeneration
         do {
-            let page = try await repository.groups(in: scope, cursor: cursor, near: searchedPosition)
-            guard generation == searchGeneration else { return }
-            let known = Set(groups.map(\.id))
-            groups += page.items.filter { !known.contains($0.id) }
-            nextCursor = page.nextCursor
+            guard let page = try await ask(scope, from: cursor, near: searchedPosition, generation: searchGeneration) else {
+                return
+            }
+            groups += page.items
+            noteEnd(of: page)
             logger.debug(.groups, "Discover page appended: \(page.items.count) groups")
         } catch {
             guard !AppError.isCancellation(error) else { return }
@@ -265,10 +270,11 @@ final class DiscoverGroupsViewModel {
         }
     }
 
-    /// Ids and flags only: whether something was typed and how many groups matched, never the text.
-    private func recordSearch(resultCount: Int) {
-        let hasQuery = effectiveQuery != nil
+    /// Ids and flags only: whether something was typed and how many groups matched, never the text. Judged from
+    /// the scope the page was asked for, not from the field when the answer lands.
+    private func recordSearch(resultCount: Int, scope: GroupScope) {
+        let hasQuery = scope.searchPrefix != nil
         recorder.record(.groupSearchPerformed(hasQuery: hasQuery, resultCount: resultCount, at: now()))
-        logger.info(.groups, "Discover loaded \(resultCount) groups (query: \(hasQuery), type: \(typeFilter?.wireName ?? "any"))")
+        logger.info(.groups, "Discover loaded \(resultCount) groups (query: \(hasQuery), type: \(scope.typeName))")
     }
 }

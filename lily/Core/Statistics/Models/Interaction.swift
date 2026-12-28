@@ -12,8 +12,9 @@ nonisolated enum InteractionKind: String, Codable, Sendable {
     case coachViewed = "coach_viewed"
 }
 
-/// One reported interaction. By construction it carries ids, types and flags only: never a coordinate, an amount, a date
-/// range, a query or free text, so nothing here can place or quote the user.
+/// One reported interaction. By construction it carries ids, types, flags and a filter's plain settings (a radius,
+/// a number of attendees, a level): never a coordinate, a price, the dates of a range, a query or free text, so
+/// nothing here can place or quote the user.
 nonisolated struct Interaction: Encodable, Equatable, Sendable {
     let kind: InteractionKind
     let occurredAt: Date

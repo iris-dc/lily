@@ -23,7 +23,7 @@ A tournament (slice L1 of the tournaments plan, 2026-10-04; debug builds, behind
 
 ## Dated notes
 
-- **Tournaments, slice L1 (2026-10-04; plan `~/.claude/projects/-Users-makshr-lily/groups-plan/tournaments-plan.md`, section 2 the wire contract).** `Features/Tournaments/{Models,Interfaces,Implementations,ViewModels,Views}` (no `State` folder: there is no store; every list is a `TournamentListViewModel(scope:)` over `ContentFreshness` reloading on `tournamentChanges`, a `ChangeTracker` on `TournamentDependencies` (removed 2026-10-14) (`App/AppDependencies+Tournaments.swift`, one stored property on `AppDependencies`; `GroupRepositories.tournaments` in both factories). **A tournament's room is a `SportGroup` of kind `tournament`** under the tournament's id (`GroupKind.tournament`, `SportGroup.isTournamentRoom`, never a community); `GroupAccess` maps a member of one to the existing `.room` case (the plan's `tournamentRoom` powers: chat and the roster only; no new case, so `GroupActionRow`/`isMember` needed nothing), `SportGroup.caption` reads "Tournament · N players", `GroupRowContent` draws the trophy in the mark (`avatarSymbol`), `GroupDestinations.detail(for:)` opens the tournament detail for such a room (and registers `TournamentDestination` + `DiscoverTournamentsDestination` on every stack), `ChatView.infoButton` pushes `TournamentDestination`, and the group mock's Discover skips rooms (`isCommunity`), as the backend's does. The location and group ref reuse `EventLocation` / `EventGroupRef`: Laurel's B1 reuses its `LocationDto` (nested `coordinate`) and `GroupRefDto` (`isDeleted`), so the plan's `{name, latitude, longitude}` / `deleted` shorthand is not the wire. `TournamentDetailView` fetches by id (`TournamentDetailViewModel(destination:)`, the name shown until it answers, a loaded detail kept on a failed reload), so there is no `TournamentLoaderView`; every entry write answers an `Entry` alone and the view model refetches the detail after it (`refetch()` became `load(reportingFailures: false)` 2026-10-11) (one GET; the `onChange` that `GroupDestinations` registers only bumps `tournamentChanges`, which every list reloads on; `TournamentListViewModel.add` is what a create from the group segment uses, `replace` waits for a list that holds the detail's row). `TournamentParticipation` has no "organiser" case: the organiser may also enter, so they get Join / Create team like anyone and the "You organise this tournament" notice sits above the control; the organiser's own actions are the menu's (Edit, Cancel; Start/Invite/Report are L2/L3 and are **left out** of `TournamentMenu`, not disabled). The Bracket/Standings and Matches segments exist in `TournamentDetailSection` and show `AppBranding.Tournaments.resultsPending` until L2 draws them. `TournamentSchedule.Pairing` is exactly the fixture shape (`lilyTests/Fixtures/pairings/*.json`, copied from the plan's `tournaments-contract`; the files reach the bundle flat, `Bundle(for:).url(forResource:withExtension:)`), and `TournamentScheduleTests` decodes each file into `[Pairing]` and compares with `pairings(format:seeds:)` by `==`; `RoundRobinStandings` is the mock's table (B2's rule). `TournamentDraft.allowsDraws` is `Bool?` (nil follows `EventType.allowsDrawsByDefault`: football, basketball, volleyball) and the form binds `resolvedAllowsDraws`; the deadline is a segmented picker "Until the start | Earlier" (never a `Toggle`), the create form offers type/format/team size/visibility, an edit never (`TournamentDraftEditing.allowsStructureChanges` is a protocol requirement, true on create and false on edit (`self is CreateTournamentViewModel` until 2026-10-14)) and after the start also no schedule/draws/entries (`isLocked`). `AppBranding.Tournaments.Create.message(for:format:)` takes the format because the entries cap depends on it. The `204` routes (`removeEntry`, an emptied `leave`) decode through `NoContent` / `OptionalBody` (`Core/Networking/Models/EmptyBody.swift`; `URLSessionAPIClient.decode` answers `EmptyDecodable.empty` for empty data, the first empty answers the client meets). `Coordinate.queryItems` moved out of `RemoteEventRepository` into `Core/Networking/Models/Coordinate+QueryItems.swift` for the two Explore lists; `GroupTypeFilterButton/Panel` became `TypeFilterButton/Panel` over a `Binding<EventType?>` in `Core/UI/Components`; `CapacityBar` draws through the new `EntriesBar(fillRatio:text:isFull:isNearlyFull:showsTrack:)` (removed 2026-11-02; `EntriesBar(event:)`). Mock: `MockTournamentFixtures` stores the caller as `callerMarker` and `MockTournamentRepository.resolved` swaps the signed-in id in on the way out (so `-mock-user-id` works); `MockGroupRepository+Tournaments` registers, syncs, admits into and leaves rooms; `MockGroupFixtures.make` appends `MockTournamentFixtures.rooms`, so Mine has six rows (`AppDependenciesTests`, `MockGroupRepositoryTests` count them) while `mockGroupCount` stays 6 communities (removed 2026-11-02, the tests count the fixtures); the Kickers Cup's room uses the generic chat lines, the table-tennis room has lines of its own (`MockChatFixtures.tournamentLines`), and no `tournament_started` system row exists yet (the kind is L2's). `ErrorMessageMapper.message(for:)` routes the 17 tournament cases together with the people cases to `peopleMessage`, whose default falls to `tournamentMessage` (the main switch was at the complexity limit) (2026-11-02: the tournament cases have their own arm of `message(for:)` since wave 3 freed the slot); `BackendErrorCode` links the 15 codes of 2.6 in two switches (`tournamentError`, `entryError`). Lessons: a segmented `Picker` inside a `Form` section draws no label, so the form's format, registration and draws pickers carry a caption above them (`TournamentDraftForm.captioned(_:content:)` (replaced by `CaptionedControl` 2026-10-14), the type chips' look; "Allowed | Not allowed" alone said nothing about draws, seen in the 2026-10-04 screenshots); `TournamentEntry.fixture(captainUserId:members:)` and `Tournament.fixture(maxEntries:entryCount:)` keep the memberwise order; `APIJSONCoding.makeEncoder()` has no sorted keys, so a two-key payload is compared decoded, not as text; a `try await` inside `#expect(...)` does not compile (hoist it); `NavigationPath.count` needs `import SwiftUI` in a test; a main-actor default argument (`NoPushOptIn()`) in a harness warns, so take an optional and build it in the body. Tests: `lilyTests/Tournaments/*`, `AppDependenciesTournamentTests`, the room cases in `GroupAccessTests`, `MyGroupsStoreTests.communitiesLeaveTournamentRoomsOut`, `SportGroupCaptionTests`, `TournamentCodingTests` (`ContractSamples.tournament/startedTournament/entry/match/confirmedMatch/standing/tournamentDetail/tournamentRoom` in `lilyTests/Support/TournamentFixtures.swift`); UI `LilyTournamentTests` (four cases). L2 picks up: the bracket, standings and matches segments, `start()`/results in `TournamentDetailViewModel+Matches` (the repository and mock already implement start, report, confirm, dispute, walkover and schedule, with `MockTournamentRepositoryTests` pinning them), `MessageKind.tournamentStarted/...` with the system rows, and a Start item in `TournamentMenu`.
+- **Tournaments, slice L1 (2026-10-04; plan `~/.claude/projects/<project>/groups-plan/tournaments-plan.md`, section 2 the wire contract).** `Features/Tournaments/{Models,Interfaces,Implementations,ViewModels,Views}` (no `State` folder: there is no store; every list is a `TournamentListViewModel(scope:)` over `ContentFreshness` reloading on `tournamentChanges`, a `ChangeTracker` on `TournamentDependencies` (removed 2026-10-14) (`App/AppDependencies+Tournaments.swift`, one stored property on `AppDependencies`; `GroupRepositories.tournaments` in both factories). **A tournament's room is a `SportGroup` of kind `tournament`** under the tournament's id (`GroupKind.tournament`, `SportGroup.isTournamentRoom`, never a community); `GroupAccess` maps a member of one to the existing `.room` case (the plan's `tournamentRoom` powers: chat and the roster only; no new case, so `GroupActionRow`/`isMember` needed nothing), `SportGroup.caption` reads "Tournament · N players", `GroupRowContent` draws the trophy in the mark (`avatarSymbol`), `GroupDestinations.detail(for:)` opens the tournament detail for such a room (and registers `TournamentDestination` + `DiscoverTournamentsDestination` on every stack), `ChatView.infoButton` pushes `TournamentDestination`, and the group mock's Discover skips rooms (`isCommunity`), as the backend's does. The location and group ref reuse `EventLocation` / `EventGroupRef`: Laurel's B1 reuses its `LocationDto` (nested `coordinate`) and `GroupRefDto` (`isDeleted`), so the plan's `{name, latitude, longitude}` / `deleted` shorthand is not the wire. `TournamentDetailView` fetches by id (`TournamentDetailViewModel(destination:)`, the name shown until it answers, a loaded detail kept on a failed reload), so there is no `TournamentLoaderView`; every entry write answers an `Entry` alone and the view model refetches the detail after it (`refetch()` became `load(reportingFailures: false)` 2026-10-11) (one GET; the `onChange` that `GroupDestinations` registers only bumps `tournamentChanges`, which every list reloads on; `TournamentListViewModel.add` is what a create from the group segment uses, `replace` waits for a list that holds the detail's row). `TournamentParticipation` has no "organiser" case: the organiser may also enter, so they get Join / Create team like anyone and the "You organise this tournament" notice sits above the control; the organiser's own actions are the menu's (Edit, Cancel; Start/Invite/Report are L2/L3 and are **left out** of `TournamentMenu`, not disabled). The Bracket/Standings and Matches segments exist in `TournamentDetailSection` and show `AppBranding.Tournaments.resultsPending` until L2 draws them. `TournamentSchedule.Pairing` is exactly the fixture shape (`lilyTests/Fixtures/pairings/*.json`, copied from the plan's `tournaments-contract`; the files reach the bundle flat, `Bundle(for:).url(forResource:withExtension:)`), and `TournamentScheduleTests` decodes each file into `[Pairing]` and compares with `pairings(format:seeds:)` by `==`; `RoundRobinStandings` is the mock's table (B2's rule). `TournamentDraft.allowsDraws` is `Bool?` (nil follows `EventType.allowsDrawsByDefault`: football, basketball, volleyball) and the form binds `resolvedAllowsDraws`; the deadline is a segmented picker "Until the start | Earlier" (never a `Toggle`), the create form offers type/format/team size/visibility, an edit never (`TournamentDraftEditing.allowsStructureChanges` is a protocol requirement, true on create and false on edit (`self is CreateTournamentViewModel` until 2026-10-14)) and after the start also no schedule/draws/entries (`isLocked`). `AppBranding.Tournaments.Create.message(for:format:)` takes the format because the entries cap depends on it. The `204` routes (`removeEntry`, an emptied `leave`) decode through `NoContent` / `OptionalBody` (`Core/Networking/Models/EmptyBody.swift`; `URLSessionAPIClient.decode` answers `EmptyDecodable.empty` for empty data, the first empty answers the client meets). `Coordinate.queryItems` moved out of `RemoteEventRepository` into `Core/Networking/Models/Coordinate+QueryItems.swift` for the two Explore lists; `GroupTypeFilterButton/Panel` became `TypeFilterButton/Panel` over a `Binding<EventType?>` in `Core/UI/Components`; `CapacityBar` draws through the new `EntriesBar(fillRatio:text:isFull:isNearlyFull:showsTrack:)` (removed 2026-11-02; `EntriesBar(event:)`). Mock: `MockTournamentFixtures` stores the caller as `callerMarker` and `MockTournamentRepository.resolved` swaps the signed-in id in on the way out (so `-mock-user-id` works); `MockGroupRepository+Tournaments` registers, syncs, admits into and leaves rooms; `MockGroupFixtures.make` appends `MockTournamentFixtures.rooms`, so Mine has six rows (`AppDependenciesTests`, `MockGroupRepositoryTests` count them) while `mockGroupCount` stays 6 communities (removed 2026-11-02, the tests count the fixtures); the Kickers Cup's room uses the generic chat lines, the table-tennis room has lines of its own (`MockChatFixtures.tournamentLines`), and no `tournament_started` system row exists yet (the kind is L2's). `ErrorMessageMapper.message(for:)` routes the 17 tournament cases together with the people cases to `peopleMessage`, whose default falls to `tournamentMessage` (the main switch was at the complexity limit) (2026-11-02: the tournament cases have their own arm of `message(for:)` since wave 3 freed the slot); `BackendErrorCode` links the 15 codes of 2.6 in two switches (`tournamentError`, `entryError`). Lessons: a segmented `Picker` inside a `Form` section draws no label, so the form's format, registration and draws pickers carry a caption above them (`TournamentDraftForm.captioned(_:content:)` (replaced by `CaptionedControl` 2026-10-14), the type chips' look; "Allowed | Not allowed" alone said nothing about draws, seen in the 2026-10-04 screenshots); `TournamentEntry.fixture(captainUserId:members:)` and `Tournament.fixture(maxEntries:entryCount:)` keep the memberwise order; `APIJSONCoding.makeEncoder()` has no sorted keys, so a two-key payload is compared decoded, not as text; a `try await` inside `#expect(...)` does not compile (hoist it); `NavigationPath.count` needs `import SwiftUI` in a test; a main-actor default argument (`NoPushOptIn()`) in a harness warns, so take an optional and build it in the body. Tests: `lilyTests/Tournaments/*`, `AppDependenciesTournamentTests`, the room cases in `GroupAccessTests`, `MyGroupsStoreTests.communitiesLeaveTournamentRoomsOut`, `SportGroupCaptionTests`, `TournamentCodingTests` (`ContractSamples.tournament/startedTournament/entry/match/confirmedMatch/standing/tournamentDetail/tournamentRoom` in `lilyTests/Support/TournamentFixtures.swift`); UI `LilyTournamentTests` (four cases). L2 picks up: the bracket, standings and matches segments, `start()`/results in `TournamentDetailViewModel+Matches` (the repository and mock already implement start, report, confirm, dispute, walkover and schedule, with `MockTournamentRepositoryTests` pinning them), `MessageKind.tournamentStarted/...` with the system rows, and a Start item in `TournamentMenu`.
 - **Tournaments, slice L2 (2026-10-04): start, bracket, standings, results.** `TournamentDetailViewModel+Matches` (`showsStart`/`canStart`/`startBlockedReason` moved into `TournamentPermissions` 2026-10-11; `showsStart` = organiser in registration, `canStart` = `Tournament.canStart`, `startBlockedReason` "Needs at least N teams/players" for the menu item's subtitle; `actions(for:)`, `isMine`, `entry`, `entryName` ("TBD" for a side no feeder decided); `start()`, `report(_:scoreA:scoreB:)`, `confirm`, `dispute`, `walkover(_:winnerEntryID:)`, every one through the main file's `perform`, which now answers `Bool` (`@discardableResult`) so a sheet can close on success, and every answer the whole `TournamentDetail` through `accept` -> `onChange` -> `tournamentChanges`; logs ids only, plus "Tournament <id> completed" when the status flips). **`MatchActions`** (`Features/Tournaments/Models`, pure, `MatchActionsTests`) is the one rule for who may do what: nothing before the start, after the end, for guests, outsiders or someone else's match; a side `canReport` while `isReadyForResult` and the other side has not reported, `canConfirm`/`canDispute` once it has (the reporter judged by entry membership, so a teammate's report is the caller's own: `awaitsOtherSide`), the organiser `canRecord`/`canWalkover` while ready and `canConfirm` a reported score, never disputes; after a dispute the match is `pending` again, so a side may report afresh while the sheet also says "Disputed. The organiser decides." (the plan's "organiser can override" with the sides still free to agree; a product call, not a bug); `TournamentRole` already lets the organiser win over their own entry, so an organiser who plays records. **Views** (`Features/Tournaments/Views`): `TournamentResultsSegment` (the empty state `AppBranding.Tournaments.notStarted` until `matches` is non-empty, then `StandingsTable` for a round robin or `BracketView` for a bracket under `.results`, `MatchList` under `.matches`), `BracketView` (a horizontal `ScrollView` of `bracketColumnWidth` columns titled by `BracketLayout.roundTitle`; every cell is `frame(height: matchCellHeight)` inside a slot of `BracketLayout.slotHeight(round:cellHeight:spacing:)` = `(h + s) * 2^(round-1) - s`, so a later round's match sits level with the middle of its two feeders; `.padding(.horizontal, -Spacing.xl)` + `.contentMargins(.horizontal, Spacing.xl, for: .scrollContent)` lets the columns scroll under the detail's padding to the screen edge), `MatchCell` (a plain `Color.lilySurface` fill in `Radius.md`, never glass: seed, name, the flag `Symbols.disputed` and the score or `Match.noScore` per side, the winner semibold in `lilyInk`, the loser at `Opacity.matchLoser`, an empty side `.secondary` reading "Bye" on a bye and "TBD" otherwise, `Opacity.ownMatchStroke` border on the caller's match; `showsDetails` adds the status caption (`Match.status(_:)`, "Disputed" in accent) and the scheduled time and place), `StandingsTable` (HStack rows with fixed number columns `standingsRankWidth/StatWidth/DifferenceWidth/PointsWidth`, the name flexible, the D column only while `allowsDraws`, the caller's row on `Color.lilyAccent.opacity(standingsHighlight)`; `.accessibilityElement(children: .combine)` then `standing-<entryId>` per row and `.contain` on the table, so a UI test reads one row's label and asserts its rank prefix and points suffix; a `Grid` was not used because a `GridRow` cannot be one accessibility element with an identifier nor carry a row-spanning background), `MatchList` (rounds as `RoundTitle` sections of `MatchButton`s, the `.plain` button with the `match-<id>` identifier that `BracketView` uses too, with a fixed `height` there), `MatchSheet` (`.sheet(item:)` with `DetailSheet.match(id:)`; reads the match from `viewModel.detail` so a write's answer changes it under the sheet; the cell, a notice (`disputedNotice`, `awaitingOtherSide`, or `reported(by:score:)` naming the entry of `reportedBy`), two `numberPad` `lilyField()` fields `match-score-a`/`match-score-b` at `scoreFieldWidth` seeded from the match's scores when `takesScore`, "Draws are not allowed in this tournament" in accent under a tied score where `!allowsDraws` (the button stays disabled), then Record or Report (prominent, `match-record`/`match-report`), Confirm (prominent, `match-confirm`), Dispute (glass, `match-dispute`) and a Walkover `Menu` (`.menuStyle(.button)` + `lilyGlassButton`, `match-walkover`, items `match-walkover-<entryId>` reading "<name> wins by walkover"); everything disabled while `isBusy`; its own `.errorPopup`; `dismiss()` when the write answered `true`). `TournamentConfirmation` (`Models`; `cancel`, `leave`, `start`, `removeEntry`; `title(name:)`, `message(entries:)` for the start alone, `buttonTitle`, `isDestructive` false for the start) replaced the detail's private enum; the dialog gains a `message:` closure and the start's button has no destructive role; after a start the detail switches `section` to `.results`. `TournamentMenu` gained `onStart` and the Start item between Open chat and Edit: `Button(action:) { Label(...); if let reason { Text(reason) } }` draws the reason as the menu item's subtitle, `.disabled(!canStart)`, identifier `tournament-start`. `TournamentDestination` gained `matchID: String?` (default `nil`; `Hashable` with it): the detail's `.task` calls `showLinkedMatchIfNeeded()` after the load, which selects `.matches` and presents that match's sheet once (`hasShownLinkedMatch`) (both removed 2026-10-11: `linkedMatchToShow`/`consumeLinkedMatch()` on the view model). **Chat**: `MessageKind.tournamentStarted/matchResult/matchDisputed/tournamentCompleted` (wire names of 2.4; `isTournamentNote`), `ChatMessage.tournamentId`/`matchId` (hand-written `CodingKeys` + `init(from:)` extended, kept by `markingDeleted()`; `ContractSamples.tournamentStartedMessage/matchResultMessage/matchDisputedMessage/tournamentCompletedMessage` in `TournamentFixtures.swift` put the two ids last, as Laurel appends them). **`ChatViewModel` gained no stored property**: `events` + `eventChanges` became one `links: SystemRowLinks` (since 2026-10-14 inside `systemRows: SystemRowContent`) (`Features/Chat/Models`: `events`, `tournaments`, `eventChanges`, `tournamentChanges`, and `recordChange(for kind:)`, which `+Live` calls for every live message: `event_created` bumps the events, a tournament note the tournaments, text nothing) and `linkedEvents` became `linked: LinkedContent` (`events` + `tournaments` by id); `AppDependencies.makeChatViewModel` and `RealtimeHarness.makeChatViewModel` build the links. `ChatViewModel+Events`: `systemText(for:)` switches on the kind ("The bracket is out" / "The schedule is out" by the linked tournament's format, "The tournament started" until it loaded; a result shows its `text` or "A result is in"; "Result disputed: <text>"; "<text> won the tournament"), `loadLinkedContent(for:)` (was `loadEvent`) fetches a game by `eventId` and, for a started note only, the tournament by `tournamentId` (a failure is a warning, the row keeps its fallback), `destination(for:) async -> SystemRowDestination?` (was `eventToOpen`): `.event(SportEvent)` fetched and reported on failure, or `.tournament(TournamentDestination(id: tournamentId, name: linked name ?? group.name, matchID: message.matchId))` **without a fetch**, because the room is the tournament and `group.name` is its name; `SystemRowDestination.open(through:)` pushes either onto the Chats stack and `ChatTranscript` calls it. `SystemMessageRow` draws `Symbols.tournament` for a tournament note and `Symbols.disputed` for a dispute (the review dropped the unused `reportResult`/`confirmResult`/`dispute` symbols; `walkover` and `scheduled` stay). **Mock**: `MockTournamentFixtures.tableTennisReport` (Jonas reported 3–2 over the caller in `r02p003`, status `reported`) and `tableTennisDispute` (Noor 3–1 over Ayşe in `r02p002`, then `disputing()`: pending, flagged, scores kept), built by `tableTennisMatches(...)`; `MockTournamentRepository.resolved` now also maps a match's `reportedBy`/`confirmedBy` from `callerMarker` (`TournamentMatch.replacingUser`, a method because the fields are `private(set)`), without which `MatchActions` read the caller's own report as the other side's; `MockChatFixtures.tournamentLines` are `TournamentLine`s (sender, kind, text, matchID) and the table-tennis room opens with a `tournament_started` row first, "Marta 3–1 Noor" (`match_result`, r01p001) and "Noor – Ayşe" (`match_disputed`, r02p002) between the lines; the mock's result rules were checked against plan section 3 and needed no change (a side's same score confirms, a different one re-reports, the organiser is final, walkover needs the winner in the match, the final completes). The mock posts no live system row after a mock result (the tournament mock does not hold the chat mock): the fixtures carry the rows. Copy in `AppBranding+TournamentResults.swift` (`nonisolated extension AppBranding.Tournaments`: `start`, `notStarted`, `toBeDecided`, `bye`, `startConfirmationTitle/Message`, `startNeeds`, `enum Match`, `enum Standings` with the P/W/D/L/Pts headers localised as abbreviations) and `AppBranding+ChatTournaments.swift`; `resultsPending` and its key are gone. Tests: `MatchActionsTests`, `TournamentDetailMatchesTests`, `TournamentConfirmationTests`, `TournamentSymbolsTests` (every tournament SF Symbol exists; a misspelt name fails there instead of drawing nothing), `TournamentSystemMessageTests`, `ChatViewModelTournamentRowsTests`, the slot case in `BracketLayoutTests`, the report/dispute/walkover/completion cases in `MockTournamentRepositoryTests` (`aPlayersReportWaitsForTheOtherSide` now picks a `.pending` match: the first undecided one is Jonas's report); `FakeTournamentRepository+Matches` applies results like the backend (advance, complete) and records `reports`, `confirmedMatchIDs`, `disputedMatchIDs`, `walkovers`; `ChatMessage.fixture` keeps `text` for a tournament note (it drops it for every other system kind) and took `tournamentID:`/`matchID:`; `MessageKindTests` uses `poll_created` as its unknown kind now. UI: `LilyTournamentTests/testOrganizerStartsAndTheBracketShows` (a fifth team, then Start from the menu, `app.sheets.firstMatch.buttons["Start tournament"]`, the bye cell's label contains "Bye") and `testConfirmingAndReportingResultsUpdateTheStandingsAndTheMatches` (the plan's `testReportingAResultUpdatesTheStandings`, renamed because a side's report alone never moves the table under the plan's own rules: it confirms Jonas's report first, reads his standings row by `standing-01J9ENTRYTT00000000000001` with `hasPrefix("1")` and `hasSuffix("6")`, then reports 1–3 against Dev and finds "Reported" in that row's label); helpers in `LilyTournamentTests+Helpers.swift` (`openKickersCup`, `openTableTennis`, `createTeam(named:)`, `pickSection(_:)` swiping down until the picker is hittable, `openMatch(_:)`). Rendering lessons (screenshots `/tmp/tournaments/L2-shots/`, 2026-10-04): a `Button(action:) { Label(...); Text(reason) }` inside a `Menu` renders the second `Text` as the item's subtitle, and `.disabled` dims it only faintly on glass in dark mode, so the subtitle is what tells the organiser why; a `confirmationDialog(presenting:)` raised from a toolbar `Menu` renders as a popover anchored at the menu button on iPhone, and `app.sheets.firstMatch.buttons[...]` still finds its button; the standings' number columns are 22/22/36/32 pt with `Spacing.xs` gaps, which leaves about 140 pt for a name on a 402 pt screen (wider columns squeezed it under 70 pt); the bracket's second column peeks in at the right edge as the scroll hint, like the group carousel's; a screenshot run that scrolled a detail far down must relaunch before a tab tap (the L1 lesson again).
 - **Tournaments, contract check 1 (2026-10-04; Laurel `cd983f6` against Lily L1+L2).** `TournamentContractTests` holds Laurel's strict-JSON literals verbatim (`TournamentControllerIt`, `TournamentMatchControllerIt`, `GroupControllerIt`'s room; the system rows built in `MessageResponse`'s field order under `@JsonInclude(NON_NULL)`) in `LaurelTournamentJSON` and decodes them with the app's conventions, and compares the five-entry bracket literal match for match with `TournamentSchedule.pairings`, so a drift on either side fails a test. Fixed on the Lily side: **`MATCH_NOT_FOUND`** (B2's 404 for a well-formed match id that names nothing) is `BackendErrorCode.matchNotFound` -> `AppError.matchNotFound` with copy in all seven languages (`matchError` in `APIFailureMapping` and `matchMessage` in `ErrorMessageMapper+Tournaments` are third switches, because the tournament and entry ones stood at nine cases); **a knockout match refuses a draw whatever `allowsDraws` says**: `Tournament.permitsDraws` (= `allowsDraws && format == .roundRobin`) is what `MatchSheet`, `StandingsTable` and the mock read, and the Kickers Cup fixture now carries `allowsDraws: true` (football's default, as the backend fills it), so the sheet's "Draws are not allowed" shows on a bracket; **`TournamentMatch`'s transitions follow `MatchWrites`**: `reporting` (the reporter stamped; replaced `scored(confirmed: false)`), `recording` (the organiser's score, stamped as reporter and confirmer alike; replaced `scored(confirmed: true)`), `confirming` (keeps the reporter), `disputing` (open again, `scheduled` when the match has a time, else `pending`; the score and the reporter dropped; `isDisputed` set **for good** and never cleared by a later result) and `walkover` (drops any report), so the screens read `TournamentMatch.isOpenDispute` (`isDisputed && status.isOpen`; `MatchStatus.isOpen` = pending or scheduled) for the flag, the "Disputed" caption and the sheet's notice, and a match settled after a dispute reads "Played"; the L2 note's "scores kept" on `r02p002` is history. The mock's refusals come in `DynamoTournamentMatchService`'s order (`MockTournamentRepository+Matches`): not in progress -> `MATCH_NOT_READY` whoever asks, a missing match -> `MATCH_NOT_FOUND`, then `NOT_IN_MATCH`, then the open check and the draw; a report is answered (confirm **or dispute**) by the other side or the organiser only, judged by entry membership (`reportedBySide`), and the reporting side reports again instead; a round robin completes when its last open match settles, the table's leader as winner (the mock never completed one before); walkover and schedule check the status before the organiser; `+Entries` reads the entry's refusal before the root's (`joinTeam`: gone -> already in -> full -> registration) and `leave` judges who may remove before the registration window; `update` locks on the fields alone (Laurel compares them for any status but registration, completed and cancelled included; the detail still hides Edit once over, Lily's choice); Mine's finished ones order by `completedAt ?? updatedAt ?? createdAt`. **An edit of a started tournament** sends the schedule as stored, so `TournamentDraft.Rules` gained `judgesSchedule` (`editing(entryCount:isLocked:)` sets it false once started; `EditTournamentViewModel.isLocked` reads it) and `scheduleIssues` skips the start and the deadline then: until this change a past `startsAt` made every rename of an in-progress tournament `.startsAtTooSoon` and `canSubmit` false. Confirmed, nothing to change: every key, nesting (`location.coordinate`, `group.isDeleted`), enum wire value, `{items}` answer and payload; optionals omitted, never `null`; Laurel writes no `attachments` key on a system row (`toResponse` passes `null`) and Lily reads a missing one as `[]`; the pairing fixtures are byte-identical in the plan folder, Laurel and Lily; every Lily route, method and query name (`scope`, `lat`, `lon`) exists in Laurel (its `type` filter on `GET /api/tournaments` is unused: Discover narrows on device). Kept as Lily's narrower product choices, not contract breaks: `MatchActions` offers the organiser no Dispute (they record instead; Laurel would accept one) and hides Report from a side once the other side reported (Laurel would let a different score replace the report; Lily's side disputes first). Handed to B3 (`/tmp/tournaments/contract-check-1.md`): Laurel's `InteractionKind` has no `TOURNAMENT_VIEWED` and `InteractionRequest` no `tournamentId`/`tournamentFormat`, so a statistics batch carrying Lily's `tournament_viewed` is refused whole (`400`, the kind is unreadable) and every interaction in it is lost until B3 adds the kind plan 2.5 names. Tests: `TournamentContractTests`, `TournamentMatchTransitionTests`, `MockTournamentRepositoryRulesTests` (took `aPlayersReportWaitsForTheOtherSide` over from the main mock suite, which sits at the type-body limit), the locked cases in `TournamentDraftTests` and `EditTournamentViewModelTests`, `MATCH_NOT_FOUND` in `ErrorHandlingTests`.
 - **Tournaments, slice L3 (2026-10-04; completes the plan: scheduling, invites, inbox, reminders, moderation, realtime). Laurel B3's JSON is the contract (`/tmp/tournaments/B3-notes.md`), pinned verbatim in `LaurelTournamentInboxJSON` (`lilyTests/Support/TournamentInboxFixtures.swift`; folded into `ContractSamples` 2026-11-02, `sentInvite` and `inboxItemEnvelope` became `tournamentSentInvite` and `tournamentInboxItemEnvelope`) and decoded by `TournamentInboxContractTests`.** The model in one paragraph, for whoever reads this first: a tournament's **room is a `SportGroup` of kind `tournament` under the tournament's id** (so every chat, realtime and report route keyed by a group id takes the tournament's), `MyGroupsStore.communities` leaves rooms and conversations out of "your groups", entries are players alone (`teamSize` 1) or teams a captain names and teammates join (one entry per user, seeds in registration order), the organiser may also enter and wins over their entry (`TournamentRole`), the server draws the matches (`TournamentSchedule` is the mock's copy, pinned to the shared pairing fixtures in `lilyTests/Fixtures/pairings`), results follow `MatchActions`, and `tournamentChanges` (one `ChangeTracker`, owned by `GroupDependencies` since L3 so the realtime controller shares it; `TournamentDependencies` (removed 2026-10-14) is now a plain two-field struct) is how every list, segment and detail learns of a change made elsewhere: the lists through `ContentFreshness`, the detail through `TournamentDetailViewModel.loadIfNeeded()` (the view's one `.task(id: tournamentChanges.version)`), which reloads when the version moved past `acknowledgedVersion`, the one `accept` records after telling the lists, so an own write costs no second request (found by the L3 review: until then the open detail never heard a live `match_updated`). **Inbox kinds:** `InboxItemKind.tournamentInvite` (`tournament_invite`, payload `tournamentInvite`: `TournamentInvitePayload {tournamentId, tournamentName, type, format, teamSize, inviterUserId, inviterName, status, expiresAt, respondedAt?}`) and `.matchReminder` (`match_reminder`, payload `matchReminder`: `MatchReminderPayload {tournamentId, tournamentName, matchId, opponentName, scheduledAt, locationName?}`, `destination` = `TournamentDestination(id:name:matchID:)`), both optional stored properties on `InboxItem` (`Features/Inbox/Models/TournamentInboxPayloads.swift`); `InviteAnswer` (`Models/InviteAnswer.swift`) is the protocol the group and tournament invite payloads share (`isOpen(now:)`, `statusCaption(now:)`), `InboxItem.inviteAnswer` the one the mock and the cards read, `InboxItem.responding(_:at:)` flips either kind, `InboxTimeCaption.text(for:now:calendar:)` is the one "Today, 12:00 · in 1 hour" formatter both reminders use. **`InviteAcceptance` is `{item, group?, tournament?}`** (B3: no `group` key on a tournament accept; `myEntryId` set when the accept entered the caller, absent for a team tournament): `InboxViewModel.accept` branches on which is present (a group: `myGroups.add` + `open(chat:)`; a tournament: `tournamentChanges.recordChange()`, `myGroups.reload()` when the accept entered the caller (the room is theirs now, and `MyGroupsStore` has no `SportGroup` to `add`), then `navigation.open(tournament:)`, the detail on Home, where Leave or Create team waits; log `Invite <id> accepted into tournament <tid>[ as entry <eid>]`), `openTournament(for:)` pushes `reminder.destination` on the Chats stack without a fetch (the detail fetches, like a system row). Cards: `InboxCardParts.swift` (`inboxCard()`, `InviteSentence` (the bold names through the two `\u{FFFC}` markers), `InboxInviteCard<Mark, Details>`, `InboxInviteActions`, `InboxOpenCard<Details>`) is what `InboxItemRow` and `InboxItemRow+Tournaments` (`TournamentInviteCard` with the trophy and "Football · Single elimination · Teams of 5" (`AppBranding.Tournaments.inviteDetails`), `MatchReminderCard` with "vs Dev", the place and the time) are built from; identifiers unchanged (`inbox-item-<id>`, `inbox-accept-<id>`, `inbox-decline-<id>`). **Invites:** `InvitePeopleViewModel` takes an `InviteTarget` (`.group(id:)` / `.tournament(id:)`, `logName` for the log lines) instead of a `SportGroup`; `InviteRepository` keeps its `groupID:` labels (the room id is the tournament id) and gains `RemoteTournamentInviteRepository` (`Paths.tournamentInvitees(id:)` decoding `Page<InviteCandidate>`, `Paths.tournamentInvites(id:)` with `SendInvitePayload`; `ALREADY_ENTERED` -> `.inviteeAlreadyEntered`, `FORBIDDEN` -> `.cannotInviteToTournament`, both new `AppError`s with copy in `ErrorMessageMapper+Tournaments`' fourth switch; the rest keep the shared mapping) and `MockTournamentInviteRepository` (entrants and the organiser while registration is open, the pool minus everyone in); `SentInvite.groupId` is optional and `tournamentId` new. The mock's candidate pool and sent-invite ledger moved out of `MockInviteRepository` into `MockInviteCandidatePool` + `MockInviteLedger` (`Features/Groups/Implementations/MockInviteCandidatePool.swift`), shared by both mocks. `TournamentMenu` gained Invite (`tournament-invite`, `canInvite` = organiser or entrant while `isRegistrationOpen`) and "Report tournament" (`tournament-report`, `canReport` = signed in and not the organiser) (both on `TournamentPermissions` since 2026-10-11); `TournamentDetailView` mounts `InvitePeopleSheet` over `makeTournamentInvitePeopleViewModel(for:)` and `ReportSheet` over `makeReportViewModel(for: .tournament(id:), title:)`. **Report:** no report UI existed before L3 ("Report group" and the message menu's Report were disabled placeholders and still are); `ReportViewModel` + `ReportSheet` (`Features/Groups/{ViewModels,Views}`: an inline `Picker` of `ReportReason` over `reason: ReportReason?` so nothing is preselected, a comment `TextField` capped at `AppConfig.Moderation.commentMaxLength`, `DraftSubmitButton` Send, then `EmptyStateView` "Thanks, we'll look into it" with Done; identifiers `report-comment`, `report-submit`, `report-done` in `AccessibilityIdentifiers+Moderation.swift`, where the unused placeholders of `+Groups` went; the reason rows carry none, since an inline `Picker`'s rows are cells XCUITest finds by label) and `ReportTarget.tournament(id:)` (`Kind.tournament`, `groupID` = the id). Wiring "Report group" onto it is a two-line follow-up. **Scheduling:** `MatchActions.canSchedule` is the organiser's on any match not yet decided (`!isDecided`, the backend refuses a confirmed match alone, so a later round's time may be set before its sides are known; `MatchActionsTests` changed accordingly), `MatchSheet` pushes `MatchScheduleView` in its own `NavigationStack` (`match-schedule`), whose state and rules are the pure `MatchScheduleDraft` (`Models`; opened from `MatchSchedule.proposal(for:in:now:calendar:)`: the match's own time, else `max(startsAt, the calendar's next full hour)`, at the tournament's venue; `earliest` = `min(now, the match's time)` so a past schedule stays within the picker; `location(venue:)` = the trimmed name at the picked spot or the venue, `nil` without a name; `isValid` caps the name at `locationNameMaxLength`): a `DatePicker` `match-schedule-time`, a place `TextField` `match-location-name`, a `NavigationLink` to `LocationPickerView`, "Clear schedule" `match-schedule-clear` while the match has one, Save `match-schedule-save` as a `DraftSubmitButton`; `TournamentDetailViewModel.schedule(_:_:)` sends `PUT .../schedule` and swaps the answered `Match` into the detail (`TournamentDetail.replacing(match:)`; log `Match <id> of tournament <tid>: scheduled` / `schedule cleared`), and `onDone` dismisses the whole sheet. **Push tap:** `PushTap` (`.event(id:)` / `.match(tournamentID:matchID:)`, `logName`) is what `PushPayload.tap(from:)` reads (`kind` `event_reminder` -> `eventId`; `match_reminder` -> `tournamentId` + `matchId`, the `inboxItemId` unused) and what crosses to the main actor; `PushEventRelay.notificationTapped(_:)`, `PushCoordinator.handleTap(_:)` / `pendingTap` / `openPendingTap()` (`AppRootView` calls it after the restore), and `TournamentOpener` (`Features/Tournaments/Services`, built in `PushDependencies` next to `EventOpener`) fetches the tournament for its name and pushes `TournamentDestination(id:name:matchID:)` on the Chats stack (Home while chat is off, like `EventOpener`). `TournamentDetail` has a file of its own now (`Models/TournamentDetail.swift`, with `opponent(in:of:)`, the one lookup of the other side the mock reminder and its test share). **Realtime:** `RealtimeEnvelope.tournamentChanged(TournamentChange)` (`Features/Tournaments/Models/TournamentChange.swift`, decoded from the envelope's own decoder since its fields sit beside `type`; `groupID` = `tournamentId`, `channelEpoch` carried) and `.matchUpdated(TournamentMatch)` (under `match`); `init(from:)` became three helpers (`chatEvent`, `groupEvent`, `tournamentEvent`) because one switch had reached the complexity limit; `RealtimeSessionController+Routing` bumps `tournamentChanges` on both and adopts a change's newer epoch (the `member_left` branch moved into `applyMemberLeft` for the same limit), `ChatViewModel+Live` leaves both alone. **Completed detail:** `TournamentHeader(winnerName:)` draws "Winner: <entry>" with `Symbols.winner` (`trophy.fill`) in the accent under the title when `status == .completed` (`TournamentDetailViewModel.winnerName`, identifier `tournament-winner`) and "This tournament was cancelled." for a cancelled one. `Interaction.tournamentViewed` already sent exactly B3's `kind`, `occurredAt`, `tournamentId`, `tournamentFormat`, `eventType` (`InteractionTests` pins the keys now). **Mock:** a third fixture, Noor's private "Padel Open" (`MockTournamentFixtures+PadelOpen.swift`: singles round robin, four players, `padelOpenID`), the caller invited and not in, so it is off Explore, off Mine and unreadable until the accept (`MockTournamentFixtures.ids` is the list `MockGroupFixtures.roster` and the rooms follow; `rooms(now:)` gives a room **no membership** when the caller neither organises nor plays, in `+Rooms.swift`, split out for the type-body limit); the caller's table-tennis match against Dev (`tableTennisScheduledMatchID` `r03p002`) is `scheduled` `mockReminderLead` ahead at `tableTennisLocation`, which the match reminder names; `MockInboxFixtures` has four items, ids renumbered oldest first (`tournamentInviteID` 1, `reminderID` 2, `matchReminderID` 3, `inviteID` 4; `LilyChatTests` mirrors the new literals and the group invite stays the newest, so the Chats row's preview is unchanged); `MockInboxRepository(groups:tournaments:...)` notes its pending tournament invites with `MockTournamentRepository.noteInvitee(of:)` (the mock's `invitedUserIds`: `readable` opens a private tournament to its invitee, as B3 does), enters the caller through `join` on an individual accept (the entry before the flip, as the backend's transaction) and answers `tournaments.invited(id)` (the resolved tournament whoever may read it); the Kickers Cup has nobody left to invite in the mock, since every fixture person the caller knows plays in one of its teams, so the invite sheet with people is the Padel Open's after the accept; `GroupRepositories.mock` builds the tournament mock first and hands it to the inbox and tournament-invite mocks. `GroupDependencies` now stores `repositories: GroupRepositories` and exposes the repositories as computed properties (the computed forwarders removed 2026-11-02; `AppDependencies` reads `groups.repositories.<name>`), which took its init off the function-length limit. Tests: `TournamentInboxContractTests`, `InboxViewModelTournamentTests`, `RemoteTournamentInviteRepositoryTests`, `MockTournamentInviteRepositoryTests`, `MockTournamentFixtureTests`, `RealtimeTournamentRoutingTests`, `TournamentOpenerTests`, `ReportViewModelTests`, the schedule cases in `TournamentDetailMatchesTests`, `RemoteTournamentRepositoryTests` and `MatchActionsTests`, the match-reminder cases in `PushCoordinatorTests`/`PushModelsTests`/`PushEventRelayTests`, the tournament cases in `MockInboxRepositoryTests`, `InvitePeopleViewModelTests`, `RemoteModerationRepositoryTests`, `ErrorHandlingTests`, `InteractionTests`, `AppDependenciesTournamentTests`; `FakeInboxRepository.acceptedTournament`, `FakeTournamentRepository.schedules` (its `schedule` stores the match now), `GroupHarness.tournamentChanges` + `makeInvitePeopleViewModel(for target:)`, `PushHarness.tournaments` + `makeTournamentOpener()`, `SentInvite.fixture(groupID:tournamentID:)`. UI: `LilyTournamentTests/testOrganizerSchedulesAMatchAndTheMatchShowsTheTime` and `testAcceptingATournamentInviteOpensTheDetail` (helpers `startKickersCup()`, `openInbox()`; after an accept the Chats stack still shows the inbox, which hides the tab bar, so the test returns through `app.tabBars.buttons["Chats"]` and waits for the "iskra" bar, never `openChatsTab()`). Follow-ups the review named and L3 left (the first and the third done in contract check 2, next bullet): `TournamentDetailViewModel+Entries.enter` (since L1) does not reload Mine after a join either, so a room entered from the detail reaches the Chats tab on Mine's next stale load; "Report group" and the message menu's Report are still disabled placeholders though `ReportSheet` would serve both; `InvitePeopleViewModel` and `ReportViewModel` log tournament work under `.groups`. Deviations from the plan: Invite via `InviteRepository` with `groupID:` labels rather than a new `TournamentInviteRepository` protocol (the room id is the tournament id, and the sheet is shared); `TournamentOpener` as a sibling of `EventOpener`, not a generalised `ContentOpener`; the organiser may schedule a match whose sides are not yet known (the backend allows it; B3's sweep skips such a match); the mock's third tournament is private (the plan's "invite-only standalone" story) so Explore and `upcoming` are unchanged. Rendering lessons (screenshots `/tmp/tournaments/L3-shots/`, 2026-10-04): the Matches list showed "Bye" twice on a bye (the empty side and the status caption), so `MatchCell` leaves the caption out for a bye unless a schedule is set (`hasDetails`); the report sheet's inline title was squeezed to "Report tourna…" by a "Send report" capsule, so the bar button reads "Send" (`AppBranding.Moderation.send`, the create form's one-word lesson again; the "Send report" key is gone); a `Form` section headed "Time" over a `DatePicker` labelled "Time" said it twice, so the section is headed "When" (`Schedule.when` = `Events.Create.startsAt`); the four inbox cards fit one screen, the invite card's trophy sits in the secondary tint like a group's initials and the reminder's in the accent like the game's calendar; `TournamentParticipation` reads `.leave` while registration is open, so a test that enters through an accept waits for `tournament-leave`, not "You're in" (that caption is the closed-registration state the table-tennis walk sees). `XCUIScreen` screenshots are taken by a throwaway subclass of the UI test class whose helpers it needs, which means dropping `final` from that class for the capture run and restoring it with the file's deletion (superseded 2026-10-11: an `@objc @MainActor func testShots...()` in an `extension` of the `final` class is discovered too).
@@ -85,7 +85,7 @@ A tournament (slice L1 of the tournaments plan, 2026-10-04; debug builds, behind
   control keeps its place on every path, the failed first load included. The slot's `tournament-loading` identifier
   sits on an `.accessibilityElement(children: .contain)` container (the a11y container rule), so Try again keeps
   its own element. Evidence: before/after capture of the open of the no-entries fixture with
-  the detail held two seconds (`~/.claude/projects/-Users-makshr-lily/groups-plan/corrections-2026-11-15/item3-jump/`:
+  the detail held two seconds (`~/.claude/projects/<project>/groups-plan/corrections-2026-11-15/item3-jump/`:
   loading and loaded shots, `small/` copies, `join-y.txt` with the Join button's measured Y — before the fix the
   button moved 50.0 pt up between the loading and the loaded frame, after it 0.0 pt). The results/matches
   segments' "not started" `EmptyStateView` also sits above the control but appears only on a section switch the user
@@ -296,7 +296,7 @@ and the trophy) and the UI walk
 `LilySmokeTests.testTheMapPanelEntersATournament` (the Moabit Badminton Open joined from the panel, then invited
 to; the Kickers Cup's "Join with your team" opening its page). Screenshots, iPhone 17 Pro simulator (iOS 26.5):
 `tournament-badminton-open.png` and `tournaments-badminton-joined-kickers-sevens.png` under
-`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/map-panel/`. The evidence is the
+`~/.claude/projects/<project>/reviews/2026-12-04-corrections/map-panel/`. The evidence is the
 simulator's; the phone runs iOS 27.
 
 ## 2026-12-10: no spinner on a tournament's screens, the map under the facts, and Explore's filter narrows tournaments
@@ -327,7 +327,7 @@ This entry is the tournaments' part.
   `TournamentFacts`, then `EventLocationMap` under the identifier `tournament-detail-map`); the tournament's
   page had no map before. UI: `LilySmokeTests.testTheMapStandsUnderTheFactsOnADetailPage`
   (`LilySmokeTests+MapPages.swift`: on the Kickers Cup the map's foot is above the People row). Capture:
-  `09-tournament-detail.png` under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`.
+  `09-tournament-detail.png` under `~/.claude/projects/<project>/reviews/2026-12-10-corrections/shots/`.
 - **Explore's filter narrows the tournaments**, in the carousel and on the map. The owner: "I filtered by
   football but still see the Ping pong tournament on the map". The cause was `EventsMapView.stacks`, which
   appended the list's tournaments unfiltered (the filter was the games' own, as the entry of 2026-12-04
@@ -409,7 +409,8 @@ tournament" with no word about it. The limits and the one type that reads them (
   and `keeps(_:)`, the comparison at the second Laurel makes: the organiser of a tournament whose registration
   closed last week still edits its place, and a deadline moved and moved back to the same minute with other
   seconds is a new instant on both sides. A stored start is not kept by an open edit (Laurel's is not either:
-  the organiser moves it into the window), and a locked edit judges nothing, as before.
+  the organiser moves it into the window; superseded 2026-12-26: Laurel keeps a start sent back as stored, and
+  so do the form and the mock, see that date's entry), and a locked edit judges nothing, as before.
   `TournamentDraftEditing` gained `latestStart` and `deadlineRange`. `deadlineRange(now:rules:)` never runs
   backwards: a tournament still in registration whose start passed days ago would otherwise hand the picker a
   range from now − 23 hours to a start before it, which traps.
@@ -493,7 +494,7 @@ three smaller points here; a screenshot judge found one more (its nit 6).
   widened to the time its row holds (`ClosedRange.holding(_:)`, `lily/Core/System/ClosedRange+Holding.swift`):
   the start and the deadline in `TournamentScheduleFields`, and the game forms' start and finish (`events.md`,
   same date). The rules are untouched: a start past the window is still `.startsAtTooFar` and Save stays off
-  until it is moved; the days between the limit and the stored start are offered and refused, as the match
+  until it is moved (superseded 2026-12-26: the stored start is kept, a moved one is judged); the days between the limit and the stored start are offered and refused, as the match
   form's are. `TournamentScheduleFieldsTests` stands the rows in a window and reads the pickers' own labels
   (4: a start past the window, a started tournament, a deadline left behind a moved start, a start inside the
   window keeping the form's range). With the widening taken out the started tournament's row reads
@@ -516,3 +517,471 @@ three smaller points here; a screenshot judge found one more (its nit 6).
   is the draft sheet's title room between two text buttons, not one string. The hint stands under the
   Registration control, not under Starts (N11). The date label's slashes in Russian come from the simulator's
   region (N12).
+
+## 2026-12-25: a guest's People card, Leave past the deadline, and when the detail is read again (review findings LE-01, LE-04, XB-05, LE-03)
+
+- **A guest's People card counted the roster it never gets (LE-01).** A guest's detail is the root alone
+  (Laurel's `TournamentDetails`, the mock since 2026-11-02), so "4 of 8 teams" from the opener's copy fell to
+  "0 of 8 teams" when the fetch answered, under a facts card that kept saying four. The count is the view
+  model's now (`TournamentDetailViewModel.enteredCount`): the registered entries of the roster where the caller
+  is shown one (`permissions.showsEntries` and a loaded detail), else the root's `entryCount`. Test
+  `TournamentDetailPreviewTests.thePeopleCardCountsTheRootWhereNoRosterCameWithTheDetail`.
+- **Leave until the start (LE-04).** The backend's leave reads the status alone, on purpose
+  (`DynamoTournamentEntryService.requireRegistration`: "a deadline that passed stops joins, not withdrawals");
+  the mock already did, and so did a captain's removal of a teammate since 2026-11-29. Only the caller's own
+  control followed the deadline, so past it a player could not withdraw and a captain could empty the team
+  but not leave it. `TournamentParticipation` is `.leave` while the status is `registration`. The map panel
+  is unchanged (it folds `.leave` into "You're in"). Tests: the matrix case "entered, past the deadline" and
+  `TournamentTeamTests.removalOutlivesTheDeadlineWhileAddingDoesNot`.
+- **When the detail is read again (XB-05, LE-03).** It reloaded only when `tournamentChanges` moved, and that
+  moves for a live event only when the event's room is the open chat or among the ten rooms the realtime
+  session keeps subscribed; room events are not replayed after the app was away; a signed-in spectator is in
+  no room at all. The realtime layer was not touched in this step (it is the other track's). On the tournament
+  side the detail no longer waits for an event: the view names its occasions and the view model reads when
+  its copy is owed a read. The copy is stamped with what it was read for, `ReadStamp` (`Core/Changes`): the
+  change count, the app's stay (`AppStays`) and the moment. It is owed a read when a change was recorded
+  since, when the app was in the background since, or when it is older than the lists' TTL
+  (`AppConfig.Lists.staleAfter`, a minute). The occasions: every appearance of the screen (a return from the
+  chat or a profile, a tab switch), a tournament change anywhere, the scene active again, the reader turning
+  to another segment, a match sheet opening, and the entries list pushed over the detail. No timer: a detail
+  left open and untouched in front is still read by no one, which only a subscription can mend (below).
+  An own write's answer and a pull are stamped like any read. A reload that failed is reported once and stays
+  acknowledged until the next occasion, its age counting from the attempt, so a return from a pushed page
+  raises no second popup inside a minute.
+- **A refused match write shows the fresh detail before the popup (LE-03).** The entry writes had this since
+  2026-11-01; a match write went straight to the popup and the sheet kept offering the same button. The
+  refusals a stale detail earns (`AppError.isWorthAFreshDetail`: the tournament refusals bar the owed terms and
+  a second try-again, one rule for entries and matches now) are read back and shown, then reported; a
+  read-back that fails leaves the screen as it was.
+- **FOR TRACK 1 (the realtime layer).** `RealtimeSessionController.desiredRooms` should take a watched room
+  beside the open one: a screen holds a room subscribed while it is shown (`watch(roomID:)` and its release,
+  counted, ahead of Mine's first `maxRoomSubscriptions` rows), and `TournamentDetailView` takes it on appear
+  and gives it back on disappear for a caller who is in the room (the organiser, an entrant). Until then a
+  detail left open in front hears a change only when its room is the open chat or among Mine's first ten;
+  with it the routing's `tournamentChanges.recordChange()` reaches the detail as it does today. Nothing else
+  is needed from the layer: the resume after a suspend needs no tournament bump, since the detail's stamp
+  carries the app's stay.
+- **Tests.** `ReadStampTests`; `TournamentDetailFreshnessTests` (six; five red when the detail is read for a
+  change alone); `TournamentDetailReturnHostedTests` (the detail in a window: no read on a scene that was only
+  inactive, none while away, one for the return); `TournamentDetailLostAnswerTests`
+  (`aRefusalAStaleDetailEarnedShowsTheFreshOneBeforeItIsReported`, which replaces
+  `aRefusalIsReportedWithoutAReadBack`, and two beside it). `TournamentHarness` has a movable `stay` and
+  `moment`; `makeSignedInMockDependencies(logger:)` (`lilyTests/Support/LoggedMockWorld.swift`) is the mock
+  world writing to a spy logger, taken out of `CoachesRootHost`.
+
+## 2026-12-26: the detail keeps its room subscribed while it is shown (review finding XB-05, the realtime half)
+
+`TournamentDetailView` holds a watch on the tournament's room (`watchesRoom(_:through:)`, `RoomWatching`), so
+`tournament_changed` and `match_updated` reach `tournamentChanges` while the detail is in front, whatever the
+room's place among the caller's chats; the re-read rules of 2026-12-25 then read the detail. A caller who is not
+in the tournament has no room in Mine and nothing is subscribed. The cap and what gives way are in `chat.md`,
+same date. Tests: `RealtimeWatchedRoomTests`, `TournamentDetailWatchHostedTests`.
+
+## 2026-12-26: a confirmation names its score, the organiser corrects a result, a hand-added player has an id, a private tournament follows its group (step Y8: the app's half of Laurel's JB-03, XB-04 and L4)
+
+Nothing below has run on a simulator: the simulator service was lost during the step
+(`build-test-and-simulator.md`, same date). The tests are written and compile; the runs are owed.
+
+- **A confirmation names the score it confirms.** `TournamentRepository.confirm(id:matchID:scoreA:scoreB:)` sends
+  the score on screen (`MatchResultPayload`). Laurel answers `409 TRY_AGAIN` when the report standing says
+  something else: on this one route `RemoteTournamentRepository` restates it as
+  `AppError.overtaken(.reportChanged)`, because `TRY_AGAIN` everywhere else is a race `LostRace` repeats, and a
+  changed report must be looked at, not sent again. The detail reads itself back (the refusal is in
+  `isTournamentRefusal`), the sheet shows the new report, and the popup says "The score changed". When the
+  match read back still holds the score that was named, the refusal was another write crossing this one (Laurel
+  pins both sides of a match since the correction exists): `TournamentDetailViewModel.restated` hands the gate
+  `.tryAgain`, which it repeats once as before.
+- **The organiser's correction.** `PUT /api/tournaments/{id}/matches/{matchId}/correction` with `{scoreA, scoreB}`
+  or `{winnerEntryId}` (`MatchCorrection`, `MatchCorrectionPayload`), on a match that is `confirmed` or
+  `walkover`, while the tournament runs and for seven days after its end (`AppConfig.Tournaments
+  .correctionWindow`, Laurel's `tournaments.correction-window`). `MatchActions.canCorrect` offers it; the
+  organiser of a tournament that is over is offered nothing else. In the match sheet the score fields open on
+  the standing score and "Correct result" stays off until the score differs; the Walkover menu writes through
+  the correction there and leaves out the side that holds the walkover. No confirmation dialog stands before
+  it: a correction is itself correctable, and the room is told each time.
+  `409 LATER_MATCH_PLAYED` (`BackendErrorCode.laterMatchPlayed`) is `AppError.overtaken(.laterMatchPlayed)`:
+  "The winner can't change / The next match was already played on this result." `409 MATCH_NOT_READY` keeps its
+  copy (a stale screen only: the action is not offered after the week). `TRY_AGAIN` on the correction is
+  repeated once by the gate; Laurel says that is safe. A completed tournament's detail already re-reads on
+  `tournament_changed` (the re-read rules of 2026-12-25 ask no status), so another champion arrives by itself.
+- **`AppError.overtaken(OvertakenWrite)`.** `AppError.swift` is at its length limit, so the four refusals this
+  step adds are one case with a small enum: `personOutOfReach`, `reportChanged`, `laterMatchPlayed`,
+  `eventBegan`. Each is a write the screen offered on what it knew and the backend refused because that changed.
+- **A hand-added player has an id.** `POST .../members/manual` carries `clientMemberId`; `AddPlayerSheet` picks
+  a UUID and keeps it while the typed name stands, so the gate's repeat and a second tap after a lost answer
+  name the same player and Laurel adds one. "Landed" after a lost answer is the team holding
+  `manual#<id, lower-cased>`; counting namesakes is gone.
+- **A private tournament hosted in a group follows the group** (L4). A former member gets `404` on a private
+  group's tournaments, and leaving cancels the open ones they organise. The leave alert says so ("You'll leave
+  its events and tournaments, and the ones you host or run in it will be cancelled."); after a leave of a
+  private community the app drops that group's private tournaments from the detail cache and their rooms from
+  Mine and bumps `tournamentChanges` (`AppDependencies.wireGamesToMemberships`).
+- **The mock** mirrors all of it: `MockTournamentRepository+Corrections.swift` (rules 1 to 6 of Laurel's
+  correction in its order), the confirmation's named score, the member id, `+Membership.swift`
+  (`isThere`, `withdrawFromTournaments(ofGroup:)`), and `409 CANNOT_INVITE` for somebody the hosting group
+  banned (read as `.tournamentRemoval(.inviteeOut)`, not the group's `.cannotInvite`, since the merge of the
+  two tracks, same date: see "One refusal for `CANNOT_INVITE`" below).
+- **Left:** LE-02's app half (a confirmation before a walkover and before a Record on a final).
+- **Tests (compiled, not run).** `MatchCorrectionTests`, `MockTournamentCorrectionTests` (+`Refusals`),
+  `TournamentDetailCorrectionTests`, `RemoteTournamentCorrectionTests`, `MockTournamentMembershipTests`,
+  `TournamentsFollowMembershipsTests`; the walk `LilyTournamentTests.testOrganizerCorrectsARecordedResult`.
+
+- **A removal from a tournament is said as one (2026-12-26, step Y7; Laurel's L6).** `403 BANNED` on
+  `POST /api/tournaments/{id}/entries` is the organiser's removal, on `.../entries/{entryId}/members` the
+  captain's or the organiser's, on the accept of a singles invite the organiser's; `409 CANNOT_INVITE` on a
+  player's invite is somebody the organiser took out (or banned from the hosting group). New
+  `AppError.tournamentRemoval(TournamentRemovalFailure)` (`.byOrganizer`, `.fromTeam`, `.inviteeOut`), read by
+  `RemoteTournamentRepository.join` / `joinTeam`, `RemoteTournamentInviteRepository.invite` and the inbox's
+  verdict for a tournament invite (the card reads expired, as after a host's removal from a game); every other
+  route keeps the group's reading of `BANNED`. Copy in seven languages: "You can't enter this tournament /
+  The organiser removed you from this tournament.", "You can't join this team / Its captain or the organiser
+  removed you.", "This person can't be invited / They were removed from this tournament or banned from its
+  group." Logged at warning (`isTournamentRefusal`). **The mock mirrors:** the organiser's removal (of a
+  player or a whole entry) is remembered on the tournament and answered before anything else on an entering
+  route, a captain's on the team alone, a player who leaves by themselves may come back, a player's invite of
+  somebody the organiser took out is refused and the organiser's own invite lifts the mark. A `429` on the
+  entering routes (up to 900 s) reads the long-wait copy; no join is repeated blindly. Tests:
+  `TournamentRemovalTests` (new, 9).
+
+- **One refusal for `CANNOT_INVITE` on a tournament's invite (2026-12-26, the merge of steps Y7 and Y8).** The two
+  tracks each mirrored one of Laurel's two reasons for the code (`DynamoTournamentInviteService.create`:
+  `requireNotBanned`, somebody the private hosting group banned, then `letBackOrRefuse`, a player's invite of
+  somebody the organiser took out) and read it two ways: Y8 as the group's `.cannotInvite` ("They were banned
+  from this group."), Y7 as `.tournamentRemoval(.inviteeOut)` ("They were removed from this tournament or banned
+  from its group."). The backend's code says which for nobody, so the app keeps Y7's reading alone, on the wire
+  (`RemoteTournamentInviteRepository`) and in the mock, where both rules are now judged in Laurel's order in one
+  place (`MockTournamentRepository.admitsInvite(of:into:)`, with `isBannedByHostingGroup(_:of:)` moved beside
+  `isThere`), after reach, entry and registration (Y8's order). `.cannotInvite` stays the group invite's and the
+  event invite's. `AppError` holds both new cases (`tournamentRemoval`, `overtaken`), `isTournamentRefusal` names
+  both, and `addPlayer` keeps Y8's `clientMemberID` with Y7's `String.asName`. Evidence: lint and a device-less
+  compile of the three targets (`build/results/merge-lint-3.log`, `merge-compile.log`);
+  `MockTournamentMembershipTests.theInviteRefusesWhoTheHostingGroupBanned` expects the tournament's refusal;
+  tests written, unrun.
+
+## 2026-12-26, later: the stored start through an edit, Start and Cancel read back, and the low bucket of LE (part 11, track t2)
+
+- **An open tournament past its start saves with its stored start (the app's half of Laurel's JB-15).** Laurel
+  holds a start sent back as stored neither to its window nor to the future. `TournamentDraft.Rules.storedStart`
+  (`keepsStart`, `InstantWindow.isKept`) drops `.startsAtTooSoon` and `.startsAtTooFar` for it;
+  `EditTournamentViewModel` hands the tournament's start over; `MockTournamentRepository.update` keeps it the
+  same way. A start that moves is a new instant and lies `AppConfig.Events.Editing.startMargin` (60 s) ahead:
+  the tournament edit had no margin, on a comment's wrong word that its backend has no future check
+  (`Editing.minimumLeadTime` is removed; LE-22, LE-11 (3), and LE-18 (1) in its scenario).
+- **Start and Cancel settle a lost answer (LE-08).** Both go through `settleWhole`: the answer replaces the
+  detail, a `.network` or a 5xx is read back (`LostAnswer`; landed when the status is `inProgress` /
+  `cancelled`), and a refusal a stale detail earned (`NOT_ENOUGH_ENTRIES`) shows the fresh detail before its popup.
+- **A read-back that finds the tournament gone says so (LE-07).** Every read-back goes through
+  `detailReadBack()`, which routes `TOURNAMENT_NOT_FOUND` to `markGone()`: the screen dismisses and the room
+  leaves Mine, under the write's own popup. That covers a lost leave of a private tournament too.
+- **A detail is its asker's (LE-14).** `load` drops an answer, and a 404, that lands after the account changed.
+  Not covered: `accept` after a write's answer.
+- **The entries list reads on the detail's occasions (LE-06).** `TournamentPeopleView`'s task is keyed on
+  `TournamentReadOccasion` (the tracker's version, the scene active), as the detail's is.
+- **Copy.** A deadline that passed reads "Registration closed · <date>" on the facts card and the map's panel; a
+  tournament cancelled before its start says "This tournament was cancelled." in its empty Bracket and Matches
+  (LE-18 (2), (3)). A team's `FORBIDDEN` (the caller no longer captains it) reads "You can't change this team /
+  Only its captain or the organiser can add or remove players." (`TournamentRemovalFailure.notTheirTeam`,
+  restated by `RemoteTournamentRepository.managingTeam`; a warning line and a read-back like any refusal), and
+  the create and edit forms log their expected refusals at warning (LE-23).
+- **Smaller.** The proposed deadline is a day before the start, or halfway to a start nearer than that, never
+  "now" (LE-05); a score is read in the digits of any script (LE-21); the opener behind a match reminder keeps
+  the detail it fetched, so the pushed screen draws whole at once (LE-17; the screen still reads once on its
+  first appearance); the mock answers the invite candidates after the start and renumbers seeds after a removal
+  (LE-11 (1), (2)); `MatchSchedule` is no longer `Codable` (LE-16); a hand-added player's id is pinned as
+  `manual%23...` on the wire (LE-13).
+- **`-mock-deleted-user` (LE-19).** The launch argument stamps Noor's solo entry in Tuesday Table Tennis as a
+  deleted account's (`MockTournamentFixtures.stampingDeletedPlayer`): the placeholder name and the member's flag.
+- **Left.** LE-09 (`Core/Realtime`) (looked at again 2026-12-26 with the whole tree, and left for a
+  measurement: the follow-up below), LE-10 (the owner's rule), LE-15 and LE-20 (questions), the sheets, cards and
+  button of LE-16, a draft issue for a hand-typed past deadline (LE-05).
+- **Tests (written, not run).** `MockTournamentStoredStartTests`, `TournamentDraftTests` (+1, 2 reworked),
+  `TournamentDraftWindowTests` (+2), `TournamentDetailWholeWriteTests`, `TournamentDetailCallerTests`,
+  `TournamentPeopleHostedTests`, `MockTournamentSeedsTests`, `URLSessionAPIClientPathTests`,
+  `TournamentRemovalTests` (+1), `MatchScoreDraftTests` (+2), `TournamentModelTests` (+2),
+  `TournamentOpenerTests` (+1).
+
+- **The follow-up after the merge (2026-12-26, part 11; compiled, not run).**
+  - **The type filter narrows on the device: a decision, with its limit (XB-06, LE-15).** Discover and Explore
+    ask `GET /api/tournaments?scope=upcoming` without `type` and filter the answer by sport. Laurel cuts the
+    listing at `tournaments.upcoming-limit` (50) after its own `type` filter, so once more than fifty public
+    tournaments are in registration around a position, a sport whose tournaments rank past the cut reads
+    "nothing found". Today's data is far under the cut. Sending `type` costs a request per pick, a freshness
+    key per type and the mock's mirror: the owner's call when the data grows.
+  - **The echo of an own write (LE-09) stays as it is.** Whether AppSync hands a publish back to the writer's
+    own subscription was never seen; a tracker of its own for `match_updated` reaches the detail's freshness
+    stamp, two views' read occasion and every writer of `tournamentChanges`. It wants a count of requests
+    against a running backend first. The two comments that promised "no second request" now say what holds
+    either way.
+  - The invite mock refuses a self-invite first, as Laurel does (XB-13; see `groups.md`, this date). Laurel's
+    cap of 500 invited people is not mirrored: no mock world holds that many.
+
+## 2026-12-26, the evening: the chat of a started tournament is left, come back to, and a player is taken out of it (part 11, the app's half of Laurel's JB-04 and JB-10)
+
+Nothing below has run: the simulator service is down and the plan runs one test flow before the merge. The tests
+are written; the proof of this entry is lint and a device-less compile of the three targets
+(`build/results/room-compile.log`).
+
+- **What Laurel built.** After registration a tournament's room is its own thing: `DELETE
+  /api/tournaments/{id}/room/members/{userId}` (the player themselves, or the organiser) and `POST` on the same
+  path (a player who left by themselves comes back), both `204`. The entry, the matches and `myEntryId` stay, so
+  the person still plays, still reports and confirms, and still gets match reminders; the room drops from
+  `GET /api/groups?scope=mine` while `GET /api/tournaments?scope=mine` keeps the tournament. The organiser's
+  removal has no undo (superseded the same night: the organiser takes their own removal back, the next
+  entry). Laurel's `docs/notes/tournaments.md`, same date, has the row-as-marker design.
+- **The wire** (`TournamentRepository.leaveRoom(id:userID:)`, `removeFromRoom(id:userID:)`,
+  `rejoinRoom(id:userID:)`; `AppConfig.API.Paths.tournamentRoomMember`). The backend refuses under codes a
+  group uses; on these two routes `RemoteTournamentRepository` restates them as
+  `AppError.tournamentRoom(TournamentRoomFailure)`: `403 BANNED` on a return is `.removedByOrganizer` ("You can't
+  rejoin this chat / The organiser removed you from this tournament's chat."; renamed `.removedFromChat` and
+  reworded the same night, the next entry), `403 NOT_A_MEMBER` is `.notInChat`
+  on the caller's own leave and return and `.personNotInChat` on the organiser's removal, `403 FORBIDDEN`
+  (registration open; a return naming somebody else, which the app never sends) is `.followsEntry`, `409
+  OWNER_CANNOT_LEAVE` is `.organizerStays`. `403 NOT_ORGANIZER`, `404 TOURNAMENT_NOT_FOUND`, `409 TRY_AGAIN`
+  (repeated once by the gate), `403 ACCOUNT_SUSPENDED` and the return's `429` (the room's arrival limit, said
+  with its wait) keep their meaning. Every room refusal is a tournament refusal (`isTournamentRefusal`): logged
+  at warning, and the fresh detail is shown before the popup, so a tournament deleted meanwhile closes the
+  screen.
+- **Where the caller stands.** The tournament the backend answers says nothing of the room, so "a player
+  without the room" is `myEntryId != nil` and no membership of the room. `TournamentDetailViewModel.roomStanding`
+  (`TournamentRoomStanding`: `.member`, `.left`, `.removed`) asks only where the room is the caller's own to leave
+  (`Tournament.hasRoomOfItsOwn`: a player, never the organiser, status in progress, completed or cancelled; a
+  status this build does not know offers nothing). There, Mine's word that the caller holds the room stands
+  first (kept current by the realtime session: a `membership_changed` or `member_left` naming the caller drops
+  the room from Mine at once, so the detail follows without a request). Mine is a bounded listing, so its
+  silence proves nothing: with every read of the detail `readRoom()` asks the room itself (`GET
+  /api/groups/{id}` through `RoomChatOpener.isMember(ofRoom:)`: no membership, or a private room's 404, is
+  "out") unless Mine holds it. Before the room answered, a Mine that answered in this run without the room
+  speaks for a departure, so a player who left is shown no chat to open meanwhile. Cost: one group read per
+  read of the detail for a player whose room Mine does not hold; nothing for everybody else.
+- **A removal cannot be told from a departure by any read** (the room answers "out" for both). Only a refused
+  return (`BANNED`) says it: the screen then remembers `.removed` for its lifetime and offers the return no more.
+  A detail opened afresh offers "Rejoin chat" to a removed player once more and is refused with the reason
+  again. Laurel could say it on the tournament (question 1 below).
+- **Leave chat** is in the detail's menu (`TournamentMenu`, destructive, `tournament-leave-chat`), where a group
+  chat's is on its info screen; the bar's slot is the chat itself by then. The centered confirmation names the
+  chat, not the tournament: "Leave this tournament's chat?" / "You stay in the tournament and keep your matches.
+  You can rejoin the chat later." A landed leave ends the room on this device (`RoomEnding.endRoomLocally`:
+  Mine, the room cache, the dot, the subscription), so a chat under the screen closes on the way back as a left
+  group's does. A detail reached from that chat (`.fromChat`) closes with it, as a group chat's info screen
+  does; a detail that stands alone stays, the caller still playing. A leave whose answer was lost is read off
+  the room before any popup.
+- **Rejoin chat** stands where the chat's entry was: the pinned bar's primary slot (`tournament-rejoin-chat`,
+  the chat's glyph), for a player who is out and was not taken out, on a detail that stands alone. No "Open
+  chat" is drawn for somebody the room does not hold; a player the organiser took out gets no chat control at
+  all. After the return the room is fetched once and placed in Mine, so the Chats tab lists it at once, and
+  the bar morphs back to "Open chat". `openChat` is the safety net for a Mine that is behind (the caller left
+  on another device): a room that answers without the caller is not opened, Mine's stale copy goes, and the
+  bar offers the way back.
+- **Remove from chat** is the organiser's long press on a player's row of the Players or Teams list
+  (`TournamentEntriesSegment`, `tournament-remove-from-chat`), once the tournament started; while registration
+  is open the long press on an entry keeps "Remove entry". Offered for every player with an account but the
+  organiser themselves (a hand-added player has no room row, a deleted account is nobody to take out). The
+  confirmation: "Remove <name> from the chat?" / "They stay in the tournament and keep their matches, but can't
+  come back to the chat." The entries name who plays, not who is in the chat, so the list cannot show who is
+  out: the screen remembers whom it took out and does not offer them again, and a detail opened afresh offers
+  them once more (the backend answers a repeat as done, and for somebody who had left by themselves it closes
+  their way back). (Superseded the same night, the next entry: the backend lists the organiser's removals, the
+  row of somebody taken out offers "Let back into chat" instead, and the confirmation ends "until you let
+  them".) A row the caller can do nothing to gets no menu, as in the games' and groups' rosters; the
+  entry's menu is attached only while it has its item, so a player's menu is never under a second one.
+- **The mock mirrors** (`MockTournamentRepository+Room.swift`): the refusals in Laurel's order (the read rule,
+  `NOT_ORGANIZER`, the organiser's own place, the window, the row), the row a marker (`roomMarkers`: `.left` or
+  `.removed`), the bracket untouched, the epoch moved once per departure and not by a return or by the
+  organiser's word on somebody already out, the organiser's removal final (until they take it back: the next
+  entry), the return after an own departure only. `isInRoom` became two questions, as in Laurel: `isOrganizerOrPlayer` (who a tournament is listed and
+  readable for: Mine keeps the tournament of a player who left its room) and `isInRoom` (what the cap on open
+  tournaments counts and what two profiles have in common). `markRoom(_:for:in:)` is how the one-actor mock
+  comes to hold somebody else's write. The return's `429` is not mirrored.
+- **Copy**, seven languages, 13 new keys (`AppBranding.Tournaments.Room`, `ErrorMessageMapper+TournamentRooms`);
+  "Leave chat" and "Remove %@ from the chat?" are the group chat's keys in the same roles. ru, es, fr, uk, pl
+  and pt are machine translations in the catalog's vocabulary and owe a native read. The backend's suggested
+  "They stay in the bracket" became "They stay in the tournament": a round robin has no bracket.
+- **What a player out of the room no longer hears.** `tournament_changed` and `match_updated` ride the room's
+  channel, which the app stops hearing with the room (`endRoomLocally`). The detail of a player out of the room
+  is therefore read on its other occasions only (`TournamentDetailViewModel+Freshness`: the first appearance, a
+  change made on this device, the app back on screen, the lists' TTL, the pull); a result entered elsewhere
+  shows on the next of them, not live. Match reminders are pushes and inbox items and still arrive (question 6).
+- **Tests (written, not run).** `TournamentRoomPermissionsTests` (12), `TournamentDetailRoomTests` (20),
+  `TournamentRoomRemovalTests` (6), `RemoteTournamentRoomTests` (8 with cases), `MockTournamentRoomTests` (8),
+  `MockTournamentRoomRefusalsTests` (6), `TournamentConfirmationTests` (+1), `AppErrorCases` (the new case in
+  both lists). UI walks in `LilyTournamentTests+Room.swift`:
+  `testAPlayerLeavesTheChatOfAStartedTournamentAndKeepsTheirPlace` (from the chat's info button, Tuesday Table
+  Tennis), `testRejoiningTheChatOfAStartedTournamentBringsItBack` (from Home), and
+  `testOrganizerRemovesAPlayerFromTheChatOfAStartedTournament` (the started Kickers Cup's Teams list).
+- **New controls, for the pictures owed at the end of the plan** (`-mock-events` world, signed in):
+  1. "Leave chat" in the "…" menu: Home, Tournaments, Tuesday Table Tennis, the menu; also Chats, the Tuesday
+     Table Tennis room, the info button, the menu. Then its centered alert.
+  2. "Rejoin chat" as the bar's primary: after 1 from Home, on the same page.
+  3. "Remove from chat" on a long press: Home, Tournaments, Kickers Cup, "Join with your team" (name a team,
+     Done on the invite sheet), the menu's Start, then the People card, a player's row in a team. Then its
+     centered alert.
+  4. The popup of a refused return ("You can't rejoin this chat") has no way to it in the mock world's UI: the
+     mock's caller is never taken out by somebody else (`markRoom` is the tests' seam).
+- **Open, the owner's.** (1) Should the tournament answer where the caller stands to its room (in, left,
+  removed)? It would spare the extra group read and stop offering "Rejoin chat" to a removed player on a fresh
+  screen. (2) Should the roster say who is out of the chat, so the organiser sees what "Remove from chat" did
+  and is not offered it twice? Needs the same from Laurel per entry member. (Answered the same night for the
+  organiser's own removals, by a list of them: the next entry. Who left by themselves is still not shown.) (3) "Rejoin chat" rejoins and then
+  shows "Open chat"; it does not open the chat by itself. (4) A detail reached from the chat closes with the
+  chat on Leave; the way back is then Home's Tournaments. (5) The organiser's removal sits behind a long press,
+  as "Remove entry" does; a visible "…" per row would be new chrome. (6) A player out of the chat sees a result
+  entered elsewhere on the detail's next read, not live: is that enough, or should Laurel send the two
+  tournament events to such a player's own channel?
+
+## 2026-12-26, the night: the organiser lets a player they removed back into the chat (the owner's answer on the removal, the app's half of Laurel's "Room 1")
+
+Nothing below has run: the simulator service is down. The tests are written; the proof of this entry is lint
+and a device-less compile of the three targets (`build/results/answers2-compile.log`).
+
+- **What Laurel built** (its branch at `9ec9cef`, its note dated 2026-12-26). `DELETE
+  /api/tournaments/{id}/room/removals/{userId}` takes back the organiser's own removal, `204`; `GET
+  /api/tournaments/{id}/room/removals` answers `{"items": [{"userId", "displayName", "leftAt"}]}`, the
+  organiser's removals that still stand, the latest first, never paged. The undo puts nobody into the chat and
+  tells nobody: the row stays a marker that grants nothing and becomes a departure of the player's own, so the
+  player comes back by the "Rejoin chat" they already have. A removal an operator made is not listed and is not
+  the organiser's to take back.
+- **The wire** (`TournamentRepository.roomRemovals(id:)`, `allowBackIntoRoom(id:userID:)`;
+  `AppConfig.API.Paths.tournamentRoomRemovals(id:)`, `tournamentRoomRemoval(id:userID:)`; `RoomRemoval`). The
+  list is read as a `Page` row by row, so one unreadable row is left out and logged, not the list. On the undo
+  `403 FORBIDDEN` (registration open, or an operator's removal) is restated as
+  `.tournamentRoom(.removalNotOrganizers)`: "You can't let them back / Only a removal you made yourself can be
+  taken back."; `403 NOT_A_MEMBER` is `.personNotInChat` as on the removal; `403 NOT_ORGANIZER`, `404
+  TOURNAMENT_NOT_FOUND`, `403 ACCOUNT_SUSPENDED`, `409 TRY_AGAIN` (repeated once by the gate) and `429` keep
+  their meaning. `403 BANNED` on a return is now `.removedFromChat` (was `.removedByOrganizer`) and reads "You
+  were removed from this tournament's chat.", as Laurel's message does: an operator may have done it.
+- **Who is offered what.** `TournamentDetailViewModel.readRoomRemovals()` runs with every read of the detail and
+  when the list's page opens, for the organiser of a tournament past registration alone
+  (`permissions.canRemoveFromRoom`): one request per read for that one person, none for anybody else. The
+  answer is kept in `TournamentRoomState.removals` and replaces the screen's memory of whom it took out
+  (`removedHere` is gone): a detail opened afresh no longer offers "Remove from chat" for somebody already
+  out by the organiser's hand. A removal made on the screen joins the list at once with the device's time and
+  is then read from the backend; an undo that landed leaves it at once. A list that could not be read is a
+  warning in the log and no popup on the detail: the roster then offers the removal as before (a repeat is
+  answered as done) and the list's page says that it could not load.
+- **Where the organiser finds it.** Two places, by the detail's conventions. (1) The same long press the removal
+  uses: the row of a player the organiser took out offers "Let back into chat" (`tournament-let-back-into-chat`)
+  where the others offer "Remove from chat". (2) "Removed from chat" in the detail's "…" menu
+  (`TournamentMenu`, `tournament-chat-removals`), where the organiser manages the tournament, as a group's
+  "Pending invites" is in its menu: a pushed page (`TournamentChatRemovalsView`) listing who was taken out and
+  when, each row with a "Let back" button; "Nobody is removed" when the list is empty, "Couldn't load the list"
+  with Try again when it could not be read. The menu item stands for the whole time the organiser may remove
+  (in progress, completed, cancelled), so `TournamentPermissions.showsMenu` counts `canRemoveFromRoom`: the
+  organiser of a completed tournament, whose menu was empty, has a menu with this one item.
+- **The undo asks first**, in the centered alert (`TournamentConfirmation.letBackIntoRoom`): "Let <name> back
+  into the chat?" / "They can rejoin the chat themselves. The app doesn't tell them, so let them know." It is
+  not destructive, but its consequence is not what the words "let back" promise by themselves, so it is said
+  before the write. The removal's own confirmation now ends "but can't come back to the chat until you let
+  them." An undo whose answer was lost is read off the list (gone from it: landed); a refusal a stale screen
+  earned shows the fresh detail and list before its popup. `confirmRoom(_:)` answers the three chat questions
+  for the detail, the People page and the list's page.
+- **The mock mirrors** (`MockTournamentRepository+RoomRemovals.swift`): the markers are `.left`, `.removed`
+  (the organiser's) and `.removedByOperator`; the list is the `.removed` markers under the roster's names with
+  the moment of the departure (`roomDepartures`); the undo refuses in Laurel's order (the read rule,
+  `NOT_ORGANIZER`, registration, the row, an operator's removal), turns `.removed` into `.left` and changes
+  nothing for somebody in the room or out by themselves; a return after an operator's removal is refused for
+  good. The `429`s are not mirrored.
+- **Copy**, seven languages: eleven new keys ("Removed from chat", "Nobody is removed", "People you remove
+  from this tournament's chat show up here, and you can let them back.", "Couldn't load the list", "Removed
+  %@", "Let back into chat", "Let back", "Let %@ back into the chat?", "They can rejoin the chat themselves. The
+  app doesn't tell them, so let them know.", "You can't let them back", "Only a removal you made yourself can
+  be taken back.") and two replaced in place (the removal's message, the refused return's body). Machine
+  translations in the catalog's vocabulary, owed a native read (`localization.md`, this date).
+- **Tests (written, not run).** `TournamentRoomUndoTests` (9: the list read with the detail and by whom, the
+  undo's request and what the row offers after it, a removal listed at once, a refusal's fresh detail and list,
+  a lost answer read off the list, a failed undo, a failed list, the three questions in one place),
+  `RoomRemovalTests` (4: the order, the caption, the screen's own changes, decoding row by row),
+  `MockTournamentRoomRemovalsTests` (6), `RemoteTournamentRoomTests` (+3: the two routes, the undo's refusals,
+  the shared answers), `TournamentConfirmationTests` (+1), `TournamentRoomPermissionsTests` (+1),
+  `TournamentRoomRemovalTests` (the list read again after a removal; the row then offers the undo). UI walk:
+  `LilyTournamentTests+Room.testOrganizerLetsARemovedPlayerBackIntoTheChat` (remove Jonas on the started
+  Kickers Cup, the menu's "Removed from chat", his row, "Let back", the alert, "Nobody is removed", and the
+  roster offers the removal again).
+- **Contracts.** The room's entries are rewritten in the present tense with the undo in them: in the
+  blueprint, `Interfaces`, `Models` and `Views` in place, and in `Implementations` and `ViewModels`, which
+  stood at 47 KB each, as a part of its own beside the contract (`EGM-Room.md` in each; the contract keeps a
+  pointer). Two citations of `ViewModels/EGM.md` that named `isWorthAFreshDetail` in the view model's file
+  point at `Models/AppError+TournamentWrites.swift`, where it stands. The review's citation checker reads only
+  files named `EGM.md`; a wrapper that also reads the parts found 6,836 citations in 184 files, none broken.
+- **New controls, for the pictures owed at the end of the plan** (`-mock-events` world, signed in; first Home,
+  Tournaments, Kickers Cup, "Join with your team", the menu's Start, then remove a player by the long press):
+  1. "Removed from chat" in the "…" menu of the detail.
+  2. The page "Removed from chat": a row (name, "Removed <date>", "Let back"); after the undo its empty state.
+  3. The alert "Let <name> back into the chat?".
+  4. "Let back into chat" on the long press of the removed player's row (People card, the team's row).
+  5. The removal's alert with its new last words.
+  6. Not reachable in the mock world's UI: the load-failed state of the page, and the popup "You can't let them
+     back" (the mock's caller never meets an operator's removal; `markRoom` is the tests' seam).
+- **Open, the owner's.** (1) The player learns of the undo from the organiser, not from the app (Laurel's
+  choice, said in the alert); a push or an inbox line would be Laurel's to send. (2) Nothing takes back an
+  operator's removal, in the app or through the API. (3) The removed player's own detail still offers "Rejoin
+  chat" on a fresh screen and is refused with the reason until the organiser lets them back (question 1 of the
+  entry above stands). (4) The list's page is two taps deep for an organiser who took nobody out; it could hide
+  until there is somebody on it, at the cost of a menu that changes with a read.
+
+## 2026-12-26: the contract of the tournaments' views is rewritten in the present tense (review finding LDOC-13, the owner's answer A24)
+
+The owner decided on the review's finding LDOC-13: a contract (`EGM.md`) over 50 KB does not fit in one read, so
+each is rewritten from the code in the present tense (what stands today, no dates), its history moves to the
+notes, and from now on a contract is rewritten, never appended to. The moved file is an append-only history kept
+for its reasons and dates; its superseded entries are not marked reliably, so the code and the present contract win
+over it.
+
+- **`lily/Features/Tournaments/Views`.** The contract at `docs/egm/lily/Features/Tournaments/Views/EGM.md` was
+  rewritten (59 KB to 25 KB); its history is at `docs/notes/egm-history/Features-Tournaments-Views.md`.
+
+## 2026-12-27: a refused return is offered again after a read the reader asked for (final review, Y-GAMES-01)
+
+The rule "a removal learnt on this screen stays" (`TournamentRoomState.note(holdsCaller:)`) was written before the
+organiser could take a removal back. With the undo it kept a player out for as long as the detail stayed on a
+tab's stack: the undo puts nobody into the room and tells nobody (Laurel's choice, the entry of 2026-12-26, the
+night), so the room answers "out" before and after it and `.removed` was never unlearnt; the player was told by
+the organiser, pulled to refresh and still had no "Rejoin chat".
+
+- **The rule now.** `TournamentDetailViewModel.load(reportingFailures:askedByReader:)` hands `askedByReader` to
+  `readRoom(askedByReader:)`, and `note(holdsCaller:askedByReader:)` puts `.removed` back to `.left` for a room
+  that does not hold the caller when the reader asked. The reader's asks are the pull and Try again (the three
+  call sites in `Views`: `TournamentDetailView.retryLoad`, `TournamentPeopleView.retryLoad`, the content's
+  `refreshable`). `loadIfNeeded`, the read after an entry write, the refused write's own read-back
+  (`roomReadBack`) and the chat opener's answer keep `.removed`, so the button does not come back by itself to
+  be refused again.
+- **The cost.** A removal that stands earns one more refused tap after each pull: the refusal says why, and the
+  button goes again.
+- **Tests.** `TournamentDetailRoomReturnTests` (the "Coming back" tests moved out of `TournamentDetailRoomTests`,
+  which stood at SwiftLint's file limit): `aReadTheReaderAskedForOffersARefusedReturnAgain` (refused, pulled,
+  `.left` with `canRejoinRoom`, the second return lands), `aReadTheScreenOwesItselfKeepsARefusedReturnClosed`,
+  and `aReturnTheOrganiserClosedIsRememberedAndOfferedNoMore`, whose words said the removal has no way back.
+
+## 2026-12-27, later: a player the organiser took out is among their candidates (the app's half of Laurel's L-TOURN-02)
+
+Laurel's organiser now gets the players in the tournament's `removedUserIds` among the invite candidates, with the
+new wire value `via: "tournament"` and the tournament's name, and reaches them whatever else the two share (the
+acquaintance rule is skipped for that pair alone): the organiser's invite is the removed player's only way back.
+The list is by name, the removed players among the rest, so the caption is what marks them. (Not so, corrected
+the same day after the rendered screens were judged: a removed player the caller shares a group or a game with
+keeps that caption, on Laurel and in the mock, and nothing marks them; see the last paragraph of this entry.)
+
+- **The app.** `InviteCandidateSource.tournament` (`lily/Features/Groups/Models/InviteCandidate.swift`); until
+  now the value decoded as `.unknown("tournament")` and the row showed the tournament's name alone. The caption
+  is `AppBranding.Groups.Invite.viaTournament`: "Played in <name>", beside "In <group>" and "Played <game>" (a
+  new key in seven languages; Russian, Ukrainian and Polish read as the game's caption does; native read owed).
+  It says where the organiser knows the person from, not "removed": somebody the pool names too keeps the
+  pool's caption on Laurel, so no caption could mean "removed" reliably.
+- **The mock.** `MockTournamentInviteRepository` offers the organiser the players of
+  `MockTournamentRepository.removedUserIDs(from:)` the same way and lets the organiser's invite reach a removed
+  stranger; the candidate is read before `admitsInvite` lifts the removal. A player's candidates and reach are
+  as they were.
+- **Tests.** `MockTournamentInviteRepositoryTests.theOrganiserIsOfferedWhomTheyTookOut` (a stranger named by a
+  roster the caller is not on: refused before the removal, offered and invited after it by the organiser, and
+  neither for a player of somebody else's tournament), `RemoteInviteRepositoryTests
+  .aCandidateOfAnUnseenSourceDecodesAndCaptionsTheName` (the tolerance case now uses `conversation`).
+- **Why the organiser's sheet showed no "Played in ..." (the same day, the rendered screens' doubt).** After
+  "Remove entry" on Jonas's team the sheet listed its five players, each "In Kreuzberg Kickers". Neither the
+  mock nor the sheet is at fault: Laurel's `InviteCandidates.withAssured` says "somebody both name keeps what
+  the pool says the caller shares with them", the mock's `[InviteCandidate].withAssured` does the same, and in
+  the mock world every player of the cup is also in a group or a past game of the caller's. "Played in <name>"
+  is for the removed player the organiser shares nothing else with, whom the list could not name otherwise. No
+  walk can show it without a new person in the mock world, and none was added for it; the proof stays a unit
+  test, now read off what the sheet draws: `MockTournamentInviteRepositoryTests
+  .theSheetCaptionsARemovedPlayerByWhatTheCallerSharesWithThem` loads the sheet's own view model after an entry
+  was removed and finds "In Kreuzberg Kickers" under Jonas, "Played in Kickers Cup" under a removed stranger,
+  and the six by name (`InviteCandidateRow` draws `candidate.caption` as it stands).

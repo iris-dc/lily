@@ -7,12 +7,18 @@ import Foundation
 /// cancels nothing, so a week whose read is out is waited for, never asked for again, and the page that is
 /// left ends what is out.
 extension NewTimeViewModel {
-    /// The week the pages lead on to; `nil` on the last one.
-    var nextWeek: WeekSpan? { canShowNextWeek ? week.next : nil }
+    /// What a kept answer is stamped with and held against: the count of the changes to coaches and of the
+    /// app's returns from the background. Both only ever go up, so their sum moves when either does, and a
+    /// week read before the app was last away is stale like one read before a change: a start somebody else
+    /// took meanwhile, or one whose time came, reached the page by no notice.
+    var startsVersion: Int { changes.version + stay() }
 
-    /// The week that holds the chosen start; `nil` while nothing is chosen.
-    var chosenWeek: WeekSpan? {
-        selectedStart.map { WeekSpan(containing: $0, calendar: calendar) }
+    /// The time of a start the page drew as free, or holds as the choice, came: what the page keeps is older
+    /// than the clock, so nothing is chosen or proposed, and the weeks are read again. The fresh answer holds
+    /// no start that is not ahead as free, so the cell turns taken and a choice of it goes.
+    func readAfterAStartsTimeCame() {
+        logger.info(.coaches, "A start for a new time of booking \(booking.id) is not ahead any more; reading again")
+        Task { [weak self] in await self?.reload() }
     }
 
     /// Reads the starts on screen unless the page holds an answer that is still good.
@@ -39,7 +45,7 @@ extension NewTimeViewModel {
     /// read too, so the way back does not slide in empty. Once, as the page opens: any other week behind is
     /// read when it is shown.
     func readWeekBeforeOpening() async {
-        guard let before = weekBeforeOpening, !Task.isCancelled, kept.isFresh(week, at: changes.version) else { return }
+        guard let before = weekBeforeOpening, !Task.isCancelled, kept.isFresh(week, at: startsVersion) else { return }
         weekBeforeOpening = nil
         await reads.run(ask: { [self] in aheadAsk(of: before) }, read: { [self] in await readOffScreen($0) })
     }
@@ -47,7 +53,7 @@ extension NewTimeViewModel {
     /// What the week on screen needs read: nothing while its answer is good, and nothing on a page that is left.
     private var shownAsk: StartsAsk? {
         guard !hasLeft else { return nil }
-        let version = changes.version
+        let version = startsVersion
         let read = kept.read(showing: week, next: nextWeek, at: version, in: booking.zone)
         return read.map { StartsAsk(read: $0, version: version) }
     }
@@ -56,7 +62,7 @@ extension NewTimeViewModel {
     /// week on screen is not read, and nothing while this one's answer is good.
     private func aheadAsk(of ahead: WeekSpan?) -> StartsAsk? {
         guard !hasLeft else { return nil }
-        let version = changes.version
+        let version = startsVersion
         let read = kept.readAhead(of: ahead, showing: week, at: version, in: booking.zone)
         return read.map { StartsAsk(read: $0, version: version) }
     }
@@ -107,7 +113,7 @@ extension NewTimeViewModel {
     /// Asks for the read's dates and keeps the answer for each of its weeks, at the version it was asked at; a
     /// choice the answer no longer offers goes with it.
     private func fetch(_ read: StartsRead) async throws {
-        let version = changes.version
+        let version = startsVersion
         let slots = try await bookings.moveSlots(bookingID: booking.id, from: read.from, days: read.days)
         let horizon = now().addingTimeInterval(AppConfig.Coaches.bookingHorizon)
         kept.keep(newTimes(in: slots), of: read, at: version, horizon: horizon)

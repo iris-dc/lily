@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Fixed position for previews, tests and the simulator.
 final class MockLocationService: LocationService {
     private let coordinate: Coordinate?
@@ -10,3 +11,4 @@ final class MockLocationService: LocationService {
 
     func currentLocation() async -> Coordinate? { coordinate }
 }
+#endif

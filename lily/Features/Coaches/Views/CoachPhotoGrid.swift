@@ -13,12 +13,13 @@ struct CoachPhotoGrid: View {
     /// Whether the free places are drawn: on the page of ten places, not in the become-a-coach flow.
     var showsFreePlaces = true
     /// Opens the library or the camera; `nil` hides the tile that adds.
-    let onAdd: ((PhotoSource) -> Void)?
+    let onAdd: ((CoachPhotoStep) -> Void)?
 
     fileprivate typealias Copy = AppBranding.Photos
     /// The stored tiles' frames in the grid's space, by photo: where a carried tile may land.
     @State private var frames: [String: CGRect] = [:]
     @GestureState private var lift: PhotoLift?
+    @Environment(\.motion) private var motion
     private static let space = "coach-photo-grid"
     private static let tile = CGSize(width: DesignTokens.Layout.coachPhotoTileSide,
                                      height: DesignTokens.Layout.coachPhotoTileSide)
@@ -41,8 +42,14 @@ struct CoachPhotoGrid: View {
             }
         }
         .coordinateSpace(.named(Self.space))
-        .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: model.stored.map(\.id))
-        .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: model.pending.map(\.id))
+        // A new order, a removal and a landed upload are not the finger's own move: they slide only where
+        // things may move.
+        .animation(orderAnimation, value: model.stored.map(\.id))
+        .animation(orderAnimation, value: model.pending.map(\.id))
+    }
+
+    private var orderAnimation: Animation? {
+        motion.allowsMovement ? .easeInOut(duration: DesignTokens.Duration.fast) : nil
     }
 
     private func storedTile(_ photo: CoachPhoto, place: Int) -> some View {
@@ -112,7 +119,7 @@ struct CoachPhotoGrid: View {
                 Button(Copy.makeCover, systemImage: DesignTokens.Symbols.makeCover) { model.makePendingCover(item.id) }
                     .accessibilityIdentifier(AccessibilityIdentifiers.coachPhotoMakeCover)
             }
-            if item.state != .uploading(0) {
+            if item.state != .queued {
                 Button(Copy.removeOne, systemImage: DesignTokens.Symbols.removePhoto, role: .destructive) {
                     model.discard(item.id)
                 }
@@ -156,12 +163,6 @@ private extension CoachPhotoGrid {
     }
 }
 
-/// Where a new photo comes from.
-enum PhotoSource {
-    case library
-    case camera
-}
-
 /// A square tile with the page's corner; the first of a coach's photos wears "Cover".
 private struct PhotoTile<Content: View>: View {
     let isCover: Bool
@@ -192,7 +193,7 @@ private struct PhotoTile<Content: View>: View {
 /// device has one.
 private struct AddPhotoTile: View {
     let offersCamera: Bool
-    let onAdd: (PhotoSource) -> Void
+    let onAdd: (CoachPhotoStep) -> Void
 
     var body: some View {
         Group {

@@ -69,6 +69,7 @@ struct TypeFoldToggle: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         EventTypeChips(anyTitle: "Any type",
@@ -81,3 +82,4 @@ struct TypeFoldToggle: View {
             .padding()
     }
 }
+#endif

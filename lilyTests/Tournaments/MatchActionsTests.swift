@@ -5,6 +5,7 @@ import Testing
 /// Who may do what with a match, for every status and every kind of caller.
 struct MatchActionsTests {
     private let me = TestFixtures.user.id
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let entries = [TournamentEntry.fixture(id: "e1", name: "Me", captainUserId: TestFixtures.user.id, seed: 1),
                            TournamentEntry.fixture(id: "e2", name: "Jonas", captainUserId: "u-2", seed: 2),
                            TournamentEntry.fixture(id: "e3", name: "Dev", captainUserId: "u-3", seed: 3)]
@@ -13,6 +14,11 @@ struct MatchActionsTests {
                         organizer: String = "org",
                         myEntryId: String? = "e1") -> TournamentDetail {
         .fixture(tournament: .fixture(status: status, organizerUserId: organizer, myEntryId: myEntryId), entries: entries)
+    }
+
+    /// The rule at the tests' moment.
+    private func actions(_ detail: TournamentDetail, _ match: TournamentMatch, as userID: String?) -> MatchActions {
+        MatchActions(detail: detail, match: match, userID: userID, now: now)
     }
 
     private func match(_ status: MatchStatus = .pending, reportedBy: String? = nil, entryB: String? = "e2") -> TournamentMatch {
@@ -29,29 +35,29 @@ struct MatchActionsTests {
     }
 
     @Test func nothingIsOfferedBeforeTheStartToGuestsOutsidersOrInSomeoneElsesMatch() {
-        #expect(MatchActions(detail: detail(status: .registration), match: match(), userID: me) == .none)
-        #expect(MatchActions(detail: detail(status: .completed), match: match(), userID: me) == .none)
-        #expect(MatchActions(detail: detail(), match: match(), userID: nil) == .none)
-        #expect(MatchActions(detail: detail(myEntryId: nil), match: match(), userID: me) == .none, "an outsider")
+        #expect(actions(detail(status: .registration), match(), as: me) == .none)
+        #expect(actions(detail(status: .completed), match(), as: me) == .none)
+        #expect(actions(detail(), match(), as: nil) == .none)
+        #expect(actions(detail(myEntryId: nil), match(), as: me) == .none, "an outsider")
         let others = TournamentMatch(id: "r01p002", tournamentId: "t", round: 1, position: 2, entryAId: "e2", entryBId: "e3")
-        #expect(MatchActions(detail: detail(), match: others, userID: me) == .none, "not the caller's match")
-        #expect(MatchActions(detail: detail(), match: match(entryB: nil), userID: me).isEmpty, "a side still to be decided")
+        #expect(actions(detail(), others, as: me) == .none, "not the caller's match")
+        #expect(actions(detail(), match(entryB: nil), as: me).isEmpty, "a side still to be decided")
     }
 
     @Test func aSideReportsUntilTheOtherSideHasReportedThenConfirmsOrDisputes() {
-        let pending = MatchActions(detail: detail(), match: match(), userID: me)
+        let pending = actions(detail(), match(), as: me)
         #expect(pending.canReport && pending.takesScore && !pending.canConfirm && !pending.canDispute)
         #expect(!pending.canRecord && !pending.canWalkover && !pending.awaitsOtherSide)
-        #expect(MatchActions(detail: detail(), match: match(.scheduled), userID: me).canReport)
+        #expect(actions(detail(), match(.scheduled), as: me).canReport)
 
-        let theirs = MatchActions(detail: detail(), match: match(.reported, reportedBy: "u-2"), userID: me)
+        let theirs = actions(detail(), match(.reported, reportedBy: "u-2"), as: me)
         #expect(theirs.canConfirm && theirs.canDispute && !theirs.canReport && !theirs.awaitsOtherSide)
 
-        let mine = MatchActions(detail: detail(), match: match(.reported, reportedBy: me), userID: me)
+        let mine = actions(detail(), match(.reported, reportedBy: me), as: me)
         #expect(mine.awaitsOtherSide && mine.canReport && !mine.canConfirm && !mine.canDispute, "a correction is still possible")
 
         for decided in [MatchStatus.confirmed, .walkover, .bye] {
-            #expect(MatchActions(detail: detail(), match: match(decided), userID: me) == .none, "\(decided) is final for a side")
+            #expect(actions(detail(), match(decided), as: me) == .none, "\(decided) is final for a side")
         }
     }
 
@@ -61,35 +67,36 @@ struct MatchActionsTests {
         let team = TournamentEntry.fixture(id: "e1", name: "Us", captainUserId: "u-9", members: members)
         let detail = TournamentDetail.fixture(tournament: .fixture(status: .inProgress, teamSize: 2, myEntryId: "e1"),
                                               entries: [team, entries[1]])
-        let actions = MatchActions(detail: detail, match: match(.reported, reportedBy: "u-9"), userID: me)
+        let actions = actions(detail, match(.reported, reportedBy: "u-9"), as: me)
         #expect(actions.awaitsOtherSide && !actions.canConfirm)
     }
 
     @Test func theOrganiserRecordsGivesWalkoversAndConfirmsReports() {
-        let pending = MatchActions(detail: detail(organizer: me, myEntryId: nil), match: match(), userID: me)
+        let pending = actions(detail(organizer: me, myEntryId: nil), match(), as: me)
         #expect(pending.canRecord && pending.canWalkover && pending.takesScore && !pending.canReport && !pending.canConfirm)
 
         let theirReport = match(.reported, reportedBy: "u-2")
-        let reported = MatchActions(detail: detail(organizer: me, myEntryId: nil), match: theirReport, userID: me)
+        let reported = actions(detail(organizer: me, myEntryId: nil), theirReport, as: me)
         #expect(reported.canRecord && reported.canConfirm && reported.canWalkover && !reported.canDispute)
 
-        #expect(MatchActions(detail: detail(organizer: me, myEntryId: nil), match: match(.confirmed), userID: me) == .none)
-        let unpaired = MatchActions(detail: detail(organizer: me, myEntryId: nil), match: match(entryB: nil), userID: me)
+        let settled = actions(detail(organizer: me, myEntryId: nil), match(.confirmed), as: me)
+        #expect(!settled.canRecord && !settled.canConfirm && !settled.canWalkover && !settled.canSchedule, "only a correction")
+        let unpaired = actions(detail(organizer: me, myEntryId: nil), match(entryB: nil), as: me)
         #expect(unpaired.canSchedule && !unpaired.canRecord && !unpaired.canWalkover, "a time may be set before the sides are")
-        let playing = MatchActions(detail: detail(organizer: me), match: match(), userID: me)
+        let playing = actions(detail(organizer: me), match(), as: me)
         #expect(playing.canRecord && !playing.canReport, "an organiser who plays still records")
     }
 
     /// The time and place are the organiser's to set on any match not yet decided; a side never schedules.
     @Test func onlyTheOrganiserSchedulesAndOnlyAnUndecidedMatch() {
         for open in [MatchStatus.pending, .scheduled, .reported] {
-            #expect(MatchActions(detail: detail(organizer: me, myEntryId: nil), match: match(open), userID: me).canSchedule)
-            #expect(!MatchActions(detail: detail(), match: match(open), userID: me).canSchedule, "a side: \(open)")
+            #expect(actions(detail(organizer: me, myEntryId: nil), match(open), as: me).canSchedule)
+            #expect(!actions(detail(), match(open), as: me).canSchedule, "a side: \(open)")
         }
         for decided in [MatchStatus.confirmed, .walkover, .bye] {
-            #expect(!MatchActions(detail: detail(organizer: me, myEntryId: nil), match: match(decided), userID: me).canSchedule)
+            #expect(!actions(detail(organizer: me, myEntryId: nil), match(decided), as: me).canSchedule)
         }
-        #expect(!MatchActions(detail: detail(status: .registration, organizer: me, myEntryId: nil), match: match(), userID: me)
+        #expect(!actions(detail(status: .registration, organizer: me, myEntryId: nil), match(), as: me)
             .canSchedule)
     }
 
@@ -101,9 +108,9 @@ struct MatchActionsTests {
         #expect(timed.isOpenDispute && timed.status == .scheduled)
 
         for disputed in [reopened, timed] {
-            let side = MatchActions(detail: detail(), match: disputed, userID: me)
+            let side = actions(detail(), disputed, as: me)
             #expect(side.canReport && !side.canConfirm && !side.canDispute && !side.awaitsOtherSide, "\(disputed.status)")
-            let organiser = MatchActions(detail: detail(organizer: me, myEntryId: nil), match: disputed, userID: me)
+            let organiser = actions(detail(organizer: me, myEntryId: nil), disputed, as: me)
             #expect(organiser.canRecord && organiser.canWalkover && organiser.canSchedule && !organiser.canConfirm)
         }
     }

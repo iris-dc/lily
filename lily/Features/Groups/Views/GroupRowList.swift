@@ -65,8 +65,10 @@ extension GroupRowList where RowMenu == EmptyView {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         GroupRowList(groups: MockGroupFixtures.make(now: .now), unread: UnreadCenter()) { _ in }
     }
 }
+#endif

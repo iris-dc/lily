@@ -67,7 +67,7 @@ struct EventListFilteringTests {
         viewModel.toggleType(.basketball)
 
         await viewModel.load()
-        #expect(viewModel.filter.includes(.basketball))
+        #expect(viewModel.filter.types.contains(.basketball))
         #expect(viewModel.visibleEvents.map(\.type) == [.basketball])
     }
 
@@ -82,7 +82,7 @@ struct EventListFilteringTests {
         repository.result = .success(all.filter { $0.type == .football })
         await viewModel.load()
 
-        #expect(viewModel.filter.includes(.basketball))
+        #expect(viewModel.filter.types.contains(.basketball))
         #expect(viewModel.isEverythingFilteredOut)
         viewModel.toggleType(.basketball)
         #expect(viewModel.visibleEvents.map(\.type) == [.football])

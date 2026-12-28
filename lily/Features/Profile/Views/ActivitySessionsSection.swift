@@ -50,6 +50,7 @@ struct ActivitySessionRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
     let bookings = MockCoachFixtures.bookings(coaches: coaches, now: .now, callerIsCoach: true)
@@ -64,3 +65,4 @@ struct ActivitySessionRow: View {
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
     }
 }
+#endif

@@ -7,7 +7,7 @@ struct TournamentSymbolsTests {
     private typealias Symbols = DesignTokens.Symbols
 
     @Test func everyTournamentSymbolExists() {
-        let names = [Symbols.tournament, Symbols.bracket, Symbols.standings, Symbols.team, Symbols.captain, Symbols.format,
+        let names = [Symbols.tournament, Symbols.bracket, Symbols.standings, Symbols.team, Symbols.captain,
                      Symbols.registrationCloses, Symbols.disputed, Symbols.walkover, Symbols.scheduled, Symbols.play,
                      Symbols.winner]
         for name in names {

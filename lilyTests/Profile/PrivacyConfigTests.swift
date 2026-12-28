@@ -4,7 +4,7 @@ import Testing
 
 /// The in-app privacy policy's copy: the sections mirror the served page's shape, and every key resolves in all seven
 /// languages (a missing catalog entry would silently show English). The page's date line and self-referencing footer
-/// stay on the page alone (owner decision 2026-11-08). Like the other copy suites, it reads the keys through
+/// stay on the page alone. Like the other copy suites, it reads the keys through
 /// `AppBranding` on the English test host.
 struct PrivacyConfigTests {
     private typealias Privacy = AppBranding.Privacy
@@ -12,8 +12,8 @@ struct PrivacyConfigTests {
     @Test func theSectionsMirrorTheServedPage() {
         let sections = Privacy.sections
         #expect(sections.count == 7)
-        #expect(sections.flatMap(\.paragraphs).count == 17)
-        #expect(sections.flatMap(\.paragraphs).compactMap(\.lead).count == 9, "the storage section's bold leads")
+        #expect(sections.flatMap(\.paragraphs).count == 20)
+        #expect(sections.flatMap(\.paragraphs).compactMap(\.lead).count == 11, "the storage section's bold leads")
         let texts = Self.copyTexts
         #expect(Set(texts).count == texts.count, "every key reads its own text")
         for text in texts {
@@ -36,6 +36,28 @@ struct PrivacyConfigTests {
                 #expect(table[key]?.isEmpty == false, "\(language.code) lacks \(key.prefix(60))")
             }
         }
+    }
+
+    /// What the app sends beyond the obvious is said where a reader looks for it: the place lookups and their
+    /// area, what a device's registration carries, the load balancer's request log, coaching and Premium, and
+    /// what an account's deletion does to the last two.
+    @Test func thePolicyNamesWhatTheAppSends() throws {
+        let storage = Privacy.storage.paragraphs
+        let leads = storage.compactMap(\.lead)
+        #expect(leads.contains("Coaching.") && leads.contains("Premium."))
+        let devices = try #require(storage.first(where: { $0.lead == "Your devices." })).body
+        #expect(devices.contains("development or a production build") && devices.contains("switched off"))
+        #expect(devices.contains("90 days"))
+        let logs = try #require(storage.first(where: { $0.lead == "Technical logs." })).body
+        #expect(logs.contains("load balancer") && logs.contains("30 days") && logs.contains("search"))
+        #expect(logs.contains("your device's push token when the app unregisters it"), "as the served page says")
+        let sharing = try #require(Privacy.sharing.paragraphs.first).body
+        #expect(sharing.contains("around your position") && sharing.contains("sent as coordinates"))
+        let premium = try #require(storage.first(where: { $0.lead == "Premium." })).body
+        #expect(premium.contains("gives Apple your account identifier") && premium.contains("payment details"))
+        let last = try #require(Privacy.deletion.paragraphs.last).body
+        #expect(Privacy.deletion.paragraphs.count == 4)
+        #expect(last.contains("does not cancel the subscription") && last.contains("coach page is deleted"))
     }
 
     /// Every key the screen shows, in English (the keys themselves): each section's texts.

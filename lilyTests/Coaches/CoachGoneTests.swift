@@ -21,7 +21,8 @@ struct CoachGoneTests {
                            changes: harness.coaching.changes,
                            errorCenter: harness.coaching.errorCenter,
                            recorder: SpyInteractionRecorder(),
-                           logger: harness.coaching.logger)
+                           logger: harness.coaching.logger,
+                           geocoder: MockGeocodingService())
     }
 
     /// The page's task is keyed on the change counter the gone coach bumps: the second run must ask nothing.

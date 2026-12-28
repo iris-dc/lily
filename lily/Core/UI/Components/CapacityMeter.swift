@@ -13,18 +13,12 @@ struct CapacityMeter: View {
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     Capsule()
-                        .fill(fillStyle)
-                        .frame(width: proxy.size.width * fillRatio)
+                        .fill(CapacityFill.style(isFull: isFull, isNearlyFull: isNearlyFull))
+                        .frame(width: proxy.size.width * CapacityFill.share(fillRatio))
                 }
             }
             .frame(height: DesignTokens.Layout.capacityBarHeight)
             .accessibilityHidden(true)
-    }
-
-    private var fillStyle: AnyShapeStyle {
-        if isFull { return AnyShapeStyle(.secondary) }
-        if isNearlyFull { return AnyShapeStyle(Color.lilySecondary) }
-        return AnyShapeStyle(Color.lilyAccent)
     }
 }
 

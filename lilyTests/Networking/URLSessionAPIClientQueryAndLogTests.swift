@@ -33,6 +33,21 @@ struct URLSessionAPIClientQueryAndLogTests {
         #expect(url.path() == AppConfig.API.Paths.events)
     }
 
+    /// A hand-added player's id is `manual#<ulid>`, the one server-minted id with a reserved character, and it
+    /// travels as a path segment: unencoded, the `#` would start a fragment and the request would name another
+    /// route.
+    @Test func aHashInAPathSegmentIsEncoded() async throws {
+        let backend = StubBackend(status: 204)
+        let path = AppConfig.API.Paths.tournamentEntryMember(id: "t1", entryID: "e1", userID: "manual#01JABCDEF")
+
+        _ = try await makeClient(backend).send(APIRequest<NoContent>.delete(path))
+
+        let url = try #require(backend.requests.first?.url)
+        #expect(url.fragment == nil)
+        #expect(url.path(percentEncoded: true) == "/api/tournaments/t1/entries/e1/members/manual%2301JABCDEF")
+        #expect(url.path(percentEncoded: false) == path)
+    }
+
     @Test func theDeviceTokenNeverReachesTheLog() async throws {
         let backend = StubBackend(status: 500)
         let token = String(repeating: "ab", count: 32)

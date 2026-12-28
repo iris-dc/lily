@@ -61,7 +61,7 @@ final class CoachPageViewModel {
          logger: any Logging,
          now: @escaping () -> Date = { .now },
          cache: any CoachCache = NoOpCoachCache(),
-         geocoder: any GeocodingService = MockGeocodingService(),
+         geocoder: any GeocodingService,
          onChange: @escaping @MainActor (Coach) -> Void = { _ in },
          places: (any PlaceKeeping)? = nil,
          onConversation: @escaping (SportGroup) -> Void = { _ in }) {
@@ -93,7 +93,7 @@ final class CoachPageViewModel {
 
     /// The name the bar is titled with: the coach's, else the one the opener knew; nothing until a coach opened
     /// by id alone has answered.
-    var title: String { coach?.shownName ?? destination.intro?.shownName ?? "" }
+    var title: String { coach?.displayName ?? destination.intro?.shownName ?? "" }
 
     /// What the opener knew of the coach, for the header while no coach is held.
     var intro: CoachIntro? { coach == nil ? destination.intro : nil }
@@ -105,10 +105,9 @@ final class CoachPageViewModel {
     var isOwnPage: Bool { identity.currentUserID == coachID }
 
     /// The link to this page, for the bar's share: once a coach is on screen, so a page that turns out to be
-    /// nobody's hands out nothing, and never for an account that is gone.
+    /// nobody's hands out nothing.
     var shareLink: URL? {
-        guard let coach, !coach.isDeleted else { return nil }
-        return CoachShareLink(coachID: coach.id).url
+        coach.flatMap { CoachShareLink(coachID: $0.id).url }
     }
 
     /// What the bar's share does. With a coach on screen it follows who the page is of and whose it is, never how
@@ -123,7 +122,7 @@ final class CoachPageViewModel {
     /// Anyone may write to a coach but the coach themselves; a guest is asked to sign in first. Without the chat
     /// feature there is no conversation to open.
     var chat: CoachPageOffer {
-        guard AppConfig.FeatureFlags.chat, let coach, !coach.isDeleted, !isOwnPage else { return .none }
+        guard AppConfig.FeatureFlags.chat, coach != nil, !isOwnPage else { return .none }
         return offerForCaller
     }
 
@@ -141,10 +140,8 @@ final class CoachPageViewModel {
     /// offers "Write a review".
     var sessionToReview: Booking? { bookings.bookingToReview(coachID: coachID) }
 
-    /// A review may be reported by anyone signed in but its author.
     func canReport(_ review: CoachReview) -> Bool {
-        guard let userID = identity.currentUserID else { return false }
-        return review.authorId != userID
+        review.canBeReported(by: identity.currentUserID)
     }
 
     /// A photo may be reported by anyone signed in but the coach.
@@ -158,9 +155,12 @@ final class CoachPageViewModel {
     /// The newest reviews the page itself shows; the rest is behind "See all reviews".
     var shownReviews: [CoachReview] { Array(reviews.prefix(AppConfig.Coaches.pageReviewCount)) }
 
-    /// Where "See all reviews" leads, with what is already loaded; `nil` while the page shows every review.
+    /// Where "See all reviews" leads, with what is already loaded; `nil` while the page shows every review. A
+    /// first page that names a next one has more behind it whatever the count says: the backend may answer a
+    /// short page, and the count is one review a person.
     var reviewsDestination: CoachReviewsDestination? {
-        guard let coach, hasLoadedReviews, coach.rating.count > shownReviews.count else { return nil }
+        let hasMore = reviewsCursor != nil || (coach?.rating.count ?? 0) > shownReviews.count
+        guard let coach, hasLoadedReviews, hasMore else { return nil }
         return CoachReviewsDestination(coach: coach, loaded: reviews, nextCursor: reviewsCursor)
     }
 
@@ -264,6 +264,11 @@ final class CoachPageViewModel {
             reviewsFailed = !hasLoadedReviews
             if reporting { errorCenter.report(error) }
         }
+    }
+
+    /// A guest asked for what only a signed-in caller gets; the page raises the sign-in sheet for it.
+    func noteGuestAsk(_ ask: CoachGuestAsk) {
+        logger.info(.auth, "Guest asked to \(ask.rawValue) on a coach's page; showing sign-in")
     }
 
     /// One line per screen instance, however often the view's task restarts, and what an opener without a copy

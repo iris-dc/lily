@@ -82,8 +82,8 @@ final class LilySignInTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Explore"].waitForExistence(timeout: 10), "a confirmed sign-up must sign the user in")
     }
 
-    /// The sign-up form carries the agreement footnote (owner decision 2026-11-08: agreement is by use, the app
-    /// never prompts to accept terms), and its two names push the in-app documents over the form, which keeps what
+    /// The sign-up form carries the agreement footnote (agreement is by use, the app never prompts to accept
+    /// terms), and its two names push the in-app documents over the form, which keeps what
     /// was typed for the way back.
     @MainActor
     func testSignUpShowsTheAgreementFootnoteWithWorkingLinks() {

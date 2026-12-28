@@ -1,7 +1,6 @@
 import XCTest
 
-/// A coach's photos on their page, in the mock world: Marta holds three, Daniel none. A test in an extension is
-/// discovered only when `@objc`.
+/// A coach's photos on their page, in the mock world: Marta holds three, Daniel none.
 extension LilyCoachesTests {
     /// The first photo stands behind the top of the page and the others in a row under the numbers; a tap opens
     /// them full screen, where a swipe moves on and the menu reports the one shown.

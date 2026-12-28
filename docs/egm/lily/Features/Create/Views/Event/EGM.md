@@ -41,7 +41,8 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   wizard's `.task` reads the groups as it opens (`prepare()` sets `hasLoadedGroups` before its first suspension,
   no request) and this step is never the walk's first, so the placeholder the card showed until
   `viewModel.hasLoadedGroups` could not be drawn and left on 2026-12-10 with its fade
-  (`EventGroupPage.swift:EventGroupPage.groupCard`), and — should the groups change between the opening and the
+  (`EventGroupPage.swift:EventGroupPage.groupCard` (moved 2026-12-26: `WizardHostingGroupPage.groupCard`, the page
+  both wizards' group step draws)), and — should the groups change between the opening and the
   prepare read —
   the read-only "No group" row with the no-eligible-groups explanation under the card, both keyed on the same
   loaded-and-empty read; the scaffold's caption says what hosting in a group means and that No group keeps the

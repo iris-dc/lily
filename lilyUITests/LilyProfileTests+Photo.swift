@@ -2,8 +2,7 @@ import XCTest
 
 /// Profile photos: someone else's is reported from their profile, and the caller's own is set from the circle on
 /// the profile, which opens its page, where a picked picture is framed and becomes the photo and is removed again
-/// after a question. The library's pick is stood in for, so no system picker is met. A test in an extension is
-/// discovered only when `@objc`.
+/// after a question. The library's pick is stood in for, so no system picker is met.
 extension LilyProfileTests {
     /// Someone else's photo is reported from their profile: Marta wears one in the mock world, and the bar's menu
     /// offers the report, which thanks the caller.

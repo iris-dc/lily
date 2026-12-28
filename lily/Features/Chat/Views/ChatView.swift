@@ -44,7 +44,11 @@ struct ChatView: View {
         .task { await viewModel.appear() }
         .onDisappear { Task { await viewModel.cancel() } }
         .onChange(of: scenePhase) {
-            if scenePhase == .background { Task { await viewModel.sceneDidEnterBackground() } }
+            switch scenePhase {
+            case .background: Task { await viewModel.sceneDidEnterBackground() }
+            case .active: viewModel.sceneDidBecomeActive()
+            default: break
+            }
         }
         // A catch-up this screen did not run may bring the message a failed bubble stands for.
         .onChange(of: viewModel.landedBubbleIDs) {
@@ -116,6 +120,7 @@ private extension View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -123,3 +128,4 @@ private extension View {
                  dependencies: dependencies)
     }
 }
+#endif

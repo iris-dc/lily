@@ -32,9 +32,11 @@ struct AddGroupChatPeopleSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     AddGroupChatPeopleSheet(viewModel: dependencies.makeAddGroupChatPeopleViewModel(
         for: MockGroupChatFixtures.fridayPadel(now: .now)) { _ in },
                             errorCenter: dependencies.errorCenter)
 }
+#endif

@@ -4,7 +4,8 @@ import Testing
 
 /// The deadline every step of the email form runs under: a pool that does not answer gives the slot back with one
 /// popup while its request stays out, the answer that comes later still counts for a user who stayed on the
-/// step, and is dropped for one who left it or whose form went away.
+/// step, and is dropped for one who left it or whose form went away. A form that went away while the pool was
+/// still silent, which waits for no deadline, is in `SessionControllerLeftCallerTests`.
 @MainActor
 struct SessionControllerDeadlineTests {
     private let credentials = TestFixtures.credentials
@@ -234,23 +235,8 @@ struct SessionControllerDeadlineTests {
         harness.auth.releaseRequests()
 
         #expect(await signIn.value == .failed)
+        await harness.theRequestsEnd()
         #expect(harness.auth.signOutCount == 1)
         #expect(harness.controller.state == .signedOut && harness.errorCenter.current == nil)
-    }
-
-    /// The form is gone and the pool never answers: the slot is given back at the deadline, without a popup
-    /// nobody is there to read.
-    @Test func aDeadlinePassedForAFormThatWentRaisesNoPopup() async {
-        let harness = SessionHarness()
-        let signIn = await started(harness) { await $0.signIn(withEmail: self.credentials) }
-
-        signIn.cancel()
-        await harness.passTheDeadline()
-
-        #expect(await signIn.value == .failed)
-        #expect(harness.errorCenter.current == nil)
-        #expect(harness.controller.authenticatingProvider == nil)
-        #expect(harness.logger.count(in: .auth, at: .info, mentioning: "given up with its form") == 1)
-        await thePoolAnswers(harness)
     }
 }

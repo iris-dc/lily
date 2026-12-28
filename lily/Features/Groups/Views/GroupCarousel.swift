@@ -41,6 +41,7 @@ struct GroupTileGrid: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let discover = dependencies.makeDiscoverGroupsViewModel()
@@ -54,3 +55,4 @@ struct GroupTileGrid: View {
         await discover.loadIfStale()
     }
 }
+#endif

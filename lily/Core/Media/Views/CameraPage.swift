@@ -7,14 +7,13 @@ struct CameraPage: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        CameraPicker(onPick: { image in
+        CameraScreen(onPick: { image in
             if let data = image.jpegData(compressionQuality: AppConfig.Media.cameraShotQuality) {
                 onShot(data)
             } else {
                 dismiss()
             }
         }, onCancel: { dismiss() })
-            .ignoresSafeArea()
             .navigationBarBackButtonHidden()
             .toolbar(.hidden, for: .navigationBar)
     }

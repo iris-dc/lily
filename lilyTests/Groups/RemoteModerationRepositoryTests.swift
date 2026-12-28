@@ -11,14 +11,14 @@ struct RemoteModerationRepositoryTests {
     @Test func reportPostsTheTargetReasonAndTrimmedComment() async throws {
         let receipt = ReportReceipt(id: "r1", createdAt: .now)
         client.responses = [receipt]
-        let payload = ReportPayload(target: .message(id: "m1", groupID: "g1"), reason: .spam, comment: "  Sells things  ")
+        let payload = ReportPayload(target: .group(id: "g1"), reason: .spam, comment: "  Sells things  ")
 
         #expect(try await repository.report(payload) == receipt)
         let request = try #require(client.requests.first)
         #expect(request.method == .post && request.path == "/api/reports")
         #expect(request.body as? ReportPayload == payload)
         let json = try ContractSamples.jsonObject(of: payload, as: String.self)
-        #expect(json == ["targetType": "message", "targetId": "m1", "groupId": "g1", "reason": "spam", "comment": "Sells things"])
+        #expect(json == ["targetType": "group", "targetId": "g1", "groupId": "g1", "reason": "spam", "comment": "Sells things"])
     }
 
     /// A blank comment is left out, never sent as `null`.
@@ -59,5 +59,21 @@ struct RemoteModerationRepositoryTests {
         client.error = APIError.http(status: 500, body: nil)
         await #expect(throws: AppError.reportFailed) { try await repository.report(report) }
         await #expect(throws: AppError.unknown) { try await repository.blocks() }
+    }
+
+    /// The backend answers a report of a person from somebody who shares no room and no game with them as
+    /// `USER_NOT_FOUND`, whether or not the account is there: the app says the person is out of reach, never
+    /// that the account is gone. The same code on a profile photo's report keeps its own meaning.
+    @Test func aReportOfAPersonTheCallerSharesNothingWithIsOutOfReach() async throws {
+        client.error = APIError.http(status: 404, body: APIErrorBody(code: "USER_NOT_FOUND", message: "m"))
+
+        await #expect(throws: AppError.overtaken(.personOutOfReach)) {
+            try await repository.report(ReportPayload(target: .user("u-2"), reason: .harassment))
+        }
+        await #expect(throws: AppError.userNotFound) {
+            try await repository.report(ReportPayload(target: .avatar(of: "u-2"), reason: .inappropriate))
+        }
+        let json = try ContractSamples.jsonObject(of: ReportPayload(target: .user("u-2"), reason: .harassment), as: String.self)
+        #expect(json == ["targetType": "user", "targetId": "u-2", "reason": "harassment"])
     }
 }

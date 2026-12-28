@@ -18,7 +18,7 @@ struct CoachHero: View {
     private var onReportPhoto: (() -> Void)?
 
     init(coach: Coach) {
-        name = coach.shownName
+        name = coach.displayName
         headline = coach.headline
         types = coach.types
         isPaused = !coach.listed

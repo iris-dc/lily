@@ -10,6 +10,8 @@ struct UnreadDot: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen { UnreadDot() }
 }
+#endif

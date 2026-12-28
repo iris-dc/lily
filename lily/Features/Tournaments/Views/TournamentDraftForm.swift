@@ -59,6 +59,7 @@ struct TournamentDraftForm<Model: TournamentDraftEditing>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -68,3 +69,4 @@ struct TournamentDraftForm<Model: TournamentDraftEditing>: View {
         }
     }
 }
+#endif

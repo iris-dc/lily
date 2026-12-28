@@ -24,6 +24,8 @@ nonisolated extension ErrorMessageMapper {
                          body: localized("Type the email of your account, then ask for the reset again."))
         case .resetFailed:
             ErrorMessage(title: localized("Couldn't reset your password"), body: localized("Please try again in a moment."))
+        case .accountDisabled:
+            ErrorMessage(title: localized("This account can't sign in"), body: accountDisabledBody)
         case .resetUnanswered:
             // The pool may have taken the password before its answer was lost: the way in is then the sign-in.
             ErrorMessage(title: unansweredTitle, body: [
@@ -31,6 +33,13 @@ nonisolated extension ErrorMessageMapper {
                 localized("If it went through, sign in with your new password.")
             ].joined(separator: " "))
         }
+    }
+
+    /// Reads true of both accounts the pool holds switched off, a suspended one and one being deleted; the
+    /// address is where a suspension is appealed, the contact form being out of reach without a session.
+    private static var accountDisabledBody: String {
+        let support = AppConfig.Moderation.supportEmail
+        return localized("It was suspended or is being deleted. To appeal a suspension, write to \(support).")
     }
 
     /// A step that had no answer within its deadline: said as it is, the request may still be on its way.

@@ -6,7 +6,7 @@ nonisolated enum TeamNameIssue: Hashable, Sendable {
     case tooLong
 
     static func issue(in name: String) -> TeamNameIssue? {
-        let length = name.trimmed.wireLength
+        let length = name.asName.wireLength
         let limits = AppConfig.Tournaments.teamNameLength
         if length < limits.lowerBound { return .tooShort }
         if length > limits.upperBound { return .tooLong }

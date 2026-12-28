@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The reviews of a mock run: as many per coach as the fixture's star counts say, newest first. Marta's four newest
 /// are the ones the plan quotes; the rest are short lines from a pool, some without a text, so her page has a
 /// second page to load.
@@ -60,7 +61,6 @@ nonisolated extension MockCoachFixtures {
         let first = quoted.enumerated().map { index, review in
             CoachReview(id: reviewID(coach, index),
                         coachId: coach.id,
-                        authorId: personID(review.author),
                         authorName: review.author,
                         stars: review.stars,
                         tags: review.tags,
@@ -73,7 +73,6 @@ nonisolated extension MockCoachFixtures {
             let texts = pooledTexts[stars] ?? [nil]
             return CoachReview(id: reviewID(coach, quoted.count + index),
                                coachId: coach.id,
-                               authorId: personID(author),
                                authorName: author,
                                stars: stars,
                                tags: stars == topStars ? pooledTags[index % pooledTags.count] : [],
@@ -102,3 +101,4 @@ nonisolated extension MockCoachFixtures {
         String(format: "%@-review-%03d", coach.id, index + 1)
     }
 }
+#endif

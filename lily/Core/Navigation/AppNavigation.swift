@@ -87,6 +87,8 @@ final class AppNavigation: SessionObserver {
     var premiumOffer: PremiumOffer?
     /// The offer was closed by "See my profile": the profile is raised once the cover has gone.
     @ObservationIgnored var showsProfileAfterOffer = false
+    /// The profile sheet or the Premium cover stands over the tabs: what is asked of a tab would land under it.
+    var holdsShellSheet: Bool { isProfilePresented || premiumOffer != nil }
     /// Whether the landing is drawn over the shell ahead of the session's end (`leaveShell()`): the root reads it,
     /// and nothing reaches the shell meanwhile.
     private(set) var isLeavingShell = false

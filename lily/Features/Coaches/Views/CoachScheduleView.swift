@@ -6,7 +6,9 @@ import SwiftUI
 /// pack and what that pack has left, and leads on to the request. The request's sheet is not this page's: the
 /// tab presents it from above the stack (`RequestSheetHost`), so it stays up when a request that went through
 /// leaves the page under it.
-/// The view model decides what is on screen; this draws it and keeps it loaded.
+/// The view model decides what is on screen; this draws it and keeps it loaded: on its first appearance, for
+/// another offer or week, after every change to anything of coaches, and each time the app is on the page again,
+/// since a start somebody else took, or one whose time came, reaches the page by no notice.
 struct CoachScheduleView: View {
     @State private var viewModel: CoachScheduleViewModel
     @Environment(\.dismiss) private var dismiss
@@ -36,9 +38,10 @@ struct CoachScheduleView: View {
                 viewModel.beginRequest()
             }
         }
-        // Another offer, another week and every change to anything of coaches ask for the starts on screen. The
-        // reads are the view model's: a move cancels none of them, and the page leaving the screen ends them.
-        .task(id: viewModel.loadKey) { await viewModel.load() }
+        // Another offer, another week, every change to anything of coaches and the scene active again ask for
+        // the starts on screen; the view model reads what is not good any more. The reads are the view model's:
+        // a move cancels none of them, and the page leaving the screen ends them.
+        .taskWhileActive(for: viewModel.loadKey) { await viewModel.load() }
         .onDisappear { viewModel.endReads() }
         // Gone, or taking no bookings any more: the coach's page behind says which.
         .onChange(of: viewModel.isClosed) {
@@ -62,6 +65,7 @@ struct CoachScheduleView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
@@ -71,3 +75,4 @@ struct CoachScheduleView: View {
         }
     }
 }
+#endif

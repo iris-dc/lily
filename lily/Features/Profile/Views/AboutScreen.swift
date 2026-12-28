@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The "About you" editor, pushed from Profile: one growing field and Save in the bar, over the shared `DraftScreen`. The footer says where
-/// the text shows, or that it is over the cap; an emptied field clears the bio.
+/// the text shows, that it is over the cap, or, once a save was refused for a suspended account, that nobody else
+/// sees it; an emptied field clears the bio.
 struct AboutScreen: View {
     let viewModel: AboutViewModel
 
@@ -22,6 +23,8 @@ struct AboutScreen: View {
                 } footer: {
                     if let hint = model.draft.hint {
                         ValidationHint(hint)
+                    } else if model.isRefusedAsSuspended {
+                        ValidationHint(Copy.suspendedFooter)
                     } else {
                         Text(Copy.footer)
                     }
@@ -33,9 +36,11 @@ struct AboutScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         AboutScreen(viewModel: dependencies.makeAboutViewModel())
     }
 }
+#endif

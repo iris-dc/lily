@@ -12,6 +12,11 @@ final class FakePushRegistrar: PushRegistrar {
     var tokenError: PushRegistrationError?
     private(set) var requestCount = 0
     private(set) var tokenRequestCount = 0
+    /// How often the system was told to deliver nothing, and to remove what it had delivered.
+    private(set) var stopCount = 0
+    private(set) var removedDeliveredCount = 0
+    /// Whether the system delivers to the app: on once a token is handed out, off once it is told to stop.
+    private(set) var delivers = false
 
     func authorization() async -> PushAuthorization {
         status
@@ -26,7 +31,17 @@ final class FakePushRegistrar: PushRegistrar {
     func deviceToken() async throws -> String {
         tokenRequestCount += 1
         if let tokenError { throw tokenError }
+        delivers = true
         return token
+    }
+
+    func stopDelivery() {
+        stopCount += 1
+        delivers = false
+    }
+
+    func removeDelivered() {
+        removedDeliveredCount += 1
     }
 }
 
@@ -36,13 +51,23 @@ final class FakePushRegistrar: PushRegistrar {
 final class FakeDeviceRepository: DeviceRepository, HoldsRequests {
     var registerError: AppError?
     var unregisterError: AppError?
+    /// Runs once a registration is recorded, before it is answered: where a test lets the session change meanwhile.
+    var onRegister: () -> Void = {}
     let hold = RequestHold()
     private(set) var registrations: [DeviceRegistrationPayload] = []
     private(set) var unregisteredTokens: [String] = []
+    /// How often the account's devices were swept at once, the time each sweep named, and what refuses it.
+    private(set) var sweepCount = 0
+    private(set) var sweptBefore: [Date] = []
+    var sweepError: AppError?
+    /// What was asked, in order: `register`, `unregister`, `sweep`.
+    private(set) var calls: [String] = []
 
     func register(_ payload: DeviceRegistrationPayload) async throws -> DeviceRegistration {
         if let registerError { throw registerError }
         registrations.append(payload)
+        calls.append("register")
+        onRegister()
         try await hold.waitOrThrow()
         return DeviceRegistration(token: payload.token.lowercased(), environment: payload.environment, registeredAt: .now)
     }
@@ -50,8 +75,35 @@ final class FakeDeviceRepository: DeviceRepository, HoldsRequests {
     func unregister(token: String) async throws -> DeviceRemoval {
         if let unregisterError { throw unregisterError }
         unregisteredTokens.append(token)
+        calls.append("unregister")
         try await hold.waitOrThrow()
         return DeviceRemoval(token: token, removed: true)
+    }
+
+    func unregisterAll(before moment: Date) async throws {
+        if let sweepError { throw sweepError }
+        sweepCount += 1
+        sweptBefore.append(moment)
+        calls.append("sweep")
+        try await hold.waitOrThrow()
+    }
+}
+
+/// The sweeps a sign-out everywhere left owed, by user id as the coordinator asks, each with the time its
+/// sessions ended (`endedAt`, an hour before the harness's clock unless a test says otherwise).
+@MainActor
+final class FakeDeviceSweepDebts: DeviceSweepDebts {
+    var owing: Set<String> = []
+    var endedAt = PushHarness.now.addingTimeInterval(-.hour)
+    private(set) var settled: [String] = []
+    private(set) var settledMoments: [Date] = []
+
+    func owedDeviceSweep(of userID: String) -> Date? { owing.contains(userID) ? endedAt : nil }
+
+    func settleDeviceSweep(of userID: String, endedAt moment: Date) {
+        owing.remove(userID)
+        settled.append(userID)
+        settledMoments.append(moment)
     }
 }
 
@@ -62,8 +114,11 @@ final class PushHarness {
 
     let registrar = FakePushRegistrar()
     let devices = FakeDeviceRepository()
+    let sweeps = FakeDeviceSweepDebts()
     let events = FakeEventRepository()
     let tournaments = FakeTournamentRepository()
+    /// What the tournament opener keeps of the detail it fetched for the screen it pushes.
+    let tournamentDetails = InMemoryTournamentDetailCache(logger: SpyLogger())
     let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
     let navigation = AppNavigation()
     /// The pause every coordinator and relay built here waits on, held and released by the test.
@@ -100,6 +155,7 @@ final class PushHarness {
     func makeCoordinator(relay: PushEventRelay? = nil, devices: (any DeviceRepository)? = nil) -> PushCoordinator {
         PushCoordinator(registrar: registrar,
                         devices: devices ?? self.devices,
+                        sweeps: sweeps,
                         preferences: preferences,
                         identity: identity,
                         confirmSession: { [weak self] in await self?.confirmSession() },
@@ -126,6 +182,7 @@ final class PushHarness {
         TournamentOpener(tournaments: tournaments,
                          navigation: navigation,
                          places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
+                         cache: tournamentDetails,
                          errorCenter: errorCenter,
                          logger: logger)
     }

@@ -16,6 +16,12 @@ nonisolated extension AppConfig {
         static let lastRegistrationKey = "push.lastRegistration"
         /// Where `NotificationPreferences` keeps the kinds this device muted.
         static let mutedKindsKey = "push.mutedKinds"
+        /// `UserDefaults` key of the devices still to be taken off accounts that left this phone
+        /// (`OwedDeviceRemoval` as JSON); kept through a sign-out, which is when one comes to be owed.
+        static let owedRemovalsKey = "push.owedRemovals"
+        /// How long the backend keeps a device that is not registered again (Laurel's `push.devices.retention`):
+        /// a removal owed for longer has no row left to remove.
+        static let deviceRowLifetime: TimeInterval = 90 * .day
         /// The token the mock registrar answers: 64 hex characters, like a real one.
         static let mockToken = String(repeating: "ab", count: 32)
         /// Stands in for the device token in log lines: not a credential, but an identifier that should not sit in a

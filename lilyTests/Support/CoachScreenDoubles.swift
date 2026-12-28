@@ -150,7 +150,6 @@ final class SpyCoachProfileStore: CoachProfileStore {
     /// How many of the loads and of the reloads were asked for quietly.
     private(set) var quietLoadCount = 0
     private(set) var quietReloadCount = 0
-    private(set) var markStaleCount = 0
     /// What a reload answers, for a caller who turns out to be a coach only once asked again.
     var reloaded: Coach?
     /// Set, a read answers nothing.
@@ -193,9 +192,7 @@ final class SpyCoachProfileStore: CoachProfileStore {
         return nil
     }
 
-    func markStale() {
-        markStaleCount += 1
-    }
+    func markStale() {}
 
     func create(_ draft: CoachDraft, after prepare: () async -> Bool) async -> CoachSaveOutcome {
         coach.map(CoachSaveOutcome.existing) ?? .notStored

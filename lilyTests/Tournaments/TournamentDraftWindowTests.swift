@@ -27,7 +27,24 @@ struct TournamentDraftWindowTests {
 
         draft.startsAt = Self.latest.addingTimeInterval(1)
         #expect(issues(of: draft) == [.startsAtTooFar])
-        #expect(issues(of: draft, rules: .editing(entryCount: 0)) == [.startsAtTooFar], "an open edit keeps no stored start")
+        #expect(issues(of: draft, rules: .editing(entryCount: 0)) == [.startsAtTooFar], "an edit holds a new start too")
+    }
+
+    /// A start stored past the two years is no new instant when an edit sends it back: the backend keeps it, so
+    /// the form does. One stored outside 2020 to 2100 is kept by neither.
+    @Test func theStoredStartIsKeptPastTheWindowAndNotOutsideTheKeptRange() {
+        let far = Self.latest.addingTimeInterval(30 * 86_400)
+        var draft = TournamentDraft(editing: .fixture(entryCount: 0, startsAt: far))
+        draft.name = "Renamed cup"
+        let rules = TournamentDraft.Rules.editing(entryCount: 0, storedStart: far)
+
+        #expect(issues(of: draft, rules: rules).isEmpty)
+        draft.startsAt = far.addingTimeInterval(86_400)
+        #expect(issues(of: draft, rules: rules) == [.startsAtTooFar], "moved, it is judged")
+
+        let after = AppConfig.TimeWindow.keptUntil.addingTimeInterval(1)
+        let ancient = TournamentDraft(editing: .fixture(entryCount: 0, startsAt: after))
+        #expect(issues(of: ancient, rules: .editing(entryCount: 0, storedStart: after)) == [.startsAtTooFar])
     }
 
     /// A deadline may lie in the past, as far as the forms' window reaches back; a second further is too early.
@@ -156,6 +173,24 @@ struct TournamentDraftWindowTests {
 
         viewModel.draft.registrationClosesAt = lastWeek.addingTimeInterval(3_600)
         #expect(viewModel.issues == [.registrationClosesTooEarly] && !viewModel.canSubmit)
+    }
+
+    /// The edit form keeps the tournament's own start: an open tournament whose planned start passed ten minutes
+    /// ago saves a new description with the start as stored, and a start moved behind now holds Save off.
+    @Test func theEditFormKeepsTheTournamentsOwnStart() async {
+        let stored = Self.now.addingTimeInterval(-10 * 60)
+        let tournament = Tournament.fixture(entryCount: 2, startsAt: stored, organizerUserId: TestFixtures.user.id)
+        harness.repository.details[tournament.id] = .fixture(tournament: tournament)
+        let viewModel = harness.makeEditViewModel(for: tournament)
+
+        viewModel.draft.description = "Court 3, behind the hall"
+        #expect(viewModel.issues.isEmpty && viewModel.canSubmit && !viewModel.isLocked)
+        await viewModel.submit()
+        #expect(harness.repository.updatedDrafts.map(\.draft.startsAt) == [stored] && viewModel.isDone)
+
+        let moved = harness.makeEditViewModel(for: tournament)
+        moved.draft.startsAt = stored.addingTimeInterval(60)
+        #expect(moved.issues == [.startsAtTooSoon] && !moved.canSubmit)
     }
 
     @Test func theHintsNameTheLimitAndTheScheduleStepOwnsBoth() {

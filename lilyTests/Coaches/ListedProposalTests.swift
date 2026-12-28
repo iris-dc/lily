@@ -17,8 +17,9 @@ struct ListedProposalTests {
     }
 
     /// A confirmed hour Felix Baum booked with Marta Kowalska, for which `side` proposed an hour later.
-    private func session(proposedBy side: BookingRole, coach: Coach = .fixture()) -> Booking {
-        Booking.fixture(coach: coach, bookerName: "Felix Baum", startsAt: Self.start)
+    private func session(proposedBy side: BookingRole, coachGone: Bool = false) -> Booking {
+        let asked = Booking.fixture(bookerName: "Felix Baum", startsAt: Self.start)
+        return (coachGone ? asked.withCoachGone() : asked)
             .approving(at: Self.now - .day)
             .proposed(by: side, movingBy: .hour)
     }
@@ -96,7 +97,7 @@ struct ListedProposalTests {
             #expect(!listed.isReadersOwn && listed.cardLine(format).hasPrefix("New time proposed: "), "\(role)")
         }
 
-        let gone = session(proposedBy: .booker, coach: .fixture(deleted: true))
+        let gone = session(proposedBy: .booker, coachGone: true)
         let listed = try #require(ListedProposal(booking: gone, role: .booker, now: Self.now))
         #expect(listed.isReadersOwn && listed.cardLine(format).hasSuffix("waiting for \(AppBranding.DeletedUser.name)"))
     }

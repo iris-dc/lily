@@ -32,9 +32,11 @@ struct LanguageRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         LanguageRow(language: AppDependencies.makeMock().language)
             .padding(DesignTokens.Layout.screenMargin)
     }
 }
+#endif

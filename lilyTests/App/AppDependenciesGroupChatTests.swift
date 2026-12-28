@@ -9,7 +9,7 @@ struct AppDependenciesGroupChatTests {
     @Test func mockEventsSelectTheMockRepositoryAndTheDefaultTheRemoteOne() {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         #expect(mocked.groupChatRepository is MockGroupChatRepository)
-        #expect(AppDependencies.makeMock().groupChatRepository is MockGroupChatRepository)
+        #expect(makePreviewDependencies().groupChatRepository is MockGroupChatRepository)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.groupChatRepository is RemoteGroupChatRepository)

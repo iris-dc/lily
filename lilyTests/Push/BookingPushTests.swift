@@ -50,19 +50,20 @@ struct BookingPushTests {
         #expect(harness.logs(.info).mentioning("tapped for booking \(bookingID) as the coach").count == 1)
     }
 
-    /// Tapped before the session was restored, it waits like a reminder's.
-    @Test func aTapBeforeTheSessionIsRestoredWaitsForIt() async {
+    /// Opened where the session check left nobody signed in, it is dropped like a reminder's: whoever signs in
+    /// next is not shown another account's booking.
+    @Test func aTapWithNobodySignedInIsDroppedAndNeverOpenedForTheNextAccount() async {
         let notices = SpyBookingNoticeOpener()
         harness.coordinator.bookingNotices = notices
         harness.identity.currentUserID = nil
 
         harness.coordinator.handleTap(.booking(id: bookingID, role: .booker))
         await harness.coordinator.openPendingTap()
-        #expect(notices.opened.isEmpty && harness.coordinator.pendingTap == .booking(id: bookingID, role: .booker))
+        #expect(notices.opened.isEmpty && harness.coordinator.pendingTap == nil)
 
         harness.identity.currentUserID = TestFixtures.user.id
         await harness.coordinator.openPendingTap()
-        #expect(notices.opened.map(\.role) == [.booker] && harness.coordinator.pendingTap == nil)
+        #expect(notices.opened.isEmpty)
     }
 
     /// The device mutes the two by the names the backend sends as `kind`, stored and registered like the others.

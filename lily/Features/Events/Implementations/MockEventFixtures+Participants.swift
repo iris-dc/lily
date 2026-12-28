@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 nonisolated extension MockEventFixtures {
     /// Every person the fixture events and rosters name; the mock participant lists draw from it, so a participant's
     /// profile resolves against the group mock.
@@ -18,3 +19,4 @@ nonisolated extension MockEventFixtures {
         return (0..<min(count, pool.count)).map { pool[(start + $0) % pool.count] }
     }
 }
+#endif

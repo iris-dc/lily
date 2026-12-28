@@ -4,7 +4,7 @@ Source: `scripts/`
 
 ## Overview
 
-Three standalone scripts and the unittest of one of them, with no package manifest. `ci.sh` (bash) is the one entry point for local runs and GitHub
+Four standalone scripts and the unittests of two of them, with no package manifest. `ci.sh` (bash) is the one entry point for local runs and GitHub
 Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into ten
 shards that CI runs from archived build-for-testing products, an unsigned Release build for the simulator platform
 (`release-build`, inside `all` and CI's first job, so a `#if DEBUG`-only symbol used from release code fails the gate
@@ -14,6 +14,9 @@ test ran. `l10n-check.py` (Python, read-only) validates the two string
 catalogs against every `localized("...")` call site under `lily/` and the project's usage-description settings.
 `make-app-icon.swift` renders the 1024 px app icon in three appearances plus Icon Composer layers and a preview strip;
 `ci.sh` does not invoke it. `test_l10n_check.py` is the unittest for `l10n-check.py` and runs inside `lint`.
+`package-updates.py` (Python, read-only) names every Swift package of `Package.resolved` that has a newer release;
+the monthly workflow `.github/workflows/package-updates.yml` runs it, `ci.sh` does not. `test_package_updates.py`
+is its unittest, over fixtures with no network, and runs inside `lint` and in that workflow.
 
 ## Interface
 
@@ -84,9 +87,11 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   `require_swiftlint`, `run_lint`, `use_software_keyboard`, `run_unit_tests <action>`, `run_ui_tests <action>`,
   `run_ipad_ui_tests <action>`.
 - `run_lint` (`scripts/ci.sh:run_lint`), in order: `require_swiftlint`; `swiftlint --strict --quiet --reporter emoji`;
-  `python3 -I scripts/test_l10n_check.py`; `python3 -I scripts/l10n-check.py`; `check_app_folder` (the find under
-  `lily/` with the manifest exception and hidden files skipped, then `plutil -lint` of the manifest);
-  `check_ui_test_classes_grep`; `check_ui_shards`; `check_warm_up_tests`; `check_executed_tests_gate`.
+  `python3 -I scripts/test_l10n_check.py`; `python3 -I scripts/l10n-check.py`;
+  `python3 -I scripts/test_package_updates.py`; `check_app_folder` (the find under `lily/` with the manifest
+  exception and hidden files skipped, then `plutil -lint` of the manifest); `check_export_compliance`;
+  `check_no_home_paths`; `check_mock_world_is_debug_only`; `check_ui_test_classes_grep`; `check_ui_shards`;
+  `check_warm_up_tests`; `check_executed_tests_gate`.
 - xcodebuild flags (`scripts/ci.sh:xcodebuild_logged`, `scripts/ci.sh:run_logged`): every run passes
   `-skipPackagePluginValidation`, and every run but `release-archive` `CODE_SIGNING_ALLOWED=NO`;
   test actions add `-parallel-testing-enabled NO -resultBundlePath "$RESULTS_DIR/<label>.xcresult"`; `run_xcodebuild`
@@ -113,6 +118,19 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   `USAGE_KEY = INFOPLIST_KEY_(NS\w+UsageDescription)`,
   `BUILD_CONFIGURATION = buildSettings = \{(.*?)\};\s*name = \"?([^\";]+)\"?;` (a block closes at its own name,
   quoted or not, whatever the name) (`scripts/l10n-check.py:LITERAL`).
+
+### `package-updates.py`
+
+- Invocation `python3 -I scripts/package-updates.py`, no arguments; `main()` prints one line per finding and
+  returns 1 when a package is behind or could not be judged, else 0 (`scripts/package-updates.py:main`). Input:
+  `lily.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (`scripts/package-updates.py:RESOLVED`).
+- Functions, all over data but one: `pins(resolved_text)` (identity, location, version), `release(name)` and
+  `releases(listing_text)` (the tags that are plain semantic versions), `judgement(identity, pinned, found, held)`,
+  `held_problems(held, identities)`, `report(resolved_text, held, list_tags)`, and `listing(location)`, the one
+  that touches the network (`git ls-remote --tags`).
+- Constants: `HELD` (the packages another package pins to one exact version, by identity, with the holder),
+  `SCHEME = "https://"`, `LISTING_SECONDS = 60`, `GIT_ENVIRONMENT` (no prompt, no system or user git
+  configuration) (`scripts/package-updates.py:HELD`).
 
 ### `make-app-icon.swift`
 
@@ -144,7 +162,27 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   archive's `CFBundleVersion` differs from the number (`scripts/ci.sh:run_release_archive`).
 - Every file under `lily/` must be a `*.swift`, a `*.xcstrings`, `PrivacyInfo.xcprivacy` or inside `Assets.xcassets`
   (hidden files excepted), named one per line as `lily/ ships every file it holds; <path> is not a source, a catalog or
-  the privacy manifest`, and the manifest must pass `plutil -lint` (`scripts/ci.sh:check_app_folder`).
+  the privacy manifest`, and the manifest must pass `plutil -lint`. A `*.dataset` at any depth of the asset
+  catalog must be named in `ALLOWED_DATASETS` (`scripts/ci.sh:check_app_folder`).
+- Every build configuration that carries the app's bundle id must set
+  `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;`, so no upload is held for the export-compliance answer;
+  lint fails with `<project file>: <n> of the app's <m> configurations set ...`, also when it finds no
+  configuration of the app at all (`scripts/ci.sh:check_export_compliance`).
+- No tracked text file, and no new file not yet committed, holds a path that names a login: a folder under
+  `/Users`, or the folder Claude Code names after a checkout's path (the path with dashes). Documents write the
+  home folder as `~`, the sibling checkouts as `../laurel` and `../rose`, and that folder as `<project>`.
+  Nothing is allowed to stay. A failure prints the place of each such line (`file:line`, the first twenty) and
+  their count, never the line itself; the pattern is first held to three lines the check builds. A tree with
+  no `.git` at its root is said to have nothing tracked to read and passes; one that has a `.git` git cannot
+  read fails (`git cannot read this work tree: ...`), and so does a `git grep` that ends with anything but 0
+  (a match) or 1 (none): `git grep failed (exit <n>): ...` (`scripts/ci.sh:check_no_home_paths`).
+- `package-updates.py`: a release is a tag that is exactly three numbers with an optional `v`; a pre-release,
+  build metadata and any other name are none. A package is behind, and the run fails, when a newer release of
+  the major version it is pinned at exists; a pin that is no release, a listing that failed and a `HELD` entry
+  that names no package of the resolved file fail too. A newer major version and a `HELD` package are printed
+  as `note:` lines and do not fail. Only an `https://` location is handed to git, with the caller's git
+  configuration kept out, and what a host answers is printed without its control characters
+  (`scripts/package-updates.py:judgement`, `scripts/package-updates.py:listing`).
 - `l10n-check.py`: every `localized("...")` literal must match exactly one catalog key, and every key must be matched
   unless its `extractionState` is `manual` (`scripts/l10n-check.py:literal_problems`); every `Localizable.xcstrings`
   key, and every `InfoPlist.xcstrings` key outside `BRAND_KEYS`, must have all six languages, and each value's
@@ -176,10 +214,15 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   never calls `simctl boot`, `simctl shutdown`, `open -a Simulator` or `killall`.
 - `defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false` changes the host's Simulator.app
   preference in `run_ui_tests`, `run_ipad_ui_tests` and `ui-shard` (`scripts/ci.sh:use_software_keyboard`).
-- Lint spawns `swiftlint` twice (`version`, then `--strict --quiet --reporter emoji`), `python3 -I` twice, `find` and
-  `plutil -lint` once each (`check_app_folder`), never `xcodebuild`; `check_ui_shards` reads
-  `.github/workflows/ci.yml`; the two self-checks write fixtures into `mktemp -d` directories and remove them
+- Lint spawns `swiftlint` twice (`version`, then `--strict --quiet --reporter emoji`), `python3 -I` three times,
+  `find` and `plutil -lint` once each (`check_app_folder`), `git rev-parse` and `git grep` once each
+  (`check_no_home_paths`), never `xcodebuild`; `check_ui_shards` reads `.github/workflows/ci.yml`; the two
+  self-checks write fixtures into `mktemp -d` directories and remove them
   (`scripts/ci.sh:check_executed_tests_gate`, `scripts/ci.sh:check_ui_test_classes_grep`). No network access.
+- `package-updates.py` reads `Package.resolved`, runs `git ls-remote --tags` once per package against the
+  package's own host over https (no token, no API), prints to stdout and writes nothing
+  (`scripts/package-updates.py:listing`). `test_package_updates.py` touches neither the network nor the disk
+  beyond reading the script it tests.
 - `l10n-check.py` reads the catalogs, the pbxproj and the Swift sources, prints to stdout and writes nothing
   (`scripts/l10n-check.py:main`).
 - `make-app-icon.swift` creates `outDir` (`FileManager.default.createDirectory`), writes the six PNGs and prints
@@ -189,8 +232,41 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 ## Verification
 
 - Run: `./scripts/ci.sh lint` (SwiftLint, then `python3 -I scripts/test_l10n_check.py`, `python3 -I scripts/l10n-check.py`,
-  `check_app_folder` and the four `ci.sh` self-checks).
+  `python3 -I scripts/test_package_updates.py`, `check_app_folder`, `check_export_compliance`,
+  `check_no_home_paths`, `check_mock_world_is_debug_only` and the four `ci.sh` self-checks).
+- Run: `python3 -I scripts/test_package_updates.py` (the watcher's unittest on its own) and, with a network,
+  `python3 -I scripts/package-updates.py` (the list as it stands; exit 1 while a package is behind).
+- The export-compliance key as the build has it: `lilyTests/App/ExportComplianceTests.swift` reads the unit-test
+  host's `Info.plist`.
 - Run: `./scripts/ci.sh release-archive` and `./scripts/ci.sh release-archive abc` (both exit 2 with the usage line);
   `xcodebuild -showBuildSettings -project lily.xcodeproj -target lily -configuration Release CURRENT_PROJECT_VERSION=42 | grep CURRENT_PROJECT_VERSION`
   (42, what the archive stage passes).
 - Run: `python3 -I scripts/test_l10n_check.py` (the unittest for `l10n-check.py` on its own).
+
+- **2026-12-26 (review findings LT1-01, LT2-06, LT2-10, LT2-11, LT2-15, LT2-17, LT2-18).** `ci.sh`:
+  `UNIT_TEST_LANGUAGE` ("en") is passed to the unit stage as `-testLanguage`; `ui_test_classes` lists the classes
+  of `lilyUITests/` and its subfolders that derive from `LilyUITestCase` or `XCTestCase` directly or through
+  another listed class, and `check_warm_up_tests` reads subfolders too; `check_app_folder` fails on a
+  `*.dataset` in the asset catalog that `ALLOWED_DATASETS` does not name; `run_prebuilt_tests` takes the newest
+  `.xctestrun` under the products folder; `report_retried_tests`, when `GITHUB_ACTIONS` is set, also prints a
+  `::warning` annotation and appends a line to `$GITHUB_STEP_SUMMARY` when that is set (side effect: one line
+  in that file). `l10n-check.py`: `translation_problems` also reports a value that is blank, a shipped language's
+  value whose `state` is not `translated` (the source language's state is not asked) and a language with no
+  string unit and no plural form; `usage_texts(pbxproj_text)` and `usage_text_problems(strings, texts)` report a
+  shipping configuration whose usage text differs from the catalog's English value. Verification:
+  `./scripts/ci.sh lint` (the self-checks hold fixtures for a class in a subfolder, two derived classes, the
+  annotation and the summary line; `test_l10n_check.py` holds ten new fixtures, 45 in all), run on this date,
+  also with `GITHUB_ACTIONS=true`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `check_mock_world_is_debug_only` (in `lint`, after `check_app_folder`): fails on a `lily/**/Mock*.swift` file
+  that does not stand whole inside one `#if DEBUG` (`is_fenced_whole`: its first line that is no blank, comment
+  or import is `#if DEBUG`, the `#endif` that closes it is the file's last line, and it has no `#else` of its
+  own), with `<path>: a mock file stands whole inside one #if DEBUG, from its first line of code to its last`.
+  Two lists excuse the landing's fixtures and nothing else: `MOCK_FILES_IN_EVERY_BUILD` (the one file every
+  build holds whole) and `MOCK_FILES_PARTLY_FENCED` (six files that fence everything but the pieces the
+  landing draws from; each must still hold an `#if DEBUG` line). A name on either list that no file under
+  `lily/` carries fails too (`the mock check excuses <name>, which is no file under lily/; remove the entry`).
+  It also fails on a `#Preview` that opens outside an `#if DEBUG` region. No side effect
+  (`scripts/ci.sh:check_mock_world_is_debug_only`, `scripts/ci.sh:is_fenced_whole`).

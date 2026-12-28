@@ -188,6 +188,9 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
   pack kinds of Phase 4 and, since 2026-12-13, `.cancelled` for `.packCancelled`; `nil` for every other kind
   and for `.unknown`.
 
+- **2026-12-26.** `struct InviteSender: Hashable, Identifiable, Sendable` (`id`, `name`); `InboxItem.inviteSender:
+  InviteSender?`; `InboxItem.counterpartUserID: String?` [`lily/Features/Inbox/Models/InviteSender.swift:InviteSender`].
+
 ## Invariants
 
 - An unknown wire name never fails decoding: it becomes `.unknown(name)` and round-trips through `wireName`, for the
@@ -225,8 +228,10 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
   `[lily/Features/Inbox/Models/InviteAnswer.swift:InviteAnswer.statusCaption]`.
 - `InboxTimeline.rows` emits only `isVisible` items, inserts a `.day` row before the first item of each new calendar
   day, and keeps the input order (no sorting) `[lily/Features/Inbox/Models/InboxTimeline.swift:InboxTimeline.rows]`.
-- `InboxTimeCaption.text` is determined by `(date, now, calendar)` alone: locale `calendar.locale ?? AppLocale.locale`,
-  the relative distance anchored on the event and formatted on `now`
+- `InboxTimeCaption.text` is determined by `(date, now, calendar)` and the app's language: the day and the zone are
+  the calendar's, the words (the clock time's and the distance's) follow `AppLocale.locale` and never the calendar's
+  own locale (2026-12-27: the system calendar's locale is the phone's language, so the distance read "in 59
+  minutes" in an app set to Russian); the relative distance is anchored on the event and formatted on `now`
   `[lily/Features/Inbox/Models/InboxItem+Caption.swift:InboxTimeCaption.text]`.
 - A tournament invite is a team invite iff `teamSize > 1`
   `[lily/Features/Inbox/Models/TournamentInboxPayloads.swift:TournamentInvitePayload.isTeam]`.
@@ -393,6 +398,11 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
 - Every type is `nonisolated`, `Sendable` and `let`-only; `InboxReadPayload` is encode-only
   `[lily/Features/Inbox/Models/InboxPage.swift:InboxReadPayload]`.
 
+- **2026-12-26.** `inviteSender` is the inviter of a group, tournament or event invite and `nil` for every other
+  item. `counterpartUserID` is what the backend judges a block by: a booking's or a pack's other side (the
+  booker for a notice written for the coach, else the coach), else the invite's sender, `nil` for what the app
+  wrote [`lily/Features/Inbox/Models/InviteSender.swift:InboxItem.counterpartUserID`].
+
 ## Side Effects
 
 - None: pure value types and formatting.
@@ -400,7 +410,9 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxItemCodingTests.swift`, `InboxTimeCaptionTests.swift`,
-  `DeletionNoticeTests.swift`).
+  `DeletionNoticeTests.swift`). Since 2026-12-27 `InboxTimeCaptionTests` reads in a language of its own
+  (`AppLocale.scoped`) over a calendar that speaks another: `theWholeLineIsInTheAppsLanguage`,
+  `aCardOnTheSystemsCalendarIsWordedInTheAppsLanguage`.
 - The booking notices (2026-12-07): `lilyTests/Coaches/BookingNoticeTests.swift`, suite `BookingNoticeTests`, over
   Laurel's five items in `lilyTests/Support/CoachNoticeSamples.swift`.
   `everyKindDecodesLaurelsItemAndGoesBackOutAsItCame` (each kind decodes key for key, is visible, has no
@@ -485,3 +497,6 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
   answered it. The optional venue: `SessionVenueTests.aNoticeNamesTheVenueOnlyWhereThereIsOne` and
   `CoachVenueCodingTests.aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace` (`lilyTests/Coaches/`). Not pinned: the
   sentences of the four kinds in another language. No run of these is recorded here.
+
+- **2026-12-26**: `lilyTests/Inbox/InboxViewModelModerationTests.swift` (`InboxItemSenderTests`:
+  `everyInviteNamesItsSenderAndNothingElseDoes`, `theCounterpartIsTheSenderOrTheBookingsOtherSide`).

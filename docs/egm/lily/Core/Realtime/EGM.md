@@ -87,6 +87,14 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
 
 - **2026-12-24, the last polish.** `RealtimeSessionController.onRoomRemoved: ((String) -> Void)?`, set once by the composition root
   [`lily/Core/Realtime/RealtimeSessionController.swift:RealtimeSessionController.onRoomRemoved`].
+- Since 2026-12-26: `news(for:) -> AsyncStream<RoomNews>` replaces `envelopes(for:)` (an event off the room's
+  channel, or `.caughtUp`) [`lily/Core/Realtime/RealtimeSessionController.swift:RealtimeSessionController.news(for:)`];
+  `RoomFeed`: `hearing(of:) -> RoomHearing`, `roomCaughtUp(_:)`, with `subscriptionConfirmed(_:id:)` and
+  `stopHearing(_:)` [`lily/Core/Realtime/RealtimeSessionController+Feed.swift:RealtimeSessionController`]; `RoomWatching`:
+  `watchRoom(_:heldBy:)`, `unwatchRoom(heldBy:)`, and `desiredRooms()` moved beside them
+  [`lily/Core/Realtime/RealtimeSessionController+Watching.swift:RealtimeSessionController`]; stored `heardRooms: [String: UUID]`,
+  `watchedRoomIDs: [UUID: String]`, `connectedAt: Date?`; `scheduleReconnect(reason:fresh:)`,
+  `reconnect(reason:fresh:)` [`lily/Core/Realtime/RealtimeSessionController+Connection.swift:RealtimeSessionController`].
 
 ## Invariants
 
@@ -105,9 +113,13 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   it was `.connected` or `.connecting`
   [`+Connection.swift:RealtimeSessionController.open(_:generation:)`, `+Connection.swift:RealtimeSessionController.close(reason:)`, `+Connection.swift:RealtimeSessionController.reportExpiredSessionOnce()`].
 - A first connect uses `tokenProvider.accessToken()`; every reconnect (`fresh: true`) uses `freshAccessToken()`. A
-  fresh connect that gets no token increments `reconnectsWithoutToken` and backs off along the table while it is at
-  most `AppConfig.Realtime.maxReconnectsWithoutToken`; a first connect's missing token arms nothing
-  [`+Connection.swift:RealtimeSessionController.token(fresh:)`, `+Connection.swift:RealtimeSessionController.noteMissingToken(fresh:)`].
+  connect that gets no token increments `reconnectsWithoutToken` and backs off along the table while it is at
+  most `AppConfig.Realtime.maxReconnectsWithoutToken`, the first connect of a foreground included (until
+  2026-12-26 a first connect's missing token armed nothing, and the function was `noteMissingToken(fresh:)`;
+  the backoff's entry below has the rule as it stands, with the connect that lacks an endpoint)
+  [`+Connection.swift:RealtimeSessionController.token(fresh:)`, `+Connection.swift:RealtimeSessionController.retryStart(lacking:fresh:)`].
+  (2026-12-25: the provider answers an `AccessToken`; the connection reads its `value` and treats no token as
+  before, whatever the reason.)
 - Renewal follows `RenewalDelay` from the token's `exp` (`JWTClaims.expiration`), `lastExpiry` and `now()`; the
   previous `renewalTask` is cancelled; the task clears its slot before `reconnect(reason: "token renewal")`
   [`+Connection.swift:RealtimeSessionController.scheduleRenewal(for:fresh:)`]. All three timers go through `arm(_:after:then:)`:
@@ -128,7 +140,7 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   [`RealtimeSessionController.swift:RealtimeSessionController.setDesired(active:user:)`, `RealtimeSessionController.swift:RealtimeSessionController.sessionDidEnd()`].
 - Desired set: the open room first, then `wantedRooms.prefix(AppConfig.Realtime.maxRoomSubscriptions)`, each at
   `knownEpochs[groupID] ?? room.epoch`. An epoch only grows (`noteEpoch` keeps the max)
-  [`RealtimeSessionController.swift:RealtimeSessionController.desiredRooms()`, `RealtimeSessionController.swift:RealtimeSessionController.noteEpoch(_:for:)`].
+  [`RealtimeSessionController+Watching.swift:RealtimeSessionController.desiredRooms()`, `RealtimeSessionController.swift:RealtimeSessionController.noteEpoch(_:for:)`].
 - `reconcileSubscriptions()` is a no-op unless `.connected`; it unsubscribes rooms no longer desired and subscribes
   rooms whose epoch differs, except a room whose jittered resubscribe is pending keeps its old subscription
   [`+Routing.swift:RealtimeSessionController.reconcileSubscriptions()`].
@@ -204,6 +216,42 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   recorded. The record is pruned by `setRooms`, which subtracts every listed room's id (`syncRooms()` passes all of
   Mine) unless Mine is mid-load, and cleared with the session state (a user change, sign-out)
   [`+Routing.swift:RealtimeSessionController.endRoomLocally(_:reason:)`, `+Routing.swift:RealtimeSessionController.hasEndedLocally(_:)`, `RealtimeSessionController.swift:RealtimeSessionController.setRooms(_:)`].
+- `message_deleted` since 2026-12-25: the cached room takes `ChatRoomState.applyDeleted(id:)` (the tombstone, the held
+  quotes of that id without their words, its pin removed), also for a message the device does not hold
+  [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController`].
+- Hearing (2026-12-26). A room is `heard(id)` from the `.subscribed` delivery of the stream still held for its
+  channel at the epoch subscribed, `awaited` while connected with a subscribe out or a jittered resubscribe
+  pending (and, while connecting, for every room of `desiredRooms()`), `unheard` otherwise. `unsubscribe`, a
+  stream's end and `close()` call `stopHearing`, which also writes `noteFollowing(false)` into a cached room
+  that followed. The controller makes itself the `feed` of the `ChatCatchUp` it is given, in `init`
+  [`lily/Core/Realtime/RealtimeSessionController+Feed.swift:RealtimeSessionController.hearing(of:)`].
+- A confirmation for the open room whose cached room holds history and does not follow, with no read of it
+  under way, asks for one quiet read of that room, which also adopts the epoch it answers. The read waits for
+  the connect in flight, whose resume protocol may still read the room, heard this time, and is made only if
+  the room is then still heard under the confirmed subscription, still the open one, still not following and
+  not being read: so a room the protocol read before the confirmation came, or does not read at all (Mine no
+  longer lists it), is read once more, and one the protocol read while it was heard is not. Its debug line
+  ("Subscription confirmed for the open room <id>; reading what it missed") is written only when the read is made
+  [`lily/Core/Realtime/RealtimeSessionController+Feed.swift:RealtimeSessionController.subscriptionConfirmed(_:id:)`].
+- `desiredRooms()` (2026-12-26): the open room, then the rooms of Mine that a screen watches (at most
+  `maxRoomSubscriptions`), then Mine's first `maxRoomSubscriptions` rows less one from their end for every
+  watched room that is not among them. A watch of a room Mine does not list subscribes nothing
+  [`lily/Core/Realtime/RealtimeSessionController+Watching.swift:RealtimeSessionController.desiredRooms()`].
+- The backoff (2026-12-26) is reset in `close()` when the connection closed had lived
+  `AppConfig.Realtime.stableConnectionAge`, and with the session state; never by a good token. A connect without
+  a token (first or not) and one without an endpoint while `endpointProvider.mayLearnEndpoint` arm
+  `scheduleReconnect` through `retryStart`, counted in `reconnectsWithoutToken` up to
+  `maxReconnectsWithoutToken`; the endpoint's retry reconnects with `fresh: false`
+  [`lily/Core/Realtime/RealtimeSessionController+Connection.swift:RealtimeSessionController.close(reason:)`].
+- The resume protocol and the offline catch-up name the open room to `ChatCatchUp.catchUpRooms(_:openRoomID:maxConcurrent:)`,
+  so only its newest page is read again [`lily/Core/Realtime/RealtimeSessionController+Connection.swift:RealtimeSessionController`].
+- **2026-12-26 (part 11).** A subscription's loop routes nothing once its task is cancelled or the controller has no
+  user: an envelope handed over as the session ended is dropped
+  [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:subscribe(to:)`]. `arm` checks cancellation
+  after its sleep: a timer replaced as its sleep ended neither acts nor clears its successor's slot
+  [`lily/Core/Realtime/RealtimeSessionController+Connection.swift:arm`]. `RealtimeTransportError.unavailable`
+  is documented as what it is today (no transport, an unusable endpoint, no token, a refused handshake that is
+  the client's fault, a subscribe refused without a named reason).
 
 ## Side Effects
 
@@ -241,6 +289,9 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
 
 - **2026-12-24, the last polish.** `removeGroupLocally(_:reason:)` calls `onRoomRemoved` with the group id after the cache dropped the room,
   whichever way the caller left it [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.removeGroupLocally`].
+- Log lines since 2026-12-26: debug "Subscription confirmed for the open room <id>; reading what it missed",
+  debug "Group <id> is watched by a screen", info "Chat reconnecting in <n>s (no endpoint)", warning
+  "No endpoint after <n> reconnects; waiting for the next foreground" (the token's sentence is unchanged).
 
 ## Verification
 
@@ -302,3 +353,18 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
 
 - **2026-12-24, the last polish.** `ChatViewModelHeldSendTests.leavingTheRoomDuringTheWaitSendsNothingMore`;
   `ChatViewModelDeadEndTests.aRoomTheSenderIsOutOfTakesTheBubbleWithIt`.
+- 2026-12-25: `DeletedQuoteTests.aLiveDeleteOfAMessageNotHeldMarksTheQuoteTheNoteAndThePin`.
+- 2026-12-26: `RealtimeFeedTests`, `RealtimeFirstConnectTests`, `RealtimeWatchedRoomTests`; changed:
+  `RealtimeSessionControllerTests.aSignedInUserWithoutATokenStaysDisconnected`,
+  `RealtimeReconnectTests.aChangedUserStartsTheTokenlessReconnectBudgetOver`, `RenewalDelayTests`.
+- 2026-12-26 (part 11): `RealtimeLateDeliveryTests`.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `applyMembershipChange` records no group change for a `joined` whose room Mine already holds as the caller's
+  (the echo of a join this device made, or one a load answered): the epoch is still noted and the subscriptions
+  reconciled, with one debug line "is in Mine already; no reload asked for". A `joined` for a room Mine does not
+  hold as the caller's, a role change and an unknown kind mark Mine stale as before
+  [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.isEchoOfAJoinMineShows`].
+  Tests (unrun): `RealtimeConversationRoutingTests.theEchoOfAJoinMineAlreadyShowsAsksForNoReload`,
+  `.aJoinOfARoomMineHoldsWithoutTheCallerStillMarksMineStale`.

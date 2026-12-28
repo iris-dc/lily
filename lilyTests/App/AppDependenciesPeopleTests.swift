@@ -9,7 +9,7 @@ struct AppDependenciesPeopleTests {
     @Test func mockEventsSelectTheMockUserRepositoryAndTheDefaultTheRemoteOne() {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         #expect(mocked.userRepository is MockUserRepository)
-        #expect(AppDependencies.makeMock().userRepository is MockUserRepository)
+        #expect(makePreviewDependencies().userRepository is MockUserRepository)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.userRepository is RemoteUserRepository)
@@ -50,6 +50,23 @@ struct AppDependenciesPeopleTests {
         #expect(!dependencies.myGroups.communities.contains(conversation), "Home never lists a conversation")
     }
 
+    /// A block made anywhere takes the conversation with that person off Chats: the backend's Mine no longer
+    /// lists it, the mock's neither, and the store asks again by itself.
+    @Test func aBlockTakesTheConversationOffChats() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let marta = UserProfileDestination(userId: MockGroupFixtures.memberID(for: "Marta"), displayName: "Marta")
+        let viewModel = dependencies.makeUserProfileViewModel(for: marta)
+        await viewModel.message()
+        let conversation = try #require(viewModel.openedConversation)
+        #expect(dependencies.myGroups.groups.contains(conversation))
+
+        try await dependencies.blocks.block(userID: marta.userId)
+        await settle(until: { !dependencies.myGroups.groups.contains { $0.id == conversation.id } })
+
+        #expect(!dependencies.myGroups.groups.contains { $0.id == conversation.id })
+        #expect(!viewModel.canMessage, "and the profile offers no way back into it")
+    }
+
     /// The caller's own profile lists their own rooms and games and carries the bio the profile mock holds.
     @Test func theMockOwnProfileCarriesTheWrittenBioAndOwnHistory() async throws {
         let dependencies = await makeSignedInMockDependencies()
@@ -62,5 +79,27 @@ struct AppDependenciesPeopleTests {
         let profile = try #require(viewModel.profile)
         #expect(viewModel.isSelf && profile.bio == "Football, mostly.")
         #expect(!profile.sharedEvents.isEmpty && !profile.sharedTournaments.isEmpty && !profile.sharedGroups.isEmpty)
+    }
+
+    /// One block list behind the profile's menu and an invite card's: a block made on Noor's profile takes her
+    /// invites off the inbox at once, and the mock inbox, like the backend's, leaves them out of the next page.
+    @Test func aBlockMadeOnAProfileTakesThatPersonsInvitesOffTheInbox() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let noor = MockGroupFixtures.memberID(for: MockInboxFixtures.inviterName)
+        await dependencies.inbox.reload()
+        #expect(dependencies.inbox.items.contains { $0.inviteSender?.id == noor })
+        let inbox = dependencies.makeInboxViewModel()
+        let sender = try #require(dependencies.inbox.items.compactMap(\.inviteSender).first { $0.id == noor })
+        #expect(inbox.canModerate(sender) && inbox.canBlock(sender), "the card's menu is wired")
+        let profile = dependencies.makeUserProfileViewModel(for: UserProfileDestination(userId: noor, displayName: "Noor"))
+        #expect(profile.canReport && profile.canBlock)
+
+        await profile.block()
+
+        #expect(dependencies.blocks.blockedUserIDs == [noor] && !profile.canBlock && !inbox.canBlock(sender))
+        #expect(!dependencies.inbox.items.contains { $0.inviteSender?.id == noor }, "dropped without a reload")
+        await dependencies.inbox.reload()
+        #expect(!dependencies.inbox.items.isEmpty && !dependencies.inbox.items.contains { $0.inviteSender?.id == noor })
+        _ = try await dependencies.moderationRepository.report(ReportPayload(target: profile.reportTarget, reason: .harassment))
     }
 }

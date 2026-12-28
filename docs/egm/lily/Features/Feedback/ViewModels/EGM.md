@@ -21,6 +21,9 @@ drafts it does not conform to Core's `DraftSubmitting`; the form's page (`Feedba
   - Not a `DraftSubmitting` conformer (`lily/Core/UI/Interfaces/DraftSubmitting.swift` wants `issues`, `isDone`,
     `prepare()`); it exposes `isSubmitted` instead and has no `issues` or `prepare()`.
 
+- **2026-12-26.** `FeedbackViewModel.init` takes `tryAgainDelay: Duration = AppConfig.API.tryAgainDelay` and
+  `sleep: @escaping Sleep = systemSleep` last [`lily/Features/Feedback/ViewModels/FeedbackViewModel.swift:FeedbackViewModel.init`].
+
 ## Invariants
 
 - `canSubmit == draft.isValid && !isSubmitting` (`FeedbackViewModel.canSubmit`).
@@ -36,6 +39,11 @@ drafts it does not conform to Core's `DraftSubmitting`; the form's page (`Feedba
 - `environment` is a `let`: the version, OS, device and language attached are those of the moment the form opened.
 - No explicit isolation annotation: main-actor by the target's default (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`).
 
+- **2026-12-26.** `submit` repeats the request once when the backend answers `TRY_AGAIN` (`LostRace.attemptTwice`) and
+  never otherwise; a failure that `isRefusalOfAnyWrite` (the day's five used up, a refused text) is logged at
+  warning, any other at error; both reach the popup and Send stays available
+  [`lily/Features/Feedback/ViewModels/FeedbackViewModel.swift:FeedbackViewModel.submit()`].
+
 ## Side Effects
 
 - `repository.send(draft.payload(in: environment))`: `POST /api/feedback` with `RemoteFeedbackRepository`, an
@@ -49,3 +57,7 @@ drafts it does not conform to Core's `DraftSubmitting`; the form's page (`Feedba
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Feedback/FeedbackViewModelTests.swift`).
+
+- **2026-12-26**, under `./scripts/ci.sh unit`: `lilyTests/Feedback/FeedbackViewModelTests.swift`
+  (`theDaysAllowanceUsedUpNamesTheWaitAndIsNoFault`, `aMessageThatMetAnotherOfTheAccountIsSentOnceMore`,
+  `aSecondRefusalToTryAgainReachesThePopup`).

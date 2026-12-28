@@ -11,8 +11,10 @@ extension SessionController {
     /// again. Past the step's deadline (`AppConfig.Auth.stepDeadline(for:)`) the slot is given back, the popup
     /// says the answer is taking long and the caller hears `busy`; the request stays out, and what it answers
     /// still counts (a sign-in signs in, a refusal is shown) unless the user leaves its step meanwhile
-    /// (`dropUnansweredAttempt()`, a different request). A caller that went away (a dismissed form) hears
-    /// nothing, and its request's answer is dropped.
+    /// (`dropUnansweredAttempt()`, a different request). A caller that went away (a dismissed form, a step
+    /// that was switched) hears nothing and gives the slot back at once: its request's answer is dropped, and
+    /// the next request waits its turn behind it. An answer that lands in the deadline's own turn is the
+    /// caller's all the same.
     func authenticating<Outcome: Sendable>(_ request: AuthRequest,
                                            busy: Outcome,
                                            _ attempt: @escaping () async -> Outcome) async -> Outcome {
@@ -29,9 +31,11 @@ extension SessionController {
         } onCancel: {
             work.cancel()
         }
-        guard !answered else { return await work.value as? Outcome ?? busy }
-        release(flight)
-        return busy
+        guard answered || hasEnded(flight) else {
+            release(flight)
+            return busy
+        }
+        return await work.value as? Outcome ?? busy
     }
 
     /// The user left the step (went back, closed the form, chose to browse): a request still out with nobody
@@ -84,18 +88,38 @@ extension SessionController {
         if flight?.id == id { flight = nil }
     }
 
-    /// Whether `work` ended within `deadline`; a step without one is waited for to its end.
-    private func answers(_ work: Task<any Sendable, Never>, within deadline: Duration?) async -> Bool {
-        guard let deadline else {
-            _ = await work.value
-            return true
-        }
-        return (try? await Deadline.within(deadline, sleep: sleep) { _ = await work.value }) != nil
+    /// Whether `flight` has run to its end. Only the caller holding the slot starts a flight, so while it
+    /// holds the slot a flight that is no longer the session's has ended.
+    private func hasEnded(_ flight: AuthFlight) -> Bool {
+        self.flight?.id != flight.id
     }
 
-    /// The deadline passed without an answer. A request the pool was asked stays out, for a repeat to join or
-    /// to land by itself; one still waiting its turn is taken back, never to be sent. The popup says so once,
-    /// unless the caller is gone too: then nobody is there to read it, and the answer is dropped.
+    /// Whether `work` ended while its caller waited: within `deadline` (a step without one is waited for to
+    /// its end) and before the caller went away. The request hears no cancellation and goes on either way;
+    /// the wait for it must not, or a form that was closed would hold the slot until its deadline.
+    private func answers(_ work: Task<any Sendable, Never>, within deadline: Duration?) async -> Bool {
+        let (outcomes, outcome) = AsyncStream.makeStream(of: Bool.self)
+        let answer = Task {
+            _ = await work.value
+            outcome.yield(true)
+        }
+        let timer = Task { [sleep] in
+            guard let deadline, (try? await sleep(deadline)) != nil else { return }
+            outcome.yield(false)
+        }
+        defer {
+            answer.cancel()
+            timer.cancel()
+        }
+        // The stream ends with nothing said only when the waiting task is cancelled: the caller went away.
+        for await answered in outcomes { return answered }
+        return false
+    }
+
+    /// The wait ended without an answer: the deadline passed, or the caller went away. A request the pool was
+    /// asked stays out, for a repeat to join or to land by itself; one still waiting its turn is taken back,
+    /// never to be sent. The popup says so once, unless the caller is gone: then nobody is there to read it,
+    /// and the answer is dropped.
     private func release(_ flight: AuthFlight) {
         let via = "via \(flight.request.provider.rawValue)"
         guard !Task.isCancelled else {

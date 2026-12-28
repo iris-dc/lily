@@ -9,8 +9,8 @@ extension EventDraftTests {
     /// not a refused amount but unreadable text: the decimal pad has none.
     static let acceptedPrices: [String?] = [nil, "0", "5", "7.5", "12.99", "9999999.99"]
     static let refusedPrices = ["0.001", "10000000"]
-    /// Unreadable in the draft's locale, en_US here, so "5,50" is a foreign separator rather than a grouping one.
-    private static let unreadablePrices = ["-1", "€5", "$5", "5 EUR", "5,50", "5..5", "5.5.5", "abc"]
+    /// Unreadable in the draft's locale, en_US here, where "5,500" could be grouped or a foreign decimal mark.
+    private static let unreadablePrices = ["-1", "€5", "$5", "5 EUR", "5,500", "5..5", "5.5.5", "abc"]
 
     /// One place turns a draft's amount into a `Price`: free (nothing or zero) is no price at all.
     @Test func thePriceIsAbsentForAFreeGameAndCarriesTheCurrencyOtherwise() {
@@ -60,7 +60,7 @@ extension EventDraftTests {
     }
 
     /// Unreadable text holds the submit instead of making the game free or misreading the amount (a lenient parse
-    /// reads "5,50" as 550 in en_US).
+    /// reads "5,500" as 5500 in en_US).
     @Test(arguments: unreadablePrices)
     func aPriceTheParserCannotReadHoldsTheSubmit(text: String) {
         var draft = Self.makeValidDraft()

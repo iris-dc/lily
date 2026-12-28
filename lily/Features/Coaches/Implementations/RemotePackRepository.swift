@@ -19,8 +19,10 @@ final class RemotePackRepository: PackRepository {
         return try await send(call, failingWith: .bookingRequestFailed)
     }
 
-    /// The list comes as `{packs: [Pack]}` without a cursor. A backend that does not serve the path has no
-    /// packs for anyone: an empty list, so every screen that reads packs stands as it does without them.
+    /// The list comes as `{packs: [Pack]}` without a cursor: the one list of the coaches' routes under a key of
+    /// its own, where the others answer `{items: [...]}` (hence `PacksResponse` beside `Page`). A backend that does
+    /// not serve the path has no packs for anyone: an empty list, so every screen that reads packs stands as it
+    /// does without them.
     func packs(as role: BookingRole) async throws -> [SessionPack] {
         let query = [URLQueryItem(name: AppConfig.API.Query.role, value: role.wireName)]
         let list = APIRequest<PacksResponse>.get(AppConfig.API.Paths.myPacks, query: query)

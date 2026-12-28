@@ -80,6 +80,7 @@ final class LilySettingsTests: LilyUITestCase {
         XCTAssertTrue(labelled("1 group will be deleted").exists, "one is singular")
         XCTAssertTrue(labelled("Your messages will show as Deleted user.").exists, "the always-true sentence renders")
         XCTAssertFalse(labelled("organize will be cancelled").exists, "a zero count's line is dropped")
+        XCTAssertTrue(labelled("2 coaching sessions and requests will be cancelled").exists, "coaching has its line")
 
         app.buttons["delete-account-confirm"].tap()
         let dialogConfirm = app.buttons["Delete my account"]
@@ -125,8 +126,8 @@ final class LilySettingsTests: LilyUITestCase {
         XCTAssertFalse(app.staticTexts["Player"].exists, "the stored placeholder never shows on a flagged row")
     }
 
-    /// The privacy row pushes the policy in place (owner correction 2026-11-08); the first section renders without
-    /// a backend, and the served page's date line stays off the screen (owner decision 2026-11-08).
+    /// The privacy row pushes the policy in place; the first section renders without a backend, and the served
+    /// page's date line stays off the screen.
     @MainActor
     func testThePrivacyRowPushesThePolicyInApp() {
         tapSignInWithApple()
@@ -142,8 +143,8 @@ final class LilySettingsTests: LilyUITestCase {
                        "the date line stays on the served page alone")
     }
 
-    /// The terms row pushes the terms in place (owner decision 2026-11-08: agreement is by use, so the terms are
-    /// reading content like the privacy policy, with no version stamp and nothing to accept).
+    /// The terms row pushes the terms in place (agreement is by use, so the terms are reading content like the
+    /// privacy policy, with no version stamp and nothing to accept).
     @MainActor
     func testTheTermsRowPushesTheTermsInApp() {
         tapSignInWithApple()

@@ -11,10 +11,16 @@ struct DiskAttachmentCacheTests {
         .appending(path: "attachment-previews-\(UUID().uuidString)")
     private let clock = DateClock()
     private let logger = SpyLogger()
+    /// A URL cache of the test's own, never the process-wide one the app's sweep empties.
+    private let responses = URLCache(memoryCapacity: 1 << 20,
+                                     diskCapacity: 1 << 22,
+                                     directory: FileManager.default.temporaryDirectory
+                                         .appending(path: "attachment-responses-\(UUID().uuidString)"))
 
     private func makeCache(limitBytes: Int = 100) -> DiskAttachmentCache {
         DiskAttachmentCache(directory: directory,
                             previewDirectory: previewDirectory,
+                            responseCache: responses,
                             limitBytes: limitBytes,
                             logger: logger) { [clock] in clock.now }
     }
@@ -32,6 +38,23 @@ struct DiskAttachmentCacheTests {
         #expect(cache.fileURL(for: "a1", variant: .full) == full && cache.fileURL(for: "a1", variant: .thumbnail) == thumbnail)
         #expect(full != thumbnail && full.lastPathComponent == "a1" && thumbnail.lastPathComponent == "a1.thumb")
         #expect(try Data(contentsOf: full).count == 10 && cache.fileURL(for: "a2", variant: .full) == nil)
+    }
+
+    /// A build whose downloads ran on a default session left copies of them in the URL cache, keyed by their
+    /// links: they go with the session like the files.
+    @Test func theSessionsEndEmptiesTheURLCacheToo() async throws {
+        let url = try #require(URL(string: "https://bucket.example/chat/g1/a1/thumb?X-Amz-Signature=abc"))
+        let request = URLRequest(url: url)
+        let headers = ["Last-Modified": "Tue, 22 Dec 2026 10:00:00 GMT", "ETag": "\"a1\""]
+        let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers))
+        responses.storeCachedResponse(CachedURLResponse(response: response, data: bytes(64)), for: request)
+        await settle(until: { responses.cachedResponse(for: request) != nil })
+        let cache = makeCache()
+
+        await cache.sessionWillEnd()
+
+        await settle(until: { responses.cachedResponse(for: request) == nil })
+        #expect(responses.cachedResponse(for: request) == nil)
     }
 
     @Test func storingAgainReplacesTheFile() async throws {

@@ -229,6 +229,8 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   as before
   [`lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter`,
   `lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink(_:)`].
+- 2026-12-26. The task on Mine's versions awaits `viewModel.followStore()`
+  [`lily/Features/GroupChats/Views/GroupChatInfoView.swift:GroupChatInfoView`].
 
 ## Side Effects
 
@@ -297,3 +299,10 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   with the pool's answer held; `AppDependenciesGroupChatTests.openURLKeepsAnInviteLinkAndIgnoresAnythingElse`
   now reads the kept link once the check has answered. The view's two hand-overs are still reached by no
   test. The merge gate of 2026-12-18.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `EmptyStateView.inviteLinkFailed(retry:)` is the failed state of `JoinGroupChatSheet` and
+  `GroupChatInviteLinkSheet`: the same title, message, action and retry both drew before
+  [`lily/Features/GroupChats/Views/InviteLinkFailedState.swift:EmptyStateView.inviteLinkFailed(retry:)`].
+- Every `#Preview` of this directory stands inside `#if DEBUG` (`ci.sh lint`).

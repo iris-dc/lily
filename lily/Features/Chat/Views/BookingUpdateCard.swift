@@ -88,6 +88,7 @@ struct BookingUpdateControls: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let spot = AppConfig.Location.mockCenter
     let start = Date.now.addingTimeInterval(.day)
@@ -125,3 +126,4 @@ struct BookingUpdateControls: View {
         .padding()
     }
 }
+#endif

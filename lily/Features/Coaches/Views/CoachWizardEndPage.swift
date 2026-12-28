@@ -119,6 +119,7 @@ struct CoachWizardEndPage: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ContentScreen {
@@ -127,3 +128,4 @@ struct CoachWizardEndPage: View {
         }
     }
 }
+#endif

@@ -13,7 +13,7 @@ it, leaving it, removing a member and deleting it go through `GroupRepository`. 
 has: `GroupChatRepository` (create, candidates, add, rename over `/api/group-chats`), the compose sheet behind the
 Chats roots' compose button, and the info screen the chat's info button pushes, with its add-people and rename
 sheets. Roles are the owner (the creator) and members, nothing between. Data flows from `GroupChatRepository`
-through the four sheet and screen view models to the views; a created chat goes into `MyGroupsStore` and is opened
+through the four sheet and screen view models (six since the invite links, 2026-12-02: the link's and the join's joined them; counted again 2026-12-26) to the views; a created chat goes into `MyGroupsStore` and is opened
 on the Chats stack, and a chat the caller left or deleted is ended everywhere through `RoomEnding`
 (`lily/Core/Realtime/Interfaces`). Since 2026-12-02 a chat also has one invite link
 (`https://api.iskra.red/join#<token>`; written as `https://iskra.red/join#<token>` since 2026-12-13, with a
@@ -31,9 +31,9 @@ no file here reads a feature flag.
   `add(userIDs:to:)` (ids already in are skipped) and `rename(id:to:)` (owner only).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `GroupChatDraft` (the client id, the name, the picked people; `Issue`,
   `nameIssues(of:)`, `issues`, `isValid` against `AppConfig.Groups.nameLength` and `AppConfig.GroupChats.pickedRange`)
-  and the three request bodies `CreateGroupChatPayload`, `AddGroupChatMembersPayload`, `RenameGroupChatPayload`.
+  and the three request bodies `CreateGroupChatPayload`, `AddGroupChatMembersPayload`, `RenameGroupChatPayload` (since the invite links also `GroupChatInviteTokenPayload` and the answer `GroupChatInviteLinkAnswer`; counted again 2026-12-26).
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteGroupChatRepository` (the five
-  `/api/group-chats` routes, each failure restated through `AppError.inAGroupChat(fallback:)`),
+  `/api/group-chats` routes, nine since the invite links: the link, its reset, the preview and the join; counted again 2026-12-26, each failure restated through `AppError.inAGroupChat(fallback:)`),
   `MockGroupChatRepository` over the shared group mock with Laurel's refusals in its order, and
   `MockGroupChatFixtures` (the "Friday padel" chat and the one spelling of a chat's fixed shape).
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `PeoplePicker` (the candidates, the name search, the

@@ -50,6 +50,7 @@ struct ProviderGlyph: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ZStack {
         AuroraBackground()
@@ -61,3 +62,4 @@ struct ProviderGlyph: View {
         .padding()
     }
 }
+#endif

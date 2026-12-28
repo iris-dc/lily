@@ -19,18 +19,23 @@ nonisolated extension CoachOffer {
 }
 
 nonisolated extension Coach {
-    /// The name every surface shows: the localized "Deleted user" once the account behind the coach is gone.
-    var shownName: String { Tombstone.displayName(displayName, deleted: deleted) }
-
     /// What a session costs at least: "from €30" when the offers differ in price, the one price otherwise. A free
-    /// offer beside priced ones is named beside them ("Free · from €30"): "from Free" is no price.
+    /// offer beside priced ones is named beside them ("Free · from €30"): "from Free" is no price. Amounts are
+    /// compared within one currency only, so a coach who lists offers in two is given the lowest of each, in
+    /// the order the offers name them ("from 150 zł · €40").
     var priceLine: String? {
-        guard let cheapest = cheapestOffer else { return nil }
-        let priced = offers.filter { !$0.isFree }
-        guard let cheapestPriced = priced.min(by: { $0.priceAmount < $1.priceAmount }) else { return cheapest.priceText }
-        let hasDearerOffer = priced.contains { $0.priceAmount > cheapestPriced.priceAmount }
-        let pricedLine = hasDearerOffer ? AppBranding.Coaches.Find.from(cheapestPriced.priceText) : cheapestPriced.priceText
-        return cheapest.isFree ? cheapest.priceText + AppBranding.Events.captionSeparator + pricedLine : pricedLine
+        guard !offers.isEmpty else { return nil }
+        let priced = offers.compactMap(\.price).filter { !$0.isFree }
+        var lines = priced.count < offers.count ? [AppBranding.Events.free] : []
+        var currencies: [String] = []
+        for price in priced where !currencies.contains(price.currencyCode) { currencies.append(price.currencyCode) }
+        for currencyCode in currencies {
+            let prices = priced.filter { $0.currencyCode == currencyCode }
+            guard let cheapest = prices.min(by: { $0.amount < $1.amount }) else { continue }
+            let hasDearerOffer = prices.contains { $0.amount > cheapest.amount }
+            lines.append(hasDearerOffer ? AppBranding.Coaches.Find.from(cheapest.text) : cheapest.text)
+        }
+        return lines.joined(separator: AppBranding.Events.captionSeparator)
     }
 
     /// "Next free: Tue 18:00", in the device's zone: the weekday alone names a start inside the coming week, a later

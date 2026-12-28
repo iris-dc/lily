@@ -12,7 +12,7 @@ struct AppDependenciesInviteTests {
         #expect(remote.inviteRepository is RemoteInviteRepository)
         #expect(mocked.eventInviteRepository is MockEventInviteRepository)
         #expect(remote.eventInviteRepository is RemoteEventInviteRepository)
-        #expect(AppDependencies.makeMock().inviteRepository is MockInviteRepository)
+        #expect(makePreviewDependencies().inviteRepository is MockInviteRepository)
     }
 
     /// The event flow end to end: a participant of the joined sunset fixture invites someone from the shared pool.

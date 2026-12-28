@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The five items of a mock inbox, oldest first: Noor's invite into the Padel Open (the private tournament nothing else
 /// reaches), a game reminder for the first fixture event, a match reminder for the caller's scheduled table-tennis match,
 /// Noor's invite into Climbing Buddies (the private group nothing else reaches), then her invite into "Doubles, all
@@ -149,3 +150,4 @@ nonisolated enum MockInboxFixtures {
                          groupOwnershipTransferred: payload)
     }
 }
+#endif

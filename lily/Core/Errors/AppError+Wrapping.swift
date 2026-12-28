@@ -23,6 +23,13 @@ nonisolated extension AppError {
         if case .rateLimited = self { true } else { false }
     }
 
+    /// What the backend may answer to any write, whatever it writes: the caller's allowance used up, and a name
+    /// or a description it will not take (a link where none may stand, a name the service keeps for itself).
+    /// States the screen shows, never faults.
+    var isRefusalOfAnyWrite: Bool {
+        isRateLimit || self == .contentRejected
+    }
+
     /// The caller left mid-request (screen dismissed, task cancelled): not a failure, never shown.
     static func isCancellation(_ error: any Error) -> Bool {
         Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled

@@ -8,7 +8,15 @@ import XCTest
 /// 30 fps redraw kept the simulator's compositor at two fifths of a core on a Mac and starved the GitHub runner, which
 /// renders in software, into launch and snapshot timeouts.
 class LilyUITestCase: XCTestCase {
-    let app = XCUIApplication()
+    /// The app under test, launched by the first line that asks for it: a test that needs another mock scene names
+    /// its arguments first (`relaunch(appending:)`) and the app then starts once, in that scene.
+    var app: XCUIApplication {
+        if !isLaunched { launch() }
+        return application
+    }
+
+    private let application = XCUIApplication()
+    private var isLaunched = false
 
     /// What every launch passes; a relaunch that replaces the arguments starts from here.
     static let launchArguments = ["-reset-session", "-mock-location", "-mock-auth", "-mock-events", "-freeze-aurora",
@@ -16,8 +24,12 @@ class LilyUITestCase: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app.launchArguments = Self.launchArguments
-        app.launch()
+        application.launchArguments = Self.launchArguments
+    }
+
+    private func launch() {
+        isLaunched = true
+        application.launch()
     }
 
     /// Relaunches with one more argument, for a launch that needs another mock behaviour.
@@ -29,9 +41,15 @@ class LilyUITestCase: XCTestCase {
     /// Relaunches with more arguments, for a flag that takes a value (`-mock-user-id <sub>`).
     @MainActor
     func relaunch(appendingArguments arguments: [String]) {
-        app.terminate()
-        app.launchArguments += arguments
-        app.launch()
+        relaunch(withArguments: application.launchArguments + arguments)
+    }
+
+    /// Launches with exactly `arguments`: again when the app runs, for the first time when nothing has asked for it yet.
+    @MainActor
+    func relaunch(withArguments arguments: [String]) {
+        if isLaunched { application.terminate() }
+        application.launchArguments = arguments
+        launch()
     }
 
     /// Opens the Home tab and waits for its root.
@@ -189,15 +207,27 @@ class LilyUITestCase: XCTestCase {
         replaceText(in: field, with: text)
     }
 
+    /// How far inside a field's trailing edge the cursor is put. A field's capsule pads its text by 16 points
+    /// (`lilyField()`), and a tap on that padding focuses nothing: a share of the width lands there on a narrow
+    /// field (a match's score, 88 points wide).
+    private static let fieldEdgeInset: CGFloat = 24
+
     /// Puts the cursor at the end of the field's text, deletes it and types the replacement; the only way to replace a
-    /// field's text that does not depend on the edit menu.
+    /// field's text that does not depend on the edit menu. The focus arrives after the tap has returned, as in
+    /// `enter(_:into:)`: the typing waits for it, and a tap that did not take is repeated once.
     @MainActor
     func replaceText(in field: XCUIElement, with text: String) {
         XCTAssertTrue(field.waitForExistence(timeout: 5), "missing text field")
         let current = field.value as? String ?? ""
         // A text view's text ends on its last line: the middle of one that holds two is the gap between them.
-        let end = field.elementType == .textView ? CGVector(dx: 0.95, dy: 0.9) : CGVector(dx: 0.95, dy: 0.5)
-        field.coordinate(withNormalizedOffset: end).tap()
+        let line: CGFloat = field.elementType == .textView ? 0.9 : 0.5
+        let end = field.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: line))
+            .withOffset(CGVector(dx: -Self.fieldEdgeInset, dy: 0))
+        end.tap()
+        if !waitForKeyboardFocus(field) {
+            end.tap()
+            XCTAssertTrue(waitForKeyboardFocus(field), "the field must take the keyboard focus before its text is replaced")
+        }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
         field.typeText(text)
     }

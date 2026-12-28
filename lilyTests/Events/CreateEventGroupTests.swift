@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import lily
 
-/// Hosting a game in a group: the form's Group row follows the caller's groups, a sheet opened from a group is
-/// locked to it, and the group travels with the draft.
+/// Hosting a game in a group: the choice follows the groups the caller may host in, a wizard opened from a group
+/// is locked to it, and the group travels with the draft.
 @MainActor
 struct CreateEventGroupTests {
     private let kickers = SportGroup.fixture(id: "kickers", name: "Kreuzberg Kickers", role: .member)
@@ -11,7 +11,7 @@ struct CreateEventGroupTests {
     /// A member of a group whose members may not create games: never offered.
     private let runners = SportGroup.fixture(id: "runners", name: "Runners", membersCanCreateEvents: false, role: .member)
 
-    @Test func aFreshDraftHasNoGroupAndHidesTheRowForAUserWithoutGroups() async {
+    @Test func aFreshDraftHasNoGroupAndNothingToChoose() async {
         let harness = CreateEventHarness()
 
         await harness.viewModel.prepare()
@@ -19,21 +19,16 @@ struct CreateEventGroupTests {
         #expect(harness.viewModel.draft.group == nil)
         #expect(harness.viewModel.lockedGroup == nil)
         #expect(harness.viewModel.eligibleGroups.isEmpty)
-        #expect(!harness.viewModel.showsGroupRow)
-        #expect(!harness.viewModel.explainsNoEligibleGroups)
     }
 
-    /// In groups, but none lets a member host: the row stays, read-only, and the footer explains rather than the
-    /// choice vanishing without a word.
-    @Test func aMemberWhoMayNotHostAnywhereSeesTheRowWithTheReason() async {
+    /// In groups, but none lets a member host: there is nothing to choose from.
+    @Test func aMemberWhoMayNotHostAnywhereIsOfferedNoGroup() async {
         let harness = CreateEventHarness()
         await harness.loadGroups([runners])
 
         await harness.viewModel.prepare()
 
         #expect(harness.viewModel.eligibleGroups.isEmpty)
-        #expect(harness.viewModel.showsGroupRow)
-        #expect(harness.viewModel.explainsNoEligibleGroups)
     }
 
     /// The picker offers the groups the caller may host in, read from the store without a request of its own.
@@ -45,29 +40,15 @@ struct CreateEventGroupTests {
         await harness.viewModel.prepare()
 
         #expect(harness.viewModel.eligibleGroups == [kickers.ref, padel.ref])
-        #expect(harness.viewModel.showsGroupRow)
-        #expect(!harness.viewModel.explainsNoEligibleGroups)
         #expect(harness.viewModel.draft.group == nil, "the choice is the host's; nothing is preselected")
         #expect(harness.groupRepository.requestedScopes.count == requestsBefore)
     }
 
-    @Test func aLockedGroupIsStampedOnTheDraftAndShowsTheRow() async {
+    @Test func aLockedGroupIsStampedOnTheDraft() async {
         let harness = CreateEventHarness(lockedGroup: kickers.ref)
 
         #expect(harness.viewModel.lockedGroup == kickers.ref)
         #expect(harness.viewModel.draft.group == kickers.ref)
-        #expect(harness.viewModel.showsGroupRow, "the row shows the preset even before any group is loaded")
-    }
-
-    /// The preset is the group's own choice, so the footer never argues with it, whatever the caller's other groups allow.
-    @Test func aLockedGroupNeverExplainsMissingChoices() async {
-        let harness = CreateEventHarness(lockedGroup: kickers.ref)
-        await harness.loadGroups([runners])
-
-        await harness.viewModel.prepare()
-
-        #expect(harness.viewModel.showsGroupRow)
-        #expect(!harness.viewModel.explainsNoEligibleGroups)
     }
 
     @Test func theCreatedGameCarriesTheGroupAndTheLogNamesItsId() async throws {

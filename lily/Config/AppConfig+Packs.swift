@@ -21,6 +21,9 @@ nonisolated extension AppConfig.API {
     /// A path the backend does not serve. With a code the app knows, the thing asked for is not there; without
     /// one, the route itself is not, as on a backend that has no packs yet.
     static let notFoundStatus = 404
+    /// A path the backend serves for another method alone. A read answered so is of a route that is not there
+    /// yet, as the pending invites' on a backend that takes only the send on that path.
+    static let methodNotAllowedStatus = 405
 }
 
 nonisolated extension AppConfig.API.Paths {

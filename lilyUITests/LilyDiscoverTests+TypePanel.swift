@@ -1,8 +1,7 @@
 import XCTest
 
 /// Discover's type filter, the dropdown panel that scrolls. Identifiers mirror `AccessibilityIdentifiers`
-/// (`groupsTypeFilter`, `filterPanel`, `filterTypeAny`, `filterType(_:)`). A test in an extension is discovered
-/// only when `@objc`.
+/// (`groupsTypeFilter`, `filterPanel`, `filterTypeAny`, `filterType(_:)`).
 extension LilyDiscoverTests {
     /// A text size up, where the bubbles are larger: the panel is then taller than any phone, so its last sports
     /// start under the fold whatever the simulator.

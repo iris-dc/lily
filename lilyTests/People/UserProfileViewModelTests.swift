@@ -45,6 +45,33 @@ struct UserProfileViewModelTests {
         #expect(viewModel.displayName == "Marta K.")
     }
 
+    /// A row listed before its person deleted their account: the profile says the account is gone, with no popup,
+    /// nothing to retry and no message to send; a refusal the screen shows is a warning, never an error line.
+    @Test func aDeletedPersonsProfileIsGone() async {
+        users.profileResult = .failure(.userNotFound)
+        let viewModel = makeViewModel()
+        #expect(viewModel.canMessage)
+
+        await viewModel.load()
+
+        #expect(viewModel.state == .gone && viewModel.phase == .gone && !viewModel.canMessage)
+        #expect(harness.presentedError == nil)
+        #expect(harness.logs(.warning).mentioning("Profile u-2 is no longer there").count == 1 && harness.logs(.error).isEmpty)
+        await viewModel.message()
+        #expect(users.conversationRequests.isEmpty)
+    }
+
+    /// An account deleted while its profile was on screen: the next reload says so too.
+    @Test func aProfileThatGoesWhileShownIsGone() async {
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        users.profileResult = .failure(.userNotFound)
+
+        await viewModel.load()
+
+        #expect(viewModel.state == .gone && viewModel.profile == nil)
+    }
+
     @Test func aFailedLoadReachesThePopupAndOffersARetry() async {
         users.profileResult = .failure(.profileUnavailable)
         let viewModel = makeViewModel()
@@ -189,15 +216,6 @@ struct UserProfileViewModelTests {
         #expect(harness.presentedError == .conversationLimit)
         #expect(harness.store.groups.isEmpty && viewModel.openedConversation == nil)
         #expect(!harness.logs(.error).mentioning("conversation", "u-2", "\(AppError.conversationLimit)").isEmpty)
-    }
-
-    /// A `TERMS_REQUIRED` on the start reaches the popup like every groups write.
-    @Test func termsRequiredReachesThePopup() async {
-        users.conversationResult = .failure(.termsRequired)
-
-        await makeViewModel().message()
-
-        #expect(harness.presentedError == .termsRequired)
     }
 
     /// The starter opens one conversation at a time, so the profile needs no flag of its own.

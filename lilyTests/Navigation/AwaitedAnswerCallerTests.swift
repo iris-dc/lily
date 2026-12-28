@@ -179,6 +179,7 @@ struct AwaitedAnswerCallerTests {
 
             #expect(await opening.value == false, "\(name)")
             #expect(Shell(push.navigation) == left, "\(name): the tournament was opened for whoever comes next")
+            #expect(push.tournamentDetails.detail(id: "t1") == nil, "\(name): the detail was kept for whoever comes next")
         }
     }
 

@@ -28,4 +28,16 @@ struct RoomChatOpener {
         }
         return room
     }
+
+    /// Whether the room holds the caller, as the backend answers it: a public room without a membership and a
+    /// private room that is not there for them both say no. A read alone: nothing is placed in Mine. Where a
+    /// room is left and entered on its own (a tournament's, past registration), this is the one authority; Mine
+    /// is a bounded listing, so its silence proves nothing.
+    func isMember(ofRoom id: String) async throws -> Bool {
+        do {
+            return try await groupRepository.group(id: id).isMember
+        } catch AppError.groupNotFound {
+            return false
+        }
+    }
 }

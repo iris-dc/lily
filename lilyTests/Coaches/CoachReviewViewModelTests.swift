@@ -15,15 +15,16 @@ struct CoachReviewViewModelTests {
         harness.myBookings.apply(booking)
     }
 
-    private func makeViewModel(now: Date? = nil) -> CoachReviewViewModel {
+    private func makeViewModel(now: Date? = nil, in world: CoachHarness? = nil) -> CoachReviewViewModel {
+        let world = world ?? harness
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = CoachTime.berlin
         let format = SessionTimeFormat(locale: Locale(identifier: "en_GB"), calendar: calendar)
         return CoachReviewViewModel(booking: booking,
-                                    writer: harness.writer,
-                                    bookings: harness.myBookings,
+                                    writer: world.writer,
+                                    bookings: world.myBookings,
                                     format: format,
-                                    logger: harness.logger,
+                                    logger: world.logger,
                                     now: { now ?? booking.endsAt.addingTimeInterval(.hour) })
     }
 
@@ -122,5 +123,24 @@ struct CoachReviewViewModelTests {
         repository.lookupError = nil
         await viewModel.post()
         #expect(viewModel.isDone && repository.reviews.count == 2)
+    }
+
+    /// The caller's bookings never answered (the session's page was opened from a notice), so the store holds
+    /// no copy of the session: that says nothing of whether it can be reviewed, and a post that failed keeps
+    /// the sheet and what was typed.
+    @Test func aFailureWithNoCopyInTheStoreKeepsTheSheet() async {
+        let bare = CoachHarness()
+        bare.bookings.stored[booking.id] = booking
+        let viewModel = makeViewModel(in: bare)
+        viewModel.rate(5)
+        viewModel.text = "Great"
+        bare.bookings.writeError = AppError.network
+        bare.bookings.lookupError = AppError.network
+
+        await viewModel.post()
+
+        #expect(bare.myBookings.booking(id: booking.id) == nil && bare.errorCenter.current?.error == .network)
+        #expect(!viewModel.isDone && viewModel.text == "Great" && viewModel.canPost)
+        #expect(bare.logger.count(in: .coaches, at: .info, mentioning: "can no longer be reviewed") == 0)
     }
 }

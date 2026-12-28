@@ -61,14 +61,15 @@ struct RenewalDelayTests {
         #expect(makeDelay(expiry: 60, lastExpiry: 60, fresh: true).reason == .staleToken)
     }
 
-    @Test func secondsForAGoodTokenIsTheBoundAndResetsTheBackoff() {
+    /// A good token says nothing about the connection lasting: the backoff stays where the losses put it.
+    @Test func secondsForAGoodTokenIsTheBoundAndLeavesTheBackoffAlone() {
         var backoff = Backoff(table: [1, 2, 4], jitter: 0)
         _ = backoff.next(random: { _ in 0 })
         _ = backoff.next(random: { _ in 0 })
         let delay = makeDelay(expiry: 3600)
         let seconds = delay.seconds(backingOff: &backoff, random: { _ in 0 })
         #expect(seconds == delay.bound)
-        #expect(backoff.attempt == 0)
+        #expect(backoff.attempt == 2)
     }
 
     @Test func secondsForAStaleTokenNeverFallsBeforeTheBound() {

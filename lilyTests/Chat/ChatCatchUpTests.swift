@@ -149,7 +149,7 @@ struct ChatCatchUpTests {
                                         maxConcurrent: 2)
         #expect(repository.newerRequests.isEmpty, "nothing moved past the watermark")
 
-        await catchUp.catchUpRooms(["g1", "g2"], maxConcurrent: 2)
+        await catchUp.catchUpRooms(["g1", "g2"], openRoomID: nil, maxConcurrent: 2)
 
         // Two rooms run concurrently, so the requests may land in either order.
         #expect(repository.newerRequests.map { "\($0.groupID)/\($0.after)" }.sorted() == ["g1/m9", "g2/m9"])

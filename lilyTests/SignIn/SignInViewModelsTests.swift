@@ -191,6 +191,7 @@ struct EmailSignInViewModelTests {
         viewModel.cancel()
         harness.auth.releaseRequests()
         await task?.value
+        await harness.theRequestsEnd()
 
         #expect(harness.controller.state == .signedOut)
         #expect(harness.errorCenter.current == nil)
@@ -210,6 +211,7 @@ struct EmailSignInViewModelTests {
         viewModel.cancel()
         harness.auth.releaseRequests()
         await task?.value
+        await harness.theRequestsEnd()
 
         #expect(harness.controller.state == .signedOut)
         #expect(harness.auth.signInProviders.isEmpty)
@@ -248,6 +250,7 @@ struct SignInViewModelTests {
         viewModel.cancel()
         harness.auth.releaseRequests()
         await task?.value
+        await harness.theRequestsEnd()
 
         #expect(harness.controller.state == .signedOut)
         #expect(harness.controller.authenticatingProvider == nil)

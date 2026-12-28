@@ -1,7 +1,8 @@
 import Foundation
 
-/// What the mock auth service knows beyond its launch arguments, so the password reset, its dead ends and an address
-/// that has an account can be walked without a pool. All of it works under every mock behaviour but `-mock-auth-fail`.
+/// What the mock auth service knows beyond its launch arguments, so the password reset, its dead ends, an address
+/// that has an account and one whose account is switched off can be walked without a pool. All of it works under
+/// every mock behaviour but `-mock-auth-fail`.
 nonisolated extension AppConfig.Auth {
     /// The code the mock's password reset refuses as expired; `mockConfirmationCode` is the one it takes.
     static let mockExpiredCode = "000000"
@@ -13,4 +14,7 @@ nonisolated extension AppConfig.Auth {
     static let mockStall: Duration = .seconds(120)
     /// An address whose account is confirmed: a sign-up for it is refused as taken.
     static let mockTakenEmail = "taken@\(mockEmailDomain)"
+    /// An address whose account the pool holds switched off: its sign-in and its reset are refused as that,
+    /// whatever the password.
+    static let mockDisabledEmail = "suspended@\(mockEmailDomain)"
 }

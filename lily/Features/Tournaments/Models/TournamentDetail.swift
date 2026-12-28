@@ -110,6 +110,18 @@ nonisolated struct TournamentDetail: Identifiable, Hashable, Codable, Sendable {
         return settled.replacing(tournament: settled.tournament.completing(winnerEntryId: champion, at: date))
     }
 
+    /// A result put in place of one that stood, as the backend's transaction corrects it: the match swapped in, the
+    /// table recomputed, another winner standing in the next match of a bracket, and a tournament that is over given
+    /// the winner its results now name. Whether the next match may still take another side is the repositories' check.
+    func correcting(_ match: TournamentMatch, at date: Date) -> TournamentDetail {
+        guard matches.contains(where: { $0.id == match.id }) else { return self }
+        let advanced = advancing(match, in: replacing(match: match).matches)
+        let corrected = replacing(matches: advanced, standings: table(for: advanced))
+        guard tournament.status == .completed, let champion = corrected.champion,
+              champion != tournament.winnerEntryId else { return corrected }
+        return corrected.replacing(tournament: tournament.recrowning(winnerEntryId: champion, at: date))
+    }
+
     /// A decided match's winner stands in the next match of a bracket; a round robin's matches feed none.
     private func advancing(_ match: TournamentMatch, in matches: [TournamentMatch]) -> [TournamentMatch] {
         guard match.isDecided, let winner = match.winnerEntryId, let nextID = match.nextMatchId,

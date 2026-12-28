@@ -238,6 +238,7 @@ struct EmailSignInView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var detent: PresentationDetent = .medium
     let dependencies = AppDependencies.makeMock()
@@ -245,3 +246,4 @@ struct EmailSignInView: View {
         EmailSignInView(session: dependencies.sessionController, language: .english, detent: $detent)
     }
 }
+#endif

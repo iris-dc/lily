@@ -8,15 +8,11 @@ import SwiftUI
 struct DeleteAccountScreen: View {
     @State private var viewModel: DeleteAccountViewModel
     @State private var isConfirming = false
-    /// For a Premium member: opens the store's page. Apple bills the subscription and a deleted account does not
-    /// end it, so the page says so before the confirm; `nil` for anyone else.
-    private let onManageSubscription: (() async -> Void)?
 
     private typealias Copy = AppBranding.DeleteAccount
 
-    init(viewModel: DeleteAccountViewModel, onManageSubscription: (() async -> Void)? = nil) {
+    init(viewModel: DeleteAccountViewModel) {
         _viewModel = State(initialValue: viewModel)
-        self.onManageSubscription = onManageSubscription
     }
 
     var body: some View {
@@ -62,8 +58,8 @@ struct DeleteAccountScreen: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     consequenceList
                     footnotes
-                    if let onManageSubscription {
-                        DeletionPremiumNote(onManage: onManageSubscription)
+                    if viewModel.subscriptionWarning != .none {
+                        DeletionPremiumNote(billing: viewModel.subscriptionWarning) { await viewModel.manageSubscription() }
                     }
                 }
                 .arrivalFade(on: viewModel.summaryRows.isEmpty)
@@ -118,6 +114,8 @@ struct DeleteAccountScreen: View {
         case .eventsCancelled: DesignTokens.Symbols.deletionEventsCancelled
         case .entriesWithdrawn: DesignTokens.Symbols.deletionEntriesWithdrawn
         case .tournamentsCancelled: DesignTokens.Symbols.deletionTournamentsCancelled
+        case .bookingsCancelled: DesignTokens.Symbols.deletionBookingsCancelled
+        case .packsClosed: DesignTokens.Symbols.deletionPacksClosed
         case .messages: DesignTokens.Symbols.deletionMessages
         }
     }
@@ -150,9 +148,11 @@ struct DeleteAccountScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())
     }
 }
+#endif

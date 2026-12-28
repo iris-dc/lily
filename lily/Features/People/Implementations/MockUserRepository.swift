@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Profiles from the other mocks' rosters, for previews, UI tests and `-mock-events` runs: a person is whoever any
 /// roster or the coaches fixtures name, their bio a fixture line (the caller's own is the profile mock's), the groups
 /// in common the caller's communities whose roster names them (a conversation with the person is no group in
@@ -109,3 +110,4 @@ final class MockUserRepository: UserRepository {
         Array(items.sorted { $0[keyPath: startsAt] > $1[keyPath: startsAt] }.prefix(AppConfig.People.maxSharedHistory))
     }
 }
+#endif

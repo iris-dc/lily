@@ -16,9 +16,10 @@ struct SessionControllerLostResetTests {
         await harness.controller.confirmPasswordReset(email: email, code: "123456", newPassword: newPassword)
     }
 
-    /// No answer, a code the pool calls expired (what a request that landed and was repeated is told), a failure
-    /// that cannot be read: the password may be set. The sign-in with it ends the earlier sessions on the way.
-    @Test(arguments: [CognitoClientError.network, .codeExpired, .other("unreadable")])
+    /// No answer, a code the pool calls expired (what a request that landed and was repeated is told), a limit
+    /// (which can turn away the repeat of a request that landed), a failure that cannot be read: the password
+    /// may be set. The sign-in with it ends the earlier sessions on the way.
+    @Test(arguments: [CognitoClientError.network, .codeExpired, .limitExceeded, .other("unreadable")])
     func aSignInAfterAResetOfUnknownOutcomeEndsTheEarlierSessions(failure: CognitoClientError) async {
         let harness = PoolSessionHarness()
         harness.client.confirmResetError = failure
@@ -34,9 +35,9 @@ struct SessionControllerLostResetTests {
         #expect(harness.store.owedSignOuts.isEmpty)
     }
 
-    /// A code that did not match, a password or a parameter the pool refused, a limit: nothing was set, nothing
-    /// is owed, and the next sign-in is plain.
-    @Test(arguments: [CognitoClientError.codeMismatch, .userNotFound, .invalidPassword, .invalidParameter, .limitExceeded])
+    /// A code that did not match, a password or a parameter the pool refused: what was typed decides those, so
+    /// nothing was set, nothing is owed, and the next sign-in is plain.
+    @Test(arguments: [CognitoClientError.codeMismatch, .userNotFound, .invalidPassword, .invalidParameter])
     func aResetThePoolRefusedOutrightLeavesNoDebt(refusal: CognitoClientError) async {
         let harness = PoolSessionHarness()
         harness.client.confirmResetError = refusal
@@ -63,6 +64,23 @@ struct SessionControllerLostResetTests {
         #expect(await reset(harness) == .failed)
 
         #expect(harness.store.owedSignOuts == older, "the older debt, with the date it began")
+    }
+
+    /// A refused reset writes one account's key: what another account owes, and since when, is not its to touch.
+    @Test func aRefusedResetOfOneAccountLeavesAnotherAccountsDebt() async {
+        let harness = PoolSessionHarness()
+        let other = "someone.else@example.com"
+        harness.client.confirmResetError = .network
+        _ = await harness.controller.confirmPasswordReset(email: other, code: "123456", newPassword: newPassword)
+        let owedByTheOther = harness.store.owedSignOuts
+        #expect(owedByTheOther.count == 1)
+        harness.errorCenter.dismiss()
+        harness.clock.advance(by: .hour)
+        harness.client.confirmResetError = .codeMismatch
+
+        #expect(await reset(harness) == .failed)
+
+        #expect(harness.store.owedSignOuts == owedByTheOther, "the other account's debt, with the date it began")
     }
 
     /// The debt is on the device before the request leaves, so a process killed while it is out still owes;

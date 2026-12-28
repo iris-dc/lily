@@ -69,6 +69,7 @@ final class NewGroupChatViewModel {
                           logger: logger,
                           tryAgainDelay: tryAgainDelay,
                           report: { errorCenter.report($0) },
+                          isExpected: { $0 == .groupChatLimit || $0 == .overtaken(.personOutOfReach) },
                           leavesOutcomeUnknown: Self.leavesOutcomeUnknown,
                           notFound: .groupNotFound,
                           lookup: { try await groups.group(id: $0) },
@@ -77,7 +78,7 @@ final class NewGroupChatViewModel {
                          logger: logger,
                          tryAgainDelay: tryAgainDelay,
                          report: { errorCenter.report($0) },
-                         isExpected: { $0 == .groupChatFull || $0 == .userNotFound })
+                         isExpected: { $0 == .groupChatFull || $0 == .overtaken(.personOutOfReach) })
     }
 
     var draft: GroupChatDraft {
@@ -149,7 +150,7 @@ final class NewGroupChatViewModel {
         do {
             return try await repository.create(draft)
         } catch let error as AppError {
-            if error == .userNotFound { namesUnknownPerson = true }
+            if error == .overtaken(.personOutOfReach) { namesUnknownPerson = true }
             if Self.leavesOutcomeUnknown(error), !unsettled.contains(Asked(draft)) { unsettled.append(Asked(draft)) }
             throw error
         }
@@ -158,9 +159,9 @@ final class NewGroupChatViewModel {
     private func add(_ userIDs: [String], to chatID: String) async throws -> SportGroup {
         do {
             return try await repository.add(userIDs: userIDs, to: chatID)
-        } catch AppError.userNotFound {
+        } catch AppError.overtaken(.personOutOfReach) {
             namesUnknownPerson = true
-            throw AppError.userNotFound
+            throw AppError.overtaken(.personOutOfReach)
         }
     }
 

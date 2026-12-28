@@ -50,6 +50,36 @@ struct DiscoverGroupsMidSearchTests {
         #expect(harness.repository.requestedCursors.count == 2, "the page predates the caller")
     }
 
+    /// A name typed while the first browse is out. The browse's answer is recorded as what it was asked for, a
+    /// browse, and earns no search of its own for the half-typed name: the name is searched once, after its
+    /// debounce.
+    @Test func aNameTypedMidBrowseIsSearchedOnceAfterItsDebounce() async {
+        let debounce = HeldSleep()
+        harness.location.result = AppConfig.Location.mockCenter
+        harness.repository.result = .success([.fixture(id: "a")])
+        harness.repository.holdsRequests = true
+        let viewModel = harness.makeDiscoverGroupsViewModel(sleep: { [debounce] in try await debounce.sleep(for: $0) })
+        await viewModel.loadUserLocation()
+        let appearance = Task { await viewModel.loadIfStale() }
+        await settle(until: { harness.repository.requestedScopes.count == 1 })
+
+        viewModel.query = "be"
+        await settle(until: { debounce.held == [AppConfig.Groups.searchDebounce] })
+        harness.repository.releaseRequests()
+        await appearance.value
+
+        #expect(harness.repository.requestedScopes == [.discover(query: nil, type: nil)],
+                "the browse's answer starts no search for the half-typed name")
+        #expect(harness.recorder.interactions.map(\.hasQuery) == [false], "counted as the browse it was")
+        #expect(harness.logs(.info).mentioning("Discover loaded 1 groups (query: false, type: any)").count == 1)
+
+        debounce.release()
+        await settle(until: { harness.repository.requestedScopes.count == 2 })
+        await settle(until: { harness.recorder.interactions.count == 2 })
+        #expect(harness.repository.requestedScopes.last == .discover(query: "be", type: nil))
+        #expect(harness.recorder.interactions.map(\.hasQuery) == [false, true])
+    }
+
     /// A page that failed reaches the popup and changes nothing on screen: the groups stay, and the cursor is kept so
     /// another try asks for the same page.
     @Test func aFailedPageReachesThePopupAndKeepsTheCursor() async {

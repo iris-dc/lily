@@ -7,6 +7,10 @@ protocol TournamentDetailCache: AnyObject {
     func detail(id: String) -> TournamentDetail?
     func store(_ detail: TournamentDetail)
     func remove(id: String)
+    /// The caller is out of a private group: its private tournaments are no longer there for them and leave the
+    /// cache. Answers their ids, whose rooms go with them.
+    @discardableResult
+    func removePrivate(hostedIn groupID: String) -> [String]
 }
 
 /// Fetches ahead the details a list's tournaments will open on, into `TournamentDetailCache`. Returns at once: the

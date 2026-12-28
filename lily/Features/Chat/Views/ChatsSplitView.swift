@@ -7,9 +7,10 @@ import SwiftUI
 struct ChatsSplitView: View {
     let dependencies: AppDependencies
 
-    /// False once the selected room left Mine (left, deleted, a conversation cleared); the inbox is always available.
+    /// False once the caller is out of the selected room (left, deleted, a conversation cleared). A room an answer
+    /// merely stopped listing (a game's room past the backend's window) stays; the inbox is always available.
     private var selectionIsAvailable: Bool {
-        dependencies.navigation.selectedConversation?.isAvailable(in: dependencies.myGroups.groups) ?? true
+        dependencies.navigation.selectedConversation?.isAvailable(in: dependencies.myGroups.heldRooms) ?? true
     }
 
     var body: some View {
@@ -35,13 +36,14 @@ struct ChatsSplitView: View {
                 ConversationDetail(selection: navigation.selectedConversation, dependencies: dependencies)
                     .conversationDestinations(dependencies: dependencies)
             }
+            .pushesByValue(onto: $navigation.chatPath)
         }
         .navigationSplitViewStyle(.balanced)
         .conversationLoads(dependencies: dependencies)
         // The detail falls back to the empty state by itself, but the selection must go too, or the room would come
         // back into the detail the moment Mine lists it again (a cleared conversation the other side writes to).
-        // `initial`, because the room may have left while the tab was compact (a Split View third) and no split view
-        // was watching.
+        // `initial`, because the caller may have left the room while the tab was compact (a Split View third) and
+        // no split view was watching.
         .onChange(of: selectionIsAvailable, initial: true) {
             if !selectionIsAvailable { navigation.selectedConversation = nil }
         }
@@ -62,7 +64,7 @@ private struct ConversationDetail: View {
             InboxView(viewModel: dependencies.makeInboxViewModel())
                 .id(ConversationSelection.inbox)
         case .room(let id):
-            if let group = dependencies.myGroups.groups.first(where: { $0.id == id }) {
+            if let group = dependencies.myGroups.heldRoom(id: id) {
                 ChatView(viewModel: dependencies.makeChatViewModel(for: group), dependencies: dependencies)
                     .id(id)
             } else {
@@ -85,6 +87,8 @@ private struct ConversationDetail: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ChatsSplitView(dependencies: .makeMock())
 }
+#endif

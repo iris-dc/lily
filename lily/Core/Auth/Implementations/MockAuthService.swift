@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 
+#if DEBUG
 nonisolated enum MockAuthBehavior: Equatable, Sendable {
     case succeed
     case fail(AppError)
@@ -9,8 +10,9 @@ nonisolated enum MockAuthBehavior: Equatable, Sendable {
 }
 
 /// Stand-in for Cognito. Simulates latency and persists a fake session the way Amplify keeps tokens. It keeps the
-/// pool's rules for a sign-up that waits for its code, for a password reset and for an address that has an account
-/// (`AppConfig.Auth.mockTakenEmail`), in memory for the process, so they can be walked without a pool.
+/// pool's rules for a sign-up that waits for its code, for a password reset, for an address that has an account
+/// (`AppConfig.Auth.mockTakenEmail`) and for one whose account is switched off (`mockDisabledEmail`), in memory
+/// for the process, so they can be walked without a pool.
 final class MockAuthService: AuthService {
     private let behavior: MockAuthBehavior
     private let delay: Duration
@@ -38,15 +40,23 @@ final class MockAuthService: AuthService {
         self.sleep = sleep
     }
 
+    /// A sign-out that failed left its marker: the mock has no session to end, so the marker goes here.
     func restoreSession() async throws -> AuthSession? {
-        if case .signedIn(let session) = store.load() { return session }
-        return nil
+        switch store.load() {
+        case .signedIn(let session): return session
+        case .signingOut:
+            store.clear()
+            return nil
+        case .guest, nil: return nil
+        }
     }
 
-    /// The right password of an account that never entered its code is told so, a wrong one is only wrong.
+    /// The right password of an account that never entered its code is told so, a wrong one is only wrong; an
+    /// account switched off is refused before its password is looked at.
     func signIn(with provider: AuthProvider) async throws -> AuthSession {
         try await simulateNetwork()
         if case .email(let credentials) = provider {
+            if isSwitchedOff(credentials.email) { throw AppError.recovery(.accountDisabled) }
             guard accepts(credentials) else { throw AppError.invalidCredentials }
             if awaitingConfirmation.contains(Self.key(credentials.email)) { throw AppError.emailNotConfirmed }
         }
@@ -85,9 +95,10 @@ final class MockAuthService: AuthService {
     }
 
     /// Any address is answered as sent, like the pool: it tells nobody which addresses have an account. A code
-    /// goes out only to a confirmed one.
+    /// goes out only to a confirmed one, and an account switched off is refused as that.
     func resetPassword(email: String) async throws {
         try await simulateNetwork()
+        if isSwitchedOff(email) { throw AppError.recovery(.accountDisabled) }
         let address = Self.key(email)
         if !awaitingConfirmation.contains(address) { resetCodesOut.insert(address) }
     }
@@ -107,9 +118,12 @@ final class MockAuthService: AuthService {
         passwords[address] = newPassword
     }
 
+    /// As the real service: a marker first, removed only while it still stands, so a guest choice or a sign-in
+    /// made while the sign-out is out is what the next launch reads.
     func signOut(_ ending: SessionEnding) async throws {
+        store.save(.signingOut)
         try await simulateNetwork()
-        store.clear()
+        if store.load() == .signingOut { store.clear() }
     }
 
     private func simulateNetwork() async throws {
@@ -143,8 +157,13 @@ final class MockAuthService: AuthService {
         return isTaken(email) || (passwords[address] != nil && !awaitingConfirmation.contains(address))
     }
 
+    /// An account switched off still holds its address.
     private func isTaken(_ email: String) -> Bool {
-        Self.key(email) == AppConfig.Auth.mockTakenEmail
+        Self.key(email) == AppConfig.Auth.mockTakenEmail || isSwitchedOff(email)
+    }
+
+    private func isSwitchedOff(_ email: String) -> Bool {
+        Self.key(email) == AppConfig.Auth.mockDisabledEmail
     }
 
     /// The pool reads an address whatever its case.
@@ -178,6 +197,7 @@ nonisolated enum MockUsers {
     /// User ids end up in log lines, so they must never embed the email itself.
     private static func opaqueID(for email: String) -> String {
         let digest = SHA256.hash(data: Data(email.lowercased().utf8))
-        return digest.prefix(AppConfig.Auth.mockUserIDDigestBytes).map { String(format: "%02x", $0) }.joined()
+        return digest.prefix(AppConfig.Auth.mockUserIDDigestBytes).hexString
     }
 }
+#endif

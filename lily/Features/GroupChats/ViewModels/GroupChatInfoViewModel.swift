@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// A group chat's info screen. The chat is a group on the wire, so reading it, leaving, deleting and keeping Mine in
-/// step are the group detail's (`detail`); this adds what only a chat has: which of its actions the caller is
-/// offered, and ending the room everywhere, an open chat included, the moment the caller is out of it.
+/// A group chat's info screen. The chat is a group on the wire, so reading it, leaving, deleting, keeping Mine in
+/// step and ending the room everywhere once the caller is out of it are the group detail's (`detail`); this adds
+/// what only a chat has: which of its actions the caller is offered, and closing the screen with the chat.
 @Observable
 final class GroupChatInfoViewModel {
     let detail: GroupDetailViewModel
@@ -33,12 +33,12 @@ final class GroupChatInfoViewModel {
 
     func leave() async {
         await detail.leave()
-        endIfOut()
+        closeIfOut()
     }
 
     func delete() async {
         await detail.delete()
-        endIfOut()
+        closeIfOut()
     }
 
     /// The chat as a sheet or the roster just changed it (people added, a rename, a removal). An answer that arrives
@@ -48,19 +48,18 @@ final class GroupChatInfoViewModel {
         detail.accept(updated)
     }
 
-    /// Mine moved under the open screen: the chat follows it, and a chat the caller ended from a screen pushed over
-    /// this one closes this one too.
-    func refreshFromStore() {
-        detail.refreshFromStore()
+    /// Mine moved under the open screen: the chat follows it (read again when Mine dropped it), and a chat the
+    /// caller ended from a screen pushed over this one, or was taken out of, closes this one too.
+    func followStore() async {
+        await detail.followStore()
         if rooms.hasEndedLocally(chat.id) { hasEnded = true }
     }
 
-    /// Once the write settled with the caller out (the answered chat carries no membership, or it is gone): the room
-    /// leaves Mine, the cache and the subscriptions at once and the chat under this screen closes on its way back,
-    /// with or without a connection to echo it. An answer dropped for a previous caller settles nothing.
-    private func endIfOut() {
+    /// Once the write settled with the caller out (the answered chat carries no membership, or it is gone), the
+    /// detail has ended the room everywhere and this screen closes. An answer dropped for a previous caller
+    /// settles nothing.
+    private func closeIfOut() {
         guard !hasEnded, detail.isGone || !chat.isMember else { return }
         hasEnded = true
-        rooms.endRoomLocally(chat.id, reason: "left or deleted on this device")
     }
 }

@@ -251,6 +251,7 @@ extension CoachOfferEditorPage {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         CoachOfferEditorPage(draft: CoachOfferDraft(currencyCode: "EUR"),
@@ -261,3 +262,4 @@ extension CoachOfferEditorPage {
                              delete: { true })
     }
 }
+#endif

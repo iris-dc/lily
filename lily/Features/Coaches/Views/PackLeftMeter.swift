@@ -12,6 +12,7 @@ struct PackLeftMeter: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -21,3 +22,4 @@ struct PackLeftMeter: View {
         }
     }
 }
+#endif

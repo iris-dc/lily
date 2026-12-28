@@ -107,8 +107,11 @@ root's `listSnapshots`), registered as a `SessionObserver`, told of sign-ins by 
   caches, a format sweep, `-reset-session`), and the account is then not asked. The root of a mock run keeps no
   snapshots (`NoOpListSnapshotStore`), so there only a registration on the landing raises the page
   `[lily/Features/Interests/State/InterestsPrompt.swift:isPending]`,
-  `[lily/Features/Interests/State/InterestsPrompt.swift:setPending]`,
-  `[lily/Features/Interests/State/InterestsPrompt.swift:pendingKey]`,
+  `[lily/Features/Interests/State/InterestsPrompt.swift:setPending]` (gone by 2026-12-26: the flag is
+  `PendingEntryFlag` of `Core/Changes`, kept with the snapshots, read as `pending.isPending(_:)` and written by
+  `pending.set(_:for:)`),
+  `[lily/Features/Interests/State/InterestsPrompt.swift:pendingKey]` (gone by 2026-12-26: `PendingEntryFlag` names its
+  list, `AppConfig.Interests.pendingSnapshot`),
   `[lily/Config/AppConfig+Interests.swift:pendingSnapshot]`,
   `[lily/App/AppDependencies+Shell.swift:makeListSnapshotStore]`.
 
@@ -125,7 +128,9 @@ root's `listSnapshots`), registered as a `SessionObserver`, told of sign-ins by 
   as `interests-pending.<userID>.json`): one read in `init` when a user is signed in; true saved on a new account's
   sign-in; false saved when `init`, the flag set, or the check finds an answer in the profile, and on a `settle()`
   that closed the page while a user is signed in `[lily/Features/Interests/State/InterestsPrompt.swift:isPending]`,
-  `[lily/Features/Interests/State/InterestsPrompt.swift:setPending]`.
+  `[lily/Features/Interests/State/InterestsPrompt.swift:setPending]` (gone by 2026-12-26: the flag is
+  `PendingEntryFlag` of `Core/Changes`, kept with the snapshots, read as `pending.isPending(_:)` and written by
+  `pending.set(_:for:)`).
 - Logging, ids only: `.auth` info "Interests not asked yet of user <id>, registered on this device; asking at
   launch" when `init` raises the page; `.auth` info "User <id> registered inside the app; the next launch asks the
   interests" for a new account's sign-in inside the shell; `.auth` info "Interests never answered by user <id>, who
@@ -155,3 +160,6 @@ root's `listSnapshots`), registered as a `SessionObserver`, told of sign-ins by 
 - Run: `./scripts/ci.sh ui` (`LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
   `testSkippingTheInterestsPageLeavesThemToProfile` register through the email form;
   `testAnAccountThatExistedIsNotAskedItsInterests` signs in under `-mock-interests` and lands in the shell).
+
+- **2026-12-26, the low bucket (T3).** `InterestsPrompt` keeps "registered here, not asked yet" through
+  `PendingEntryFlag` (`lily/Core/Changes/PendingEntryFlag.swift`); nothing it does changed.

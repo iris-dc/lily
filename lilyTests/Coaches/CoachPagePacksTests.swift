@@ -20,7 +20,16 @@ struct CoachPagePacksTests {
                            changes: ChangeTracker(),
                            errorCenter: ErrorCenter(logger: logger),
                            recorder: SpyInteractionRecorder(),
-                           logger: logger)
+                           logger: logger,
+                           geocoder: MockGeocodingService())
+    }
+
+    /// A guest's ask is logged by the model, where a test reaches it, in what was asked for and no more.
+    @Test(arguments: [CoachGuestAsk.bookSession, .message, .pack])
+    func aGuestsAskIsLoggedByWhatWasAskedFor(ask: CoachGuestAsk) {
+        makeViewModel(.fixture()).noteGuestAsk(ask)
+
+        #expect(logger.count(in: .auth, at: .info, mentioning: "Guest asked to", ask.rawValue, "showing sign-in") == 1)
     }
 
     /// A pack is asked of whom a session is, by the same people: a signed-in caller gets the sheet, a guest
@@ -38,9 +47,8 @@ struct CoachPagePacksTests {
 
         identity.currentUserID = TestFixtures.user.id
         #expect(makeViewModel(Coach.fixture(offers: [lesson], listed: false)).packs == .none, "a coach who paused takes none")
-        #expect(makeViewModel(Coach.fixture(deleted: true, offers: [lesson])).packs == .none)
         #expect(listed.takesBookings, "one rule for the page, the sheet and a pack's card")
-        #expect(!Coach.fixture(listed: false).takesBookings && !Coach.fixture(deleted: true).takesBookings)
+        #expect(!Coach.fixture(listed: false).takesBookings)
     }
 
     /// The page reads the coach again after a refused request (`OFFER_CHANGED` tells the lists): the coach as

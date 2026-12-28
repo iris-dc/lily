@@ -9,7 +9,7 @@ struct AppDependenciesPremiumTests {
         let mocked = AppDependencies.makeDefault(arguments: [AppConfig.LaunchArguments.mockEvents], defaults: makeTestDefaults())
         #expect(mocked.premiumWiring.repository is MockPremiumRepository)
         #expect(mocked.premiumWiring.purchaser is MockPremiumPurchaser)
-        #expect(AppDependencies.makeMock().premiumWiring.purchaser is MockPremiumPurchaser)
+        #expect(makePreviewDependencies().premiumWiring.purchaser is MockPremiumPurchaser)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.premiumWiring.repository is RemotePremiumRepository)
@@ -58,7 +58,9 @@ struct AppDependenciesPremiumTests {
     /// Profile's card and the delete page's note: the offer for someone who is no member, the store's page for one.
     @Test func aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer() async throws {
         let dependencies = await makeSignedInMockDependencies()
-        #expect(dependencies.premiumDeletionNote == nil, "no note for someone with no subscription")
+        let deletion = dependencies.makeDeleteAccountViewModel()
+        await deletion.prepare()
+        #expect(deletion.subscriptionWarning == .none, "no note for someone the backend says has no subscription")
 
         await dependencies.openPremiumFromProfile()
         #expect(dependencies.navigation.premiumOffer == .profile)
@@ -68,7 +70,7 @@ struct AppDependenciesPremiumTests {
         _ = try await store.buy(try #require(try await store.plans().first))
         await dependencies.openPremiumFromProfile()
         #expect(dependencies.navigation.premiumOffer == nil, "a member manages the subscription with the store")
-        #expect(dependencies.premiumDeletionNote != nil)
+        #expect(deletion.subscriptionWarning == .subscribed, "the delete page reads the root's own store")
     }
 
     @Test func premiumIsSwitchedOffInARelease() {

@@ -11,11 +11,23 @@ struct AppDependenciesCoachTests {
         let world = mocked.coachRepository as? MockCoachRepository
         #expect(world != nil && mocked.myCoachRepository as? MockCoachRepository === world)
         #expect(mocked.bookingRepository as? MockCoachRepository === world, "one instance behind the three boundaries")
-        #expect(AppDependencies.makeMock().coachRepository is MockCoachRepository)
+        #expect(makePreviewDependencies().coachRepository is MockCoachRepository)
 
         let remote = AppDependencies.makeDefault(arguments: [], defaults: makeTestDefaults())
         #expect(remote.coachRepository is RemoteCoachRepository && remote.myCoachRepository is RemoteMyCoachRepository)
         #expect(remote.bookingRepository is RemoteBookingRepository)
+    }
+
+    /// What goes up in the become-a-coach flow is the caller's: a session that ends under the open flow takes
+    /// the pictures along, whether or not the flow's cover reports a dismissal.
+    @Test func aSessionThatEndsUnderTheFlowTakesItsPicturesAlong() async {
+        let dependencies = await makeSignedInMockDependencies()
+        let photos = dependencies.makeCoachFlowPhotosModel()
+        photos.pending = [PendingCoachPhoto(id: UUID(), state: .ready)]
+
+        await dependencies.sessionController.signOut()
+
+        #expect(photos.pending.isEmpty && photos.defersAdding)
     }
 
     /// `-mock-coach` makes the mock caller a coach; without it the Coaching segment has nothing to show.
@@ -85,7 +97,7 @@ struct AppDependenciesCoachTests {
                                                 defaults: defaults,
                                                 apply: { _ in })
         #expect(!reset.lists.coaches.filter.isActive && stored.load() == nil)
-        #expect(AppDependencies.makeMock().coachFilterStore is NoOpCoachFilterStore, "previews store nothing")
+        #expect(makePreviewDependencies().coachFilterStore is NoOpCoachFilterStore, "previews store nothing")
     }
 
     /// A coach's chat circle and a booker's name lead to a person: the people mock knows everyone the coaches world names.

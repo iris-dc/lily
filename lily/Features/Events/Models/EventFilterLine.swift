@@ -13,7 +13,7 @@ nonisolated struct EventFilterLine: Equatable, Sendable {
         if filter.maxDistanceMeters != EventFilter().maxDistanceMeters {
             parts.append(filter.maxDistanceMeters.map { Self.distance($0, locale: locale) } ?? Copy.anywhere)
         }
-        if let floor = filter.minAttendees { parts.append(Copy.atLeastGoing(floor)) }
+        if let floor = filter.minAttendees { parts.append(Copy.atLeastJoined(floor)) }
         let times = TimeOfDay.allCases.filter(filter.timesOfDay.contains).map(\.displayName)
         if !times.isEmpty { parts.append(times.joined(separator: AppBranding.Events.listSeparator)) }
         if let level = filter.skillLevel { parts.append(level.displayName) }

@@ -69,7 +69,7 @@ token's pattern stay its own.
 - `issues` is the name's issue first, then `.tooFewPeople` when fewer than
   `AppConfig.GroupChats.pickedRange.lowerBound` (2) people are picked and `.tooManyPeople` when more than its
   `upperBound` (49); `isValid` is `issues.isEmpty`. Duplicate ids and the caller's own id are not judged here, and
-  the word filter and link policy stay the backend's
+  the reserved names and the link rule stay the backend's
   `[lily/Features/GroupChats/Models/GroupChatDraft.swift:GroupChatDraft.issues]`,
   `[lily/Config/AppConfig+GroupChats.swift:AppConfig.GroupChats.pickedRange]`.
 - `CreateGroupChatPayload.init(draft:)` sends `draft.trimmedName` and `draft.memberIDs` in their picked order

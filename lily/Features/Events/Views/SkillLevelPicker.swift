@@ -16,8 +16,10 @@ struct SkillLevelPicker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     Form {
         SkillLevelPicker(selection: .constant(.intermediate))
     }
 }
+#endif

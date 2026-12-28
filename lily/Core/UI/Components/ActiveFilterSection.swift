@@ -184,17 +184,19 @@ extension EnvironmentValues {
     @Entry var filterFormIsUp = false
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
             ActiveFilterSection(text: "Football · 25 km", onOpen: {}, onReset: {})
-            ActiveFilterSection(text: "Football, Tennis +2 · 25 km · 10+ going · Morning, Evening · Open spots only",
+            ActiveFilterSection(text: "Football, Tennis +2 · 25 km · 10+ joined · Morning, Evening · Open spots only",
                                 onOpen: {},
                                 onReset: {})
             ActiveFilterSection(text: "Football · 25 km", onOpen: {}, onReset: {}, floats: true)
-            ActiveFilterSection(text: "Football, Tennis +2 · 25 km · 10+ going", onOpen: {}, onReset: {})
+            ActiveFilterSection(text: "Football, Tennis +2 · 25 km · 10+ joined", onOpen: {}, onReset: {})
                 .dynamicTypeSize(.accessibility3)
         }
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
     }
 }
+#endif

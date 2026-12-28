@@ -157,13 +157,13 @@ struct NewGroupChatViewModelTests {
 
     /// A pick the backend does not know is let go by a fresh list that no longer names them.
     @Test func anUnknownPersonReloadsThePeople() async {
-        chats.createResult = .failure(.userNotFound)
+        chats.createResult = .failure(.overtaken(.personOutOfReach))
         let viewModel = await filledSheet(picks: 3)
         chats.candidatesResult = .success([marta, ayse])
 
         await viewModel.submit()
 
-        #expect(harness.presentedError == .userNotFound && chats.candidateRequests.count == 2)
+        #expect(harness.presentedError == .overtaken(.personOutOfReach) && chats.candidateRequests.count == 2)
         #expect(viewModel.picker.pickedIDs == ["u-2", "u-3"] && viewModel.canSubmit)
     }
 

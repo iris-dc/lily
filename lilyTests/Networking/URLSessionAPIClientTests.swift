@@ -173,16 +173,16 @@ struct URLSessionAPIClientTests {
         #expect(!logger.entries.contains { $0.message.contains("eyJ.access") }, "the token must never be logged")
     }
 
-    @Test func noAuthorizationHeaderWithoutAToken() async throws {
-        for tokens in [nil, FakeAuthTokenProvider(token: nil)] {
-            let backend = StubBackend(json: ContractSamples.profile())
-            let client = makeClient(backend, identity: FakeIdentityProvider(currentUserID: "u-1"), tokenProvider: tokens)
+    /// Mocked auth has no token provider and no token: its signed-in user's requests go out as they are. What a
+    /// provider without a token means is in `URLSessionAPIClientTokenTests`.
+    @Test func noAuthorizationHeaderWhileAuthIsMocked() async throws {
+        let backend = StubBackend(json: ContractSamples.profile())
+        let client = makeClient(backend, identity: FakeIdentityProvider(currentUserID: "u-1"), tokenProvider: nil)
 
-            _ = try await client.send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
+        _ = try await client.send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
 
-            let request = try #require(backend.requests.first)
-            #expect(request.value(forHTTPHeaderField: AppConfig.API.Headers.authorization) == nil)
-        }
+        let request = try #require(backend.requests.first)
+        #expect(request.value(forHTTPHeaderField: AppConfig.API.Headers.authorization) == nil)
     }
 
     /// The Bearer follows the app's session, not Amplify's keychain: a token left behind by a rolled-back sign-in must
@@ -199,18 +199,19 @@ struct URLSessionAPIClientTests {
         #expect(tokens.requestCount == 0)
     }
 
-    /// The token is asked for on every request, so one refreshed by Amplify or dropped by a sign-out is picked up.
+    /// The token is asked for on every request, so one refreshed by Amplify meanwhile is picked up.
     @Test func tokenIsReadPerRequest() async throws {
         let backend = StubBackend(json: ContractSamples.profile())
         let tokens = FakeAuthTokenProvider(token: "first")
         let client = makeClient(backend, identity: FakeIdentityProvider(currentUserID: "u-1"), tokenProvider: tokens)
 
         _ = try await client.send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
-        tokens.token = nil
+        tokens.token = "second"
         _ = try await client.send(APIRequest<Profile>.get(AppConfig.API.Paths.profile))
 
         let sent = backend.requests.map { $0.value(forHTTPHeaderField: AppConfig.API.Headers.authorization) }
-        #expect(sent == ["Bearer first", nil])
+        #expect(sent == ["Bearer first", "Bearer second"])
+        #expect(tokens.requestCount == 2)
     }
 
     @Test func identityIsReadPerRequest() async throws {

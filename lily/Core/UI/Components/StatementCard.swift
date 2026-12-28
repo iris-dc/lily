@@ -28,9 +28,11 @@ struct StatementCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         StatementCard(symbol: DesignTokens.Symbols.premium, title: "A title", message: "One line that says what it is.")
             .padding()
     }
 }
+#endif

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The mock side of `GroupRepositories`, split from `AppDependencies+Groups.swift` under the file-length limit.
 extension GroupRepositories {
     /// The mocks that share one group and one tournament instance; split out of `mock` for its body-length limit.
@@ -7,8 +8,11 @@ extension GroupRepositories {
         let groups: MockGroupRepository
         let tournaments: MockTournamentRepository
         let inbox: MockInboxRepository
+        let moderation: MockModerationRepository
         let tournamentInvites: MockTournamentInviteRepository
         let eventInvites: MockEventInviteRepository
+        let invites: MockInviteRepository
+        let groupChats: MockGroupChatRepository
     }
 
     private static func makeDataMocks(identity: any IdentityProvider,
@@ -31,13 +35,29 @@ extension GroupRepositories {
                                         deletedUser: deletedFixtures,
                                         bookingNotices: bookingNotices(of: coaching),
                                         coaching: coaching)
-        let invites = MockTournamentInviteRepository(groups: groups, tournaments: tournaments, identity: identity, logger: logger)
-        let eventInvites = MockEventInviteRepository(groups: groups, events: events, identity: identity, logger: logger)
+        // The inbox hides what a blocked person sent, as the backend's page does.
+        let moderation = MockModerationRepository(logger: logger, reviews: coaching, people: groups, events: events)
+        inbox.blockedUsers = { moderation.blocked }
+        // Mine leaves out the conversation with a blocked person, as the backend's listing does.
+        groups.blockedUsers = { moderation.blocked }
         return DataMocks(groups: groups,
                          tournaments: tournaments,
                          inbox: inbox,
-                         tournamentInvites: invites,
-                         eventInvites: eventInvites)
+                         moderation: moderation,
+                         tournamentInvites: MockTournamentInviteRepository(groups: groups,
+                                                                           tournaments: tournaments,
+                                                                           events: events,
+                                                                           identity: identity,
+                                                                           logger: logger),
+                         eventInvites: MockEventInviteRepository(groups: groups,
+                                                                 events: events,
+                                                                 identity: identity,
+                                                                 logger: logger),
+                         invites: MockInviteRepository(groups: groups, events: events, identity: identity, logger: logger),
+                         groupChats: MockGroupChatRepository(groups: groups,
+                                                             events: events,
+                                                             identity: identity,
+                                                             logger: logger))
     }
 
     /// The inbox's notices about bookings and packs, written from what the coaches world holds as it starts;
@@ -50,7 +70,8 @@ extension GroupRepositories {
                                                 now: coaching.now())
     }
 
-    /// The invite mock reads the group mock's rosters, the group chat mock makes its chats there, the inbox mock admits
+    /// The invite mocks read the group mock's rosters and the event mock's games (whom the caller can reach), the
+    /// group chat mock makes its chats there, the inbox mock admits
     /// into its groups, enters the tournament
     /// mock's tournaments and joins the event mock's games, the event mock mirrors every create and participation into
     /// the group mock's rooms, the chat mock reads the rosters and the user mock builds profiles from them (and the shared
@@ -82,10 +103,10 @@ extension GroupRepositories {
         let unsent = unsentFiles(mockPicker: mockPicker, logger: logger)
         MockAttachmentURLProtocol.serve(attachments)
         return GroupRepositories(groups: mocks.groups,
-                                 invites: MockInviteRepository(groups: mocks.groups, identity: identity, logger: logger),
+                                 invites: mocks.invites,
                                  inbox: mocks.inbox,
                                  me: MockMeRepository(identity: identity, logger: logger),
-                                 moderation: MockModerationRepository(logger: logger, reviews: coaching, people: mocks.groups),
+                                 moderation: mocks.moderation,
                                  chat: MockChatRepository(groups: mocks.groups,
                                                           transport: transport,
                                                           identity: identity,
@@ -100,7 +121,7 @@ extension GroupRepositories {
                                                            profiles: profiles,
                                                            identity: identity,
                                                            logger: logger),
-                                 groupChats: MockGroupChatRepository(groups: mocks.groups, identity: identity, logger: logger),
+                                 groupChats: mocks.groupChats,
                                  tournaments: mocks.tournaments,
                                  tournamentInvites: mocks.tournamentInvites,
                                  eventInvites: mocks.eventInvites,
@@ -125,3 +146,4 @@ extension GroupRepositories {
         return (directory, preparer)
     }
 }
+#endif

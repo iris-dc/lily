@@ -55,6 +55,7 @@ struct PeoplePickRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: 0) {
@@ -74,3 +75,4 @@ struct PeoplePickRow: View {
         .padding()
     }
 }
+#endif

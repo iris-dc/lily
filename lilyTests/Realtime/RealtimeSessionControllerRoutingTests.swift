@@ -178,7 +178,7 @@ struct RealtimeSessionControllerRoutingTests {
         harness.unread.markUnread(groupID: "g1", messageID: "m0")
         await harness.connect()
         let version = harness.changes.version
-        let stream = harness.controller.envelopes(for: "g1")
+        let stream = harness.controller.news(for: "g1")
         let delivered = Task { await stream.first { _ in true } }
 
         harness.transport.post(.memberLeft(groupID: "g1", userID: me, channelEpoch: 2, memberCount: 4),

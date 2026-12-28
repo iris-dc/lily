@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// The Players (or Teams) segment of a tournament's detail: every entry in seed order, each person opening their
-/// profile, "Join team" on a team with room while the caller may still enter, and "Remove entry" for the organiser.
-/// The caller's own team is managed on the detail's Your team card, not here.
+/// profile, "Join team" on a team with room while the caller may still enter, and the organiser's long press:
+/// "Remove entry" on an entry while registration is open, "Remove from chat" on a player once the tournament
+/// started, and "Let back into chat" on a player they took out. The caller's own team is managed on the detail's
+/// Your team card, not here.
 struct TournamentEntriesSegment: View {
     let viewModel: TournamentDetailViewModel
     let detail: TournamentDetail
     let onRemove: (TournamentEntry) -> Void
+    let onRemoveFromChat: (EntryMember) -> Void
+    let onLetBack: (RoomRemoval) -> Void
 
     private typealias Copy = AppBranding.Tournaments
 
@@ -19,26 +23,41 @@ struct TournamentEntriesSegment: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            ForEach(detail.registeredEntries) { entry in
-                EntryRow(entry: entry, viewModel: viewModel, teamSize: detail.tournament.teamSize)
-                    .contextMenu {
-                        if viewModel.permissions.canRemoveEntries {
-                            Button(Copy.removeEntry, systemImage: DesignTokens.Symbols.delete, role: .destructive) {
-                                onRemove(entry)
-                            }
-                        }
-                    }
+            ForEach(detail.registeredEntries) { row(for: $0) }
+        }
+    }
+
+    /// An entry with the organiser's menu on it while registration is open. A row the caller can do nothing to
+    /// gets no menu, so a long press lifts nothing, and a player's own menu (once the tournament started) is never
+    /// under a second one.
+    @ViewBuilder private func row(for entry: TournamentEntry) -> some View {
+        let row = EntryRow(entry: entry,
+                           viewModel: viewModel,
+                           teamSize: detail.tournament.teamSize,
+                           onRemoveFromChat: onRemoveFromChat,
+                           onLetBack: onLetBack)
+        if viewModel.permissions.canRemoveEntries {
+            row.contextMenu {
+                Button(Copy.removeEntry, systemImage: DesignTokens.Symbols.delete, role: .destructive) {
+                    onRemove(entry)
+                }
             }
+        } else {
+            row
         }
     }
 }
 
 /// One entry: a person's row for an individual tournament; for a team, its name with the seed and "N of M players",
-/// the members as person rows under it, and "Join team" while the caller may still enter it.
+/// the members as person rows under it, and "Join team" while the caller may still enter it. Once the tournament
+/// started, the organiser's long press on a player takes them out of its chat, or lets back one they took out
+/// (each asks first).
 struct EntryRow: View {
     let entry: TournamentEntry
     let viewModel: TournamentDetailViewModel
     let teamSize: Int
+    let onRemoveFromChat: (EntryMember) -> Void
+    let onLetBack: (RoomRemoval) -> Void
 
     private typealias Copy = AppBranding.Tournaments
 
@@ -46,13 +65,39 @@ struct EntryRow: View {
         if teamSize > 1 {
             team
         } else if let player = entry.members.first {
-            PersonRow(userID: player.userId,
-                      displayName: player.displayName,
-                      isSelf: viewModel.isSelf(player.userId),
-                      identifier: AccessibilityIdentifiers.entryRow(entry.id),
-                      deleted: player.deleted) {
-                seedChip
+            removableFromChat(player) {
+                PersonRow(userID: player.userId,
+                          displayName: player.displayName,
+                          isSelf: viewModel.isSelf(player.userId),
+                          identifier: AccessibilityIdentifiers.entryRow(entry.id),
+                          deleted: player.deleted) {
+                    seedChip
+                }
             }
+        }
+    }
+
+    /// A player's row with the organiser's menu on it once the tournament started: the way back for a player
+    /// they took out, the removal for everybody else; a row the caller can do nothing to gets no menu, as in
+    /// every roster.
+    @ViewBuilder
+    private func removableFromChat<Row: View>(_ member: EntryMember, @ViewBuilder row: () -> Row) -> some View {
+        if let removal = viewModel.removalToLetBack(member) {
+            row().contextMenu {
+                Button(Copy.Room.letBackIntoChat, systemImage: DesignTokens.Symbols.letBack) {
+                    onLetBack(removal)
+                }
+                .accessibilityIdentifier(AccessibilityIdentifiers.tournamentLetBackIntoChat)
+            }
+        } else if viewModel.mayRemoveFromRoom(member) {
+            row().contextMenu {
+                Button(Copy.Room.remove, systemImage: DesignTokens.Symbols.leave, role: .destructive) {
+                    onRemoveFromChat(member)
+                }
+                .accessibilityIdentifier(AccessibilityIdentifiers.tournamentRemoveFromChat)
+            }
+        } else {
+            row()
         }
     }
 
@@ -68,9 +113,11 @@ struct EntryRow: View {
                     .font(LilyTheme.Fonts.caption)
                     .foregroundStyle(.secondary)
                 ForEach(entry.members, id: \.userId) { member in
-                    TeamMemberRow(member: member,
-                                  isSelf: viewModel.isSelf(member.userId),
-                                  isCaptain: entry.isCaptain(member.userId))
+                    removableFromChat(member) {
+                        TeamMemberRow(member: member,
+                                      isSelf: viewModel.isSelf(member.userId),
+                                      isCaptain: entry.isCaptain(member.userId))
+                    }
                 }
                 if viewModel.canJoin(entry) {
                     joinButton

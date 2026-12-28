@@ -64,9 +64,36 @@ extension AppDependencies {
                              errorCenter: errorCenter,
                              recorder: interactionRecorder,
                              logger: logger,
+                             changes: eventChanges,
                              pushOptIn: pushCoordinator,
                              joins: premium.moments,
-                             onChange: onChange)
+                             onChange: tellingHome(onChange))
+    }
+
+    /// A game the caller joined, left, made or changed on whichever screen is told to Home's list of their own
+    /// games as well: the list reads again on the tracker, and the write stands over an answer the backend's
+    /// index has not caught up with, as it does for a write made from Home.
+    private func tellingHome(_ told: @escaping @MainActor (SportEvent) -> Void) -> @MainActor (SportEvent) -> Void {
+        { [weak self] event in
+            told(event)
+            self?.lists.homeEvents.noteOwnWrite(event)
+        }
+    }
+
+    /// A private group takes its games with it, and a game's room is the caller's place in that game: once either
+    /// leaves Mine (the caller left or was taken out, here or elsewhere), every list of games reads again and a
+    /// game on screen is read again. A private group takes its private tournaments too: the ones the cache holds
+    /// leave it and their rooms leave Mine, and every tournament list and a tournament on screen read again.
+    func wireGamesToMemberships() {
+        let tournamentDetails = groups.tournamentDetails
+        myGroups.onLeft = { [eventChanges, tournamentChanges, weak myGroups] group in
+            let isPrivateCommunity = group.isCommunity && !group.isPublic
+            guard group.isEventRoom || isPrivateCommunity else { return }
+            eventChanges.recordChange()
+            guard isPrivateCommunity else { return }
+            for roomID in tournamentDetails.removePrivate(hostedIn: group.id) { myGroups?.remove(id: roomID) }
+            tournamentChanges.recordChange()
+        }
     }
 
     /// What opens the chat behind an event or a tournament from its detail, for the caller who asked.
@@ -75,10 +102,12 @@ extension AppDependencies {
     }
 
     /// The pushed "Who's in" list behind the detail's People card; its own fetch, so any stack can push it by value.
+    /// What the host changes there reaches the detail and the lists through the events tracker.
     func makeEventPeopleViewModel(for event: SportEvent) -> EventPeopleViewModel {
         EventPeopleViewModel(event: event,
                              repository: eventRepository,
                              identity: identity,
+                             changes: eventChanges,
                              errorCenter: errorCenter,
                              logger: logger)
     }
@@ -115,6 +144,6 @@ extension AppDependencies {
                              currencyCode: currency.currencyCode,
                              pushOptIn: pushCoordinator,
                              lockedGroup: lockedGroup,
-                             onCreated: onCreated)
+                             onCreated: tellingHome(onCreated))
     }
 }

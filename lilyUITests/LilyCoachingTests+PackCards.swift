@@ -1,7 +1,7 @@
 import XCTest
 
 /// A pack of sessions as a client's conversation and the inbox tell of it, on the coach's side, against the
-/// mock coach's world. A test in an extension is discovered only when `@objc`.
+/// mock coach's world.
 extension LilyCoachingTests {
     /// The conversation with Mia carries the coach's own approval of her pack as a card; a tap on it lands on
     /// the Coaching pane, where the pack stands for its coach. The conversation is started from her confirmed

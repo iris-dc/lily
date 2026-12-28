@@ -86,6 +86,7 @@ extension AvatarCircle {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.lg) {
@@ -95,3 +96,4 @@ extension AvatarCircle {
         }
     }
 }
+#endif

@@ -55,7 +55,8 @@ nonisolated struct BookingRequest: Hashable, Sendable, Identifiable {
         return copy
     }
 
-    /// Whether `booking` is this request as the backend stored it: how a replay is told from a reused id. A
+    /// Whether `booking` is this request as the backend stored it: how a replay is told from a reused id, by
+    /// the backend and by the writer that looks a booking up after a lost answer. A
     /// session that moved to a proposed time since is still the request for `askedStart`, the start it was
     /// first asked for. The pack is part of what was asked: the same session from another pack, or paid for
     /// by itself, is another request.
@@ -93,10 +94,5 @@ nonisolated struct ReviewDraft: Hashable, Sendable {
         } else if tags.count < AppConfig.Coaches.maxReviewTags {
             tags.append(tag)
         }
-    }
-
-    /// Whether `review` is this draft as the backend stored it: how a review whose answer was lost is recognised.
-    func describes(_ review: CoachReview) -> Bool {
-        review.stars == stars && review.tags == tags && review.text == trimmedText
     }
 }

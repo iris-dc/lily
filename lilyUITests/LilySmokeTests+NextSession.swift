@@ -8,7 +8,7 @@ enum HomeSessionIDs {
     static let pageStatus = "session-page-status"
 }
 
-/// Home's card of the next session; a test in an extension is discovered only when `@objc`.
+/// Home's card of the next session.
 extension LilySmokeTests {
     /// A signed-in player's Home shows their next session with a coach above the list, whichever segment is
     /// picked: the mock world's confirmed session with Aylin. Its body opens the session's own page on the

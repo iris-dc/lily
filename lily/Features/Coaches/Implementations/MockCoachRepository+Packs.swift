@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Session packs in the mock, by the backend's rules and in its order: a guest is refused first, then what the
 /// body's validation refuses (a bare `400`, which reads as the route's fallback), then the rest. A request must
 /// be for a pack the offer lists now, of sessions of the length the person saw, of a coach who takes bookings,
@@ -153,3 +154,4 @@ extension MockCoachRepository: PackRepository {
         }
     }
 }
+#endif

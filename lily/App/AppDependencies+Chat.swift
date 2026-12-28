@@ -31,6 +31,8 @@ extension AppDependencies {
     var unsentFiles: UnsentFiles { groups.attachments.unsentFiles }
     var unreadCenter: UnreadCenter { groups.unreadCenter }
     var realtime: RealtimeSessionController { groups.realtime }
+    /// For a screen that shows a room's live state without being its chat.
+    var roomWatching: any RoomWatching { groups.realtime }
 
     /// The `-realtime-endpoint` value when it is a URL with a scheme and a host; `nil` leaves discovery to `GET /api/me`.
     static func realtimeEndpoint(from arguments: [String], logger: any Logging) -> URL? {
@@ -46,9 +48,10 @@ extension AppDependencies {
         realtime.syncRooms()
     }
 
-    /// Mine was loaded: the unread set merges the snapshot. A local change never drives it (see `MyGroupsStore.loadVersion`).
+    /// Mine was loaded: the unread set merges the snapshot, bar the room on screen, which is being read. A local
+    /// change never drives it (see `MyGroupsStore.loadVersion`).
     func myGroupsDidLoad() {
-        unreadCenter.apply(groups: myGroups.groups)
+        unreadCenter.apply(groups: myGroups.groups, openRoomID: realtime.openRoom?.groupID)
     }
 
     func makeChatViewModel(for group: SportGroup) -> ChatViewModel {
@@ -88,7 +91,7 @@ extension AppDependencies {
                                 logger: logger)
     }
 
-    /// Warms the Chats list's top rooms with their first pages, so they open on their rows instead of a spinner;
+    /// Warms the Chats list's top rooms with their first pages, so they open on their rows instead of an empty page;
     /// the list's load task calls it after Mine, and `ChatCatchUp` holds the budget and debounce rules.
     func preloadTopRooms() async {
         await groups.catchUp.preloadRooms(myGroups.groups,
@@ -96,7 +99,7 @@ extension AppDependencies {
                                           maxConcurrent: AppConfig.Chat.maxConcurrentCatchUps)
     }
 
-    /// Clears a room for the caller alone; the chat's menu and a Chats row's context menu both go through one.
+    /// Clears a room for the caller alone; a Chats row's context menu goes through it.
     func makeChatHistoryClearer() -> ChatHistoryClearer {
         ChatHistoryClearer(repository: chatRepository,
                            cache: chatHistory,

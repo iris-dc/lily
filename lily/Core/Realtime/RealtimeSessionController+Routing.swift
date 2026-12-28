@@ -27,9 +27,13 @@ extension RealtimeSessionController {
         let id = UUID()
         subscriptions[channel] = Subscription(id: id, task: Task { [weak self] in
             do {
-                for try await envelope in stream {
-                    guard let self else { return }
-                    route(envelope, from: channel)
+                for try await delivery in stream {
+                    // What was handed over as the subscription was cancelled or the session ended is nobody's.
+                    guard let self, !Task.isCancelled, self.user != nil else { return }
+                    switch delivery {
+                    case .subscribed: subscriptionConfirmed(channel, id: id)
+                    case .envelope(let envelope): route(envelope, from: channel)
+                    }
                 }
                 await self?.streamEnded(channel, id: id, error: nil)
             } catch {
@@ -42,7 +46,10 @@ extension RealtimeSessionController {
         let channel = RealtimeChannel.room(groupID: groupID, epoch: epoch)
         subscriptions[channel]?.task.cancel()
         subscriptions[channel] = nil
-        if subscribedRooms[groupID] == epoch { subscribedRooms[groupID] = nil }
+        if subscribedRooms[groupID] == epoch {
+            subscribedRooms[groupID] = nil
+            stopHearing(groupID)
+        }
     }
 
     /// A stream that ended on its own (not cancelled by us) either was refused or lost its connection. Only the stream
@@ -53,6 +60,7 @@ extension RealtimeSessionController {
         subscriptions[channel] = nil
         if case .room(let groupID, let epoch) = channel, subscribedRooms[groupID] == epoch {
             subscribedRooms[groupID] = nil
+            stopHearing(groupID)
         }
         if (error as? RealtimeTransportError) == .unavailable {
             // The API refuses the channel outright (the kill switch flipped under the open socket): no resubscribe
@@ -122,7 +130,7 @@ extension RealtimeSessionController {
         case .message(let message):
             applyMessage(message, groupID: groupID)
         case .messageDeleted(_, let id):
-            cache.update(groupID: groupID) { $0.markDeleted(id: id) }
+            cache.update(groupID: groupID) { $0.applyDeleted(id: id) }
         case .memberLeft(_, let userID, let epoch, let memberCount):
             applyMemberLeft(userID: userID, groupID: groupID, epoch: epoch, memberCount: memberCount)
         case .groupDeleted:
@@ -190,9 +198,20 @@ extension RealtimeSessionController {
         } else {
             logger.info(.chat, "Membership \(change.change.wireName) for group \(change.groupId)")
             noteEpoch(change.channelEpoch, for: change.groupId)
-            groupChanges.recordChange()
+            if isEchoOfAJoinMineShows(change) {
+                logger.debug(.chat, "Group \(change.groupId) is in Mine already; no reload asked for")
+            } else {
+                groupChanges.recordChange()
+            }
             reconcileSubscriptions()
         }
+    }
+
+    /// A `joined` for a room Mine already holds as the caller's is the echo of a join this device made, or one a
+    /// load already answered. It is no news, and the reload it would ask for may be answered by an index that does
+    /// not list the room yet, which would take the room off the list again.
+    private func isEchoOfAJoinMineShows(_ change: MembershipChange) -> Bool {
+        change.change == .joined && roomInMine(change.groupId)?.isMember == true
     }
 
     /// The epoch a response or an event carries, when it is newer than anything known: resubscribe at once.
@@ -246,7 +265,7 @@ extension RealtimeSessionController {
     }
 
     private func deliver(_ envelope: RealtimeEnvelope, to groupID: String) {
-        consumers.values.filter { $0.groupID == groupID }.forEach { $0.continuation.yield(envelope) }
+        consumers.values.filter { $0.groupID == groupID }.forEach { $0.continuation.yield(.event(envelope)) }
     }
 }
 

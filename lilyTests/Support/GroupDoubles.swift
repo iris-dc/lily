@@ -9,6 +9,9 @@ final class FakeGroupRepository: GroupRepository, HoldsRequests {
     var result: Result<[SportGroup], AppError> = .success([])
     /// The cursor the next list answer carries.
     var nextCursor: String?
+    /// The page a cursor answers, before `result` and `nextCursor` are consulted: how a list of several pages,
+    /// short or empty ones among them, is scripted.
+    var pagesByCursor: [String: Page<SportGroup>] = [:]
     /// Thrown instead of `result` when set, for errors that are not `AppError` (such as `CancellationError`).
     var thrownError: (any Error)?
     /// Thrown by every write when set.
@@ -47,6 +50,7 @@ final class FakeGroupRepository: GroupRepository, HoldsRequests {
         requestedPositions.append(position)
         try await hold.waitOrThrow()
         if let thrownError { throw thrownError }
+        if let cursor, let page = pagesByCursor[cursor] { return page }
         return Page(items: try result.get(), nextCursor: nextCursor)
     }
 
@@ -206,6 +210,9 @@ final class FakeMeRepository: MeRepository, HoldsRequests {
                                                                                    entriesWithdrawn: 0,
                                                                                    tournamentsCancelled: 0))
     var deleteError: AppError?
+    /// What `deleteAccount()` meets call by call, before `deleteError` and `deleteAnswer` apply again.
+    var deleteErrors: [AppError] = []
+    var deleteAnswer = DeletionClaim.claimed
     let hold = RequestHold()
     private(set) var meCallCount = 0
     private(set) var deleteCallCount = 0
@@ -222,10 +229,12 @@ final class FakeMeRepository: MeRepository, HoldsRequests {
         return try deletionPlanResult.get()
     }
 
-    func deleteAccount() async throws {
+    func deleteAccount() async throws -> DeletionClaim {
         deleteCallCount += 1
         try await hold.waitOrThrow()
+        if !deleteErrors.isEmpty { throw deleteErrors.removeFirst() }
         if let deleteError { throw deleteError }
+        return deleteAnswer
     }
 }
 

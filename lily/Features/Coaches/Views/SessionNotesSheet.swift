@@ -19,6 +19,14 @@ struct SessionNotesSheet: View {
         self.errorCenter = errorCenter
     }
 
+    /// What is asked before the notes are removed.
+    private var removal: ConfirmQuestion {
+        ConfirmQuestion(title: Copy.removeTitle,
+                        message: Copy.removeMessage,
+                        confirmTitle: Copy.remove,
+                        keepTitle: AppBranding.Forms.cancel)
+    }
+
     var body: some View {
         @Bindable var viewModel = viewModel
         return NavigationStack {
@@ -31,15 +39,7 @@ struct SessionNotesSheet: View {
             }
         }
         .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isSubmitting)
-        .alert(item: $viewModel.removalAsked,
-               title: { _ in Copy.removeTitle },
-               actions: { _ in
-                   Button(Copy.remove, role: .destructive) {
-                       Task { await viewModel.remove() }
-                   }
-                   Button(AppBranding.Forms.cancel, role: .cancel) {}
-               },
-               message: { _ in Text(Copy.removeMessage) })
+        .asks($viewModel.removalAsked, in: { _ in removal }, confirm: { _ in await viewModel.remove() })
     }
 }
 
@@ -52,16 +52,18 @@ private struct SessionNotesForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                SessionNotesField(title: Copy.summaryField,
+                CaptionedTextArea(title: Copy.summaryField,
                                   text: $model.draft.summary,
                                   lines: DesignTokens.Layout.notesSummaryLines,
                                   identifier: AccessibilityIdentifiers.sessionNotesSummaryField,
-                                  crossedLimit: crossed(.summaryTooLong, AppConfig.Coaches.notesSummaryLimit))
-                SessionNotesField(title: Copy.homeworkField,
+                                  crossedLimit: crossed(.summaryTooLong, AppConfig.Coaches.notesSummaryLimit),
+                                  caption: .over)
+                CaptionedTextArea(title: Copy.homeworkField,
                                   text: $model.draft.homework,
                                   lines: DesignTokens.Layout.notesHomeworkLines,
                                   identifier: AccessibilityIdentifiers.sessionNotesHomeworkField,
-                                  crossedLimit: crossed(.homeworkTooLong, AppConfig.Coaches.notesHomeworkLimit))
+                                  crossedLimit: crossed(.homeworkTooLong, AppConfig.Coaches.notesHomeworkLimit),
+                                  caption: .over)
                 if model.isEdit {
                     removeButton
                 }
@@ -92,37 +94,7 @@ private struct SessionNotesForm: View {
     }
 }
 
-/// One growing field of the notes under its name, with the hint that it holds too much only while it does.
-private struct SessionNotesField: View {
-    let title: String
-    @Binding var text: String
-    let lines: ClosedRange<Int>
-    let identifier: String
-    /// The limit the text is over; `nil` while it is within it.
-    let crossedLimit: Int?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, DesignTokens.Spacing.xs)
-                .accessibilityHidden(true)
-            TextField("", text: $text, axis: .vertical)
-                .textInputAutocapitalization(.sentences)
-                .lineLimit(lines)
-                .lilyMultilineField()
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(identifier)
-            if let crossedLimit {
-                ValidationHint(AppBranding.Forms.tooLong(limit: crossedLimit))
-                    .font(.footnote)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-            }
-        }
-    }
-}
-
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
@@ -143,3 +115,4 @@ private struct SessionNotesField: View {
         }
     }
 }
+#endif

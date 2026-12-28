@@ -12,7 +12,7 @@ struct TournamentInviteCard: View {
                         viewModel: viewModel,
                         inviter: invite.inviterName,
                         target: invite.tournamentName,
-                        status: invite.statusCaption(now: viewModel.now())) {
+                        status: viewModel.statusCaption(for: item)) {
             AvatarCircle(systemImage: DesignTokens.Symbols.tournament,
                          size: DesignTokens.Layout.avatarMedium,
                          tint: .secondary)

@@ -9,11 +9,17 @@ extension ChatViewModel {
         GroupAccess(group: group, userID: identity.currentUserID).canCreatePolls(in: group)
     }
 
+    /// The poll's sheet has closed by now, so the poll is never dropped for a composer that is shut: while the
+    /// cooldown runs it stands as an unsent bubble with Retry, which sends it once the composer is open again.
     func sendPoll(_ poll: PollDraft) async {
-        guard poll.isValid, canCreatePolls, !isCoolingDown, !isGone else { return }
+        guard poll.isValid, canCreatePolls, !isGone else { return }
         var draft = MessageDraft()
         draft.poll = poll
         pending.append(PendingMessage(draft: draft, sentAt: now()))
+        guard !isCoolingDown else {
+            logger.info(.chat, "Poll \(draft.clientMessageID) kept unsent in group \(group.id): the composer is cooling down")
+            return updatePending(draft.clientMessageID) { $0.fail() }
+        }
         await perform(draft)
     }
 
@@ -55,12 +61,21 @@ extension ChatViewModel {
         !message.isDeleted && (currentPoll(of: message.id) ?? message.poll)?.hasVoted == true
     }
 
-    /// Who picked what in a public poll; `nil` after a failure, which reached the popup.
+    /// Who picked what in a public poll; `nil` after a failure, which reached the popup. The backend answers
+    /// `TRY_AGAIN` when it could not ask which voters' accounts still stand (it never answers a name it could not
+    /// check): a read is safe to repeat, so it is asked once more, and a second refusal is the read's own failure,
+    /// never the lost-race copy, which speaks of a tap and of somebody else's change.
     func voters(of message: ChatMessage) async -> PollVoters? {
         do {
-            return try await repository.voters(groupID: group.id, messageID: message.id)
+            return try await LostRace.attemptTwice(delay: tryAgainDelay,
+                                                   logger: logger,
+                                                   category: .chat,
+                                                   retrying: "Reading the voters of poll \(message.id)") {
+                try await repository.voters(groupID: group.id, messageID: message.id)
+            }
         } catch {
-            report(error, during: "Loading a poll's voters")
+            let asksAgain = (error as? AppError)?.asksForAnotherTry ?? false
+            report(asksAgain ? AppError.chatUnavailable : error, during: "Loading a poll's voters")
             return nil
         }
     }

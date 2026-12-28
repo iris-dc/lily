@@ -9,6 +9,7 @@ import Testing
 struct EventDraftWindowTests {
     nonisolated private static let now = EventDraftTests.now
     private static let latest = now.addingTimeInterval(AppConfig.TimeWindow.future)
+    private static let earliestFinish = EventDraft.earliestFinish(now: now)
 
     private func issues(of draft: EventDraft, rules: EventDraft.Rules = .creation) -> [EventDraft.Issue] {
         draft.issues(now: Self.now, rules: rules)
@@ -52,15 +53,15 @@ struct EventDraftWindowTests {
     @Test func anAddedFinishNeverLiesPastWhatItsPickerOffers() {
         var draft = EventDraftTests.makeValidDraft()
         draft.startsAt = Self.now.addingTimeInterval(86_400)
-        #expect(draft.proposedFinish(upTo: Self.latest) == draft.startsAt.addingTimeInterval(3_600))
+        #expect(added(to: draft) == draft.startsAt.addingTimeInterval(3_600))
 
         draft.startsAt = Self.latest.addingTimeInterval(-1_800)
-        draft.endsAt = draft.proposedFinish(upTo: Self.latest)
+        draft.endsAt = added(to: draft)
         #expect(draft.endsAt == Self.latest && issues(of: draft).isEmpty)
 
         draft.startsAt = Self.latest
-        draft.endsAt = draft.proposedFinish(upTo: Self.latest)
-        #expect(draft.endsAt == draft.startsAt && draft.finishRange(upTo: Self.latest).contains(Self.latest))
+        draft.endsAt = added(to: draft)
+        #expect(draft.endsAt == draft.startsAt && offered(for: draft).contains(Self.latest))
         #expect(issues(of: draft) == [.endsBeforeStart], "no room for a finish: the hint is the finish's own")
     }
 
@@ -88,10 +89,37 @@ struct EventDraftWindowTests {
     /// window (a game stored before the rule) leaves the start alone to pick.
     @Test func theFinishRangeRunsFromTheStartToTheLatestTime() {
         var draft = EventDraftTests.makeValidDraft()
-        #expect(draft.finishRange(upTo: Self.latest) == draft.startsAt...Self.latest)
+        #expect(offered(for: draft) == draft.startsAt...Self.latest)
 
         draft.startsAt = Self.latest.addingTimeInterval(86_400)
-        #expect(draft.finishRange(upTo: Self.latest) == draft.startsAt...draft.startsAt)
+        #expect(offered(for: draft) == draft.startsAt...draft.startsAt)
+    }
+
+    /// A start further back than the backend takes a new instant (a game that began) is no finish to offer: the
+    /// picker begins a little inside the window, and a finish that far back is an issue unless it is the stored one.
+    @Test func theFinishOfAStartLongPassedBeginsInsideTheWindow() {
+        var draft = EventDraftTests.makeValidDraft()
+        draft.startsAt = Self.now.addingTimeInterval(-30 * 3_600)
+        let rules = EventDraft.Rules.editing(participantCount: 1, storedFinish: draft.startsAt.addingTimeInterval(3_600))
+
+        #expect(Self.earliestFinish == Self.now.addingTimeInterval(-23 * 3_600 + 300))
+        #expect(offered(for: draft) == Self.earliestFinish...Self.latest)
+        #expect(added(to: draft) == Self.earliestFinish)
+
+        draft.endsAt = rules.storedFinish
+        #expect(draft.scheduleIssues(now: Self.now, rules: rules) == [.startsAtTooSoon], "the stored finish stands")
+        draft.endsAt = draft.startsAt.addingTimeInterval(7_200)
+        #expect(draft.scheduleIssues(now: Self.now, rules: rules) == [.startsAtTooSoon, .endsTooFarBack])
+        draft.endsAt = Self.earliestFinish
+        #expect(draft.scheduleIssues(now: Self.now, rules: rules) == [.startsAtTooSoon])
+    }
+
+    private func offered(for draft: EventDraft) -> ClosedRange<Date> {
+        draft.finishRange(from: Self.earliestFinish, upTo: Self.latest)
+    }
+
+    private func added(to draft: EventDraft) -> Date {
+        draft.proposedFinish(from: Self.earliestFinish, upTo: Self.latest)
     }
 
     @Test func theCreateAndTheEditOfferTheSameLatestTime() {
@@ -103,6 +131,7 @@ struct EventDraftWindowTests {
         let event = SportEvent.fixture(startsAt: Self.now.addingTimeInterval(3_600), hostUserId: "host")
         let edit = EditEventViewModel(event: event,
                                       repository: FakeEventRepository(),
+                                      geocoder: MockGeocodingService(),
                                       errorCenter: ErrorCenter(logger: logger),
                                       logger: logger,
                                       now: { Self.now },

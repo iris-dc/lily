@@ -110,22 +110,11 @@ struct ChatViewModelSendTests {
         #expect(harness.errorCenter.current?.error == .tryAgain)
     }
 
-    /// A send the backend refuses over the terms shows the popup, like any other refusal.
-    @Test func aTermsRequiredOnSendReachesThePopup() async {
-        let (harness, viewModel) = await makeOpenChat()
-        harness.chat.sendErrors = [AppError.termsRequired]
-
-        await viewModel.send()
-
-        #expect(viewModel.pending.map(\.hasFailed) == [true])
-        #expect(harness.errorCenter.current?.error == .termsRequired)
-    }
-
     @Test func discardDropsAFailedBubble() async {
         let (harness, viewModel) = await makeOpenChat()
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.accountSuspended]
         await viewModel.send()
-        #expect(harness.errorCenter.current?.error == .contentRejected)
+        #expect(harness.errorCenter.current?.error == .accountSuspended)
 
         viewModel.discard(viewModel.pending[0])
 

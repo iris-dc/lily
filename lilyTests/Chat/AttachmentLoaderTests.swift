@@ -227,7 +227,8 @@ struct AttachmentLoaderTests {
         }
 
         let errors = logger.messages(in: .chat, at: .error)
-        #expect(errors.count == 1 && errors[0].contains("blocked-1"))
+        #expect(errors.count == 1 && errors[0].hasPrefix("Preview copy failed for attachment blocked-1: "))
+        #expect(!errors[0].contains("training-plan") && !errors[0].contains("/"), "no file name and no path: ids only")
         #expect(backend.requests.count == 1 && cache.fileURL(for: "blocked-1", variant: .full) != nil)
     }
 

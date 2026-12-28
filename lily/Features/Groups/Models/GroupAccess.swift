@@ -99,6 +99,13 @@ nonisolated enum GroupAccess: Equatable, Sendable {
         !isGroupChat && allows(group.membersCanInvite)
     }
 
+    /// The invites nobody answered yet are the owner's and the admins' to list and withdraw, the roles that manage
+    /// the roster and the bans; a group chat takes no invites, and a conversation or a room has no roles.
+    var canManageInvites: Bool {
+        guard case .member(let role) = self else { return false }
+        return role.isAdmin
+    }
+
     /// Admins act on members; owners on members and admins; nobody on the owner.
     func canRemove(_ other: MemberRole) -> Bool {
         switch role {

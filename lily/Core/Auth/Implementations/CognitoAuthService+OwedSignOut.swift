@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// The ending of earlier sessions a password reset owes. The pool keeps the refresh tokens it issued before a
@@ -36,7 +35,8 @@ extension CognitoAuthService {
         }
     }
 
-    /// Signs the signed-in account out everywhere and, when the pool did, strikes the debt. Amplify ends the
+    /// Signs the signed-in account out everywhere and, when the pool did, strikes the debt and notes the sweep of
+    /// the account's devices the backend is then owed (`CognitoAuthService+DeviceSweep.swift`). Amplify ends the
     /// device's own session with it whether or not the pool did. `occasion` is for the log, which names no address.
     @discardableResult
     func payOwedSignOut(of address: String, _ occasion: String) async -> Bool {
@@ -47,6 +47,7 @@ extension CognitoAuthService {
             return false
         }
         settleSignOutEverywhere(of: address)
+        noteDeviceSweepOwed(by: address)
         logger.info(.auth, "Earlier sessions ended \(occasion)")
         return true
     }
@@ -106,7 +107,7 @@ extension CognitoAuthService {
     /// The account as the store names it: an unsalted SHA-256 of the address as the pool reads it, so no address
     /// is written to the device for a debt. A pseudonym, not a secret: whoever knows an address can check it
     /// against the digest.
-    private static func debtKey(for address: String) -> String {
-        SHA256.hash(data: Data(address.trimmed.lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
+    static func debtKey(for address: String) -> String {
+        address.trimmed.lowercased().sha256Hex
     }
 }

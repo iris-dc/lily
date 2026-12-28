@@ -124,8 +124,8 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   `BOOKING_NOT_ENDED` of Phase 3; 89 since Phase 4 of the same day, with `OFFER_HAS_PACKS`, `PACK_NOT_FOUND`,
   `PACK_NOT_PENDING`, `PACK_NOT_ACTIVE`, `PACK_EXHAUSTED`, `PACK_ID_REUSED` and `TOO_MANY_PACK_REQUESTS`; 78 on
   2026-12-07; since Phase 4 also `APIClient.sendIfServed(_:failingWith:)`, a read that answers `nil` for a 404
-  whose body names no code the app knows, `APIError.saysTheRouteIsMissing`: a route an older backend does not
-  serve reads as nothing there), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat; a
+  whose body names no code the app knows and for a 405, `APIError.saysTheRouteIsMissing`: a route an older
+  backend does not serve reads as nothing there), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat; a
   refusal the caller names as expected, `isExpected`, logs at warning and a fault at error, on `WriteGate` and,
   since 2026-12-07, on `CreateFlow`),
   `LostAnswer` (the read-back after a
@@ -142,7 +142,9 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   no booking tap and Settings offers no switch for the two) and, since 2026-12-12 (Phase 4), the pane of a pack
   of sessions behind a notification about one (`PushTap.pack`: it goes out under `booking_update` and names a
   `packId` and no `bookingId`; the opener is `PackNoticeOpening`), unregisters before a sign-out; failures are
-  logged, never shown.
+  logged, never shown. Since 2026-12-25 every session's end also tells the system to deliver nothing more and
+  removes what it delivered, and a removal that did not land is owed (`OwedDeviceRemoval`) until that account's
+  next session on the phone pays it or its token is registered again.
 - Realtime: [`./Realtime/EGM.md`](./Realtime/EGM.md) - `RealtimeSessionController`, the one realtime connection of a
   signed-in foregrounded app: subscribes the user's channel plus the open room and recent groups, applies envelopes
   to the chat room cache and the stores, renews before token expiry, backs off on failures, follows channel epochs and

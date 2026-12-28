@@ -3,6 +3,9 @@ import Foundation
 /// What a people sheet shows under its title: the invite sheet's list and a group chat's picker share the states.
 nonisolated enum CandidateListContent: Equatable, Sendable {
     case loading, failed, nobody, noMatches, people
+    /// The target itself takes no invites from the caller: its own words stand where the list would, since no
+    /// retry and no connection changes them.
+    case closed(ErrorMessage)
 
     /// Until the candidates answered the sheet waits, or offers a retry after a failure; then nobody at all, nobody
     /// under the typed name, or the rows.
@@ -22,6 +25,7 @@ nonisolated enum CandidateListContent: Equatable, Sendable {
         switch self {
         case .loading: .waiting
         case .failed: .failed
+        case .closed: .gone
         case .nobody, .noMatches, .people: .arrived
         }
     }

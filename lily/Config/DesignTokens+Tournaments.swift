@@ -10,12 +10,14 @@ nonisolated extension DesignTokens.Symbols {
     /// A team entry on the Players segment; an individual entry draws the person's avatar instead.
     static let team = "person.2.fill"
     static let captain = "flag.fill"
-    static let format = "point.3.connected.trianglepath.dotted"
     static let registrationCloses = "hourglass"
     /// A disputed match, on its cell and on the chat's row; the match sheet's walkover menu; a scheduled match's time.
     static let disputed = "exclamationmark.triangle.fill"
     static let walkover = "person.fill.xmark"
     static let scheduled = "calendar.badge.clock"
+    /// The organiser's list of the players they took out of the chat, and the way back they give one of them.
+    static let chatRemovals = "person.crop.circle.badge.xmark"
+    static let letBack = "arrow.uturn.backward"
 }
 
 nonisolated extension DesignTokens.Layout {

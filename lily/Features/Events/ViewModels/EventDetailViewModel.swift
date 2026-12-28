@@ -2,21 +2,28 @@ import Foundation
 import Observation
 
 /// Owns the event shown on the detail screen, the join/leave action on it and, for signed-in callers, who is in.
+/// Whether the game is still there for the caller, and what follows when it is not, is in
+/// `EventDetailViewModel+Presence.swift`.
 @Observable
 final class EventDetailViewModel {
-    private(set) var event: SportEvent
+    /// Written by the detail's own answers and, in `+Presence`, by a read made for a change from elsewhere.
+    var event: SportEvent
     private(set) var isBusy = false
+    /// The game is not there for the caller any more (cancelled, or a private group's game once they are out of
+    /// the group): the screen closes. Set in `+Presence`.
+    var isGone = false
     /// Who is in, the host first; empty for guests, who see the count only.
     private(set) var participants: [EventParticipant] = []
     private(set) var isLoadingParticipants = false
     /// The room whose chat the view pushes over the detail; SwiftUI clears it when the reader comes back.
     var openedRoom: SportGroup?
 
-    private let repository: any EventRepository
+    /// The repository, Mine, the tracker and the logger are internal, not private, for the `+Presence` file.
+    let repository: any EventRepository
     private let identity: any IdentityProvider
     /// Joining and leaving move the caller's room, so the participation writes sync Mine; the chat opener fetches the
     /// room and pushes it in place.
-    private let myGroups: MyGroupsStore
+    let myGroups: MyGroupsStore
     private let groupRepository: any GroupRepository
     /// The chat opener shared with the tournament detail: fetch, remap a missing room, place a member room in Mine.
     private let roomOpener: RoomChatOpener
@@ -24,7 +31,10 @@ final class EventDetailViewModel {
     private let context: GroupDetailContext
     private let errorCenter: ErrorCenter
     private let recorder: any InteractionRecorder
-    private let logger: any Logging
+    let logger: any Logging
+    /// Counts the changes made to games anywhere; the version this detail last agreed with is `acknowledgedVersion`.
+    let changes: ChangeTracker
+    var acknowledgedVersion: Int?
     private let tryAgainDelay: Duration
     private let now: () -> Date
     /// Asked after a successful join: the reminder it buys is for this very game.
@@ -44,13 +54,14 @@ final class EventDetailViewModel {
          errorCenter: ErrorCenter,
          recorder: any InteractionRecorder,
          logger: any Logging,
+         changes: ChangeTracker,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
          now: @escaping () -> Date = { .now },
          pushOptIn: any PushOptIn = NoPushOptIn(),
          joins: (any GameJoinNoting)? = nil,
          onChange: @escaping @MainActor (SportEvent) -> Void) {
         self.event = event
-        (self.pushOptIn, self.joins) = (pushOptIn, joins)
+        (self.pushOptIn, self.joins, self.changes) = (pushOptIn, joins, changes)
         self.repository = repository
         self.identity = identity
         self.myGroups = myGroups
@@ -74,7 +85,8 @@ final class EventDetailViewModel {
                          userID: identity.currentUserID,
                          now: now(),
                          chatEnabled: AppConfig.FeatureFlags.chat,
-                         context: context)
+                         context: context,
+                         isGuest: isGuest)
     }
 
     /// What the map's panel offers for this event.
@@ -102,6 +114,7 @@ final class EventDetailViewModel {
         } catch {
             guard !AppError.isCancellation(error) else { return }
             logger.warning(.events, "Loading participants of event \(event.id) failed: \(error)")
+            noteGone(by: error)
             errorCenter.report(error)
         }
     }
@@ -117,7 +130,13 @@ final class EventDetailViewModel {
     /// rooms Mine holds) and earns the reminder prompt once the control is free: both run after `update` released
     /// `isBusy`, so a Leave tapped during the prompt owns the flag to its own end.
     func join() async {
-        guard await update("Join", wantsToParticipate: true, { try await repository.join(eventId: event.id) }) else { return }
+        let wasIn = event.participates
+        guard await update("Join", wantsToParticipate: true, { try await repository.join(eventId: event.id) }) else {
+            // Refused, yet the event read back shows the caller in: an earlier try landed behind a lost answer.
+            // The popup stands; the room still follows the game into Mine.
+            if !wasIn, event.participates, !isGone { await syncRoomAfterJoin() }
+            return
+        }
         joins?.noteJoinedGame(event.id)
         await syncRoomAfterJoin()
         await pushOptIn.offerReminders()
@@ -126,11 +145,17 @@ final class EventDetailViewModel {
     /// A landed leave takes the room off Chats at once: Mine reloads for the backend's order, and the room is dropped
     /// whatever the eventually consistent index still answers (the tournament leave's recipe).
     func leave() async {
-        guard await update("Leave", wantsToParticipate: false, { try await repository.leave(eventId: event.id) }) else { return }
+        let wasIn = event.participates
+        let left = await update("Leave", wantsToParticipate: false, { try await repository.leave(eventId: event.id) })
+        // Refused, yet the event read back shows the caller out: an earlier try landed behind a lost answer, and
+        // the room leaves Chats all the same.
+        guard left || (wasIn && !event.participates && !isGone) else { return }
         await myGroups.reload()
         // Re-checked after the await: a Join that landed while the reload was out keeps its room.
         guard !event.participates else { return }
         myGroups.remove(id: event.id)
+        // The room leaving Mine tells the lists of games; this screen made the change and needs no second look.
+        acknowledgedVersion = changes.version
     }
 
     /// The room is a group under the event's id: `RoomChatOpener` fetches it, places a member room into Mine and the
@@ -141,9 +166,17 @@ final class EventDetailViewModel {
         guard permissions.canOpenChat, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        await chatGate.run("Open chat for event \(event.id)") { [self] in
-            openedRoom = try await roomOpener.room(id: event.id, whenUnavailable: .eventChatUnavailable)
-        }
+        let what = "Open chat for event \(event.id)"
+        await chatGate.run(what,
+                           settling: { [self] _ in
+                               // A room that cannot be answered may be a game that is no longer there: asked
+                               // before the popup.
+                               await readAgain(after: what)
+                               return false
+                           },
+                           { [self] in
+                               openedRoom = try await roomOpener.room(id: event.id, whenUnavailable: .eventChatUnavailable)
+                           })
     }
 
     /// A landed join entered the caller into the room: Mine reloads (its index may lag), and the room is placed
@@ -175,7 +208,8 @@ final class EventDetailViewModel {
         let what = "\(action) for event \(event.id)"
         return await gate.run(what,
                               settling: { [self] error in
-                                  await readBack(what, despite: error, wantsToParticipate: wantsToParticipate)
+                                  guard !noteGone(by: error) else { return false }
+                                  return await readBack(what, despite: error, wantsToParticipate: wantsToParticipate)
                               },
                               { [self] in
                                   let updated = try await change()
@@ -202,7 +236,7 @@ final class EventDetailViewModel {
                   logger: logger,
                   tryAgainDelay: tryAgainDelay,
                   report: { [errorCenter] in errorCenter.report($0) },
-                  isExpected: { $0.isParticipationConflict })
+                  isExpected: { $0.isParticipationRefusal })
     }
 
     /// `openChat`'s gate: the room the backend cannot answer yet (pre-backfill events have none) is its expected
@@ -239,18 +273,11 @@ final class EventDetailViewModel {
         event = listed
     }
 
+    /// The lists hear of the change through `onChange` and the tracker moves with them: that version is this
+    /// screen's own and costs no second read.
     private func apply(_ updated: SportEvent) {
         event = updated
         onChange(updated)
-    }
-}
-
-private extension AppError {
-    /// Refusals (the 409s) that mean the event changed under the caller: expected product states, not failures.
-    var isParticipationConflict: Bool {
-        switch self {
-        case .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .tryAgainLater: true
-        default: false
-        }
+        acknowledgedVersion = changes.version
     }
 }

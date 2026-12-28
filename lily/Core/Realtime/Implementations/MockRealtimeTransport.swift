@@ -1,11 +1,13 @@
 import Foundation
 
+#if DEBUG
 /// An in-memory bus standing in for the realtime API: the mock repositories `post` what the backend would publish,
-/// and every live subscription to that channel receives it. Connects anywhere, refuses nothing.
+/// and every live subscription to that channel receives it. Connects anywhere, refuses nothing, and confirms every
+/// subscription as it is made.
 final class MockRealtimeTransport: RealtimeTransport {
     private struct Subscription {
         let channel: RealtimeChannel
-        let continuation: AsyncThrowingStream<RealtimeEnvelope, any Error>.Continuation
+        let continuation: AsyncThrowingStream<RealtimeDelivery, any Error>.Continuation
     }
 
     private var subscriptions: [UUID: Subscription] = [:]
@@ -19,10 +21,11 @@ final class MockRealtimeTransport: RealtimeTransport {
         logger.debug(.chat, "Mock realtime connected")
     }
 
-    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeEnvelope, any Error> {
+    func subscribe(to channel: RealtimeChannel) -> AsyncThrowingStream<RealtimeDelivery, any Error> {
         let id = UUID()
-        let (stream, continuation) = AsyncThrowingStream<RealtimeEnvelope, any Error>.makeStream()
+        let (stream, continuation) = AsyncThrowingStream<RealtimeDelivery, any Error>.makeStream()
         subscriptions[id] = Subscription(channel: channel, continuation: continuation)
+        continuation.yield(.subscribed)
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor [weak self] in self?.subscriptions[id] = nil }
         }
@@ -38,6 +41,7 @@ final class MockRealtimeTransport: RealtimeTransport {
 
     /// Delivers to every subscriber of `channel`; nobody listening is fine.
     func post(_ envelope: RealtimeEnvelope, to channel: RealtimeChannel) {
-        subscriptions.values.filter { $0.channel == channel }.forEach { $0.continuation.yield(envelope) }
+        subscriptions.values.filter { $0.channel == channel }.forEach { $0.continuation.yield(.envelope(envelope)) }
     }
 }
+#endif

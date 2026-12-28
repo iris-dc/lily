@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 nonisolated extension MockCoachFixtures {
     /// The photos a coach of the mock world holds: drawn court scenes, two coaches in three with three to six of
     /// them and the third with none, so a page with a cover and a page without are both there. The caller's own
@@ -18,3 +19,4 @@ nonisolated extension MockCoachFixtures {
 
     private static let drawnPhotoSide = 512
 }
+#endif

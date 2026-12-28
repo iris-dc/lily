@@ -119,7 +119,7 @@ struct CoachScheduleWeeksTests {
         viewModel.showNextWeek()
         await viewModel.load()
         #expect(viewModel.selectedStart == Harness.tuesdayAtFour && viewModel.selectedEnd != nil)
-        #expect(viewModel.grid == nil && viewModel.isSelected(.free(startsAt: Harness.tuesdayAtFour)))
+        #expect(viewModel.grid == nil && viewModel.week.choice(viewModel.selectedStart) == nil)
         viewModel.beginRequest()
         #expect(viewModel.request?.startsAt == Harness.tuesdayAtFour)
 

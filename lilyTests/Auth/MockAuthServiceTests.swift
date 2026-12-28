@@ -93,6 +93,30 @@ struct MockAuthServiceTests {
 
         #expect(store.stored == nil)
     }
+
+    /// The session shows the landing before it asks the service, so a guest can enter while the sign-out is
+    /// out: that choice is what the next launch reads, as with the real service.
+    @Test func aGuestChoiceMadeWhileTheMockSignsOutIsKept() async throws {
+        let store = InMemorySessionStore()
+        store.stored = .signedIn(TestFixtures.session)
+        let service = MockAuthService(delay: .milliseconds(1), store: store, sleep: { @MainActor _ in store.stored = .guest })
+
+        try await service.signOut(.userSignedOut(account: nil))
+
+        #expect(store.stored == .guest)
+    }
+
+    /// A sign-out that failed leaves its marker, which reads as signed out and goes at the next launch's check.
+    @Test func aFailedSignOutLeavesAMarkerTheNextRestoreClears() async throws {
+        let (service, store) = makeService(.fail(.network))
+        store.stored = .signedIn(TestFixtures.session)
+
+        await #expect(throws: AppError.network) { try await service.signOut(.userSignedOut(account: nil)) }
+        #expect(store.stored == .signingOut)
+
+        #expect(try await service.restoreSession() == nil)
+        #expect(store.stored == nil)
+    }
 }
 
 @MainActor

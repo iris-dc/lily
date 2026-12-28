@@ -1,10 +1,12 @@
 import Foundation
 
+#if DEBUG
 /// Group chats without a backend, over the shared group mock, so Mine, the rooms and the rosters treat a chat made
 /// here like any group. The refusals are the backend's, in its order, and reach the caller in the words the remote
 /// repository gives them (`AppError.inAGroupChat`): a guest's write is the 401; a body the backend would answer 400
 /// is the route's failure; then a held id, where a repeat of the creation answers the chat as it is now, other
-/// details are `GROUP_ID_REUSED` and anything else under the id is taken; the cap on owned chats; an unknown person.
+/// details are `GROUP_ID_REUSED` and anything else under the id is taken; the cap on owned chats; a person the
+/// caller shares no group, room or game with, answered like an account that is gone.
 /// An outsider of a private chat finds none, a room that is no chat and a rename by anyone but the owner are
 /// forbidden, and people who do not fit are refused. The invite links are in `+InviteLinks`.
 final class MockGroupChatRepository: GroupChatRepository {
@@ -32,6 +34,7 @@ final class MockGroupChatRepository: GroupChatRepository {
     var inviteTokens = MockGroupChatFixtures.inviteTokens
 
     init(groups: MockGroupRepository,
+         events: MockEventRepository? = nil,
          identity: any IdentityProvider,
          logger: any Logging,
          now: @escaping () -> Date = { .now }) {
@@ -39,7 +42,7 @@ final class MockGroupChatRepository: GroupChatRepository {
         self.identity = identity
         self.logger = logger
         self.now = now
-        pool = MockInviteCandidatePool(groups: groups, now: now)
+        pool = MockInviteCandidatePool(groups: groups, events: events, now: now)
     }
 
     func create(_ draft: GroupChatDraft) async throws -> SportGroup {
@@ -144,14 +147,16 @@ final class MockGroupChatRepository: GroupChatRepository {
         return group
     }
 
-    /// Each id with the name the mock knows it by: a roster's, else a game host's (the pool names both).
+    /// Each id with the name the caller knows it by. Like the backend, a chat takes only people the caller shares
+    /// a group, a room or a game with (the pool); the first one who is not refuses the request whole.
     private func named(_ userIDs: [String]) async throws -> [Counterpart] {
         guard !userIDs.isEmpty else { return [] }
         var seen: Set<String> = []
         let known = try await pool.candidates(excludingGroup: nil, seen: &seen) { _ in false }
         return try userIDs.map { userID in
-            let name = groups.displayName(ofUser: userID) ?? known.first { $0.userId == userID }?.displayName
-            guard let name else { throw AppError.userNotFound }
+            guard let name = known.first(where: { $0.userId == userID })?.displayName else {
+                throw AppError.overtaken(.personOutOfReach)
+            }
             return Counterpart(userId: userID, displayName: name, avatar: MockPhotoStore.fixturePortrait(of: userID))
         }
     }
@@ -164,3 +169,4 @@ final class MockGroupChatRepository: GroupChatRepository {
         GroupMember(userId: person.userId, displayName: person.displayName, role: .member, joinedAt: joinedAt)
     }
 }
+#endif

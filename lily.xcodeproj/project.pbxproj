@@ -413,9 +413,10 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "lily-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = iskra;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "iskra uses the camera to take photos for your chats and your profile.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "iskra connects to a Laurel backend running on your Mac during development.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows games near you and how far away they are.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows events near you and how far away they are.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "iskra saves the pictures you pick from a chat to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -453,8 +454,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "lily-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = iskra;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "iskra uses the camera to take photos for your chats and your profile.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows games near you and how far away they are.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows events near you and how far away they are.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "iskra saves the pictures you pick from a chat to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -628,8 +630,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "lily-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = iskra;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "iskra uses the camera to take photos for your chats and your profile.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows games near you and how far away they are.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "iskra shows events near you and how far away they are.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "iskra saves the pictures you pick from a chat to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

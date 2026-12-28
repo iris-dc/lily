@@ -71,8 +71,10 @@ extension View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ChatsView(dependencies: .makeMock())
     }
 }
+#endif

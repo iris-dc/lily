@@ -130,6 +130,21 @@ nothing here performs I/O or touches shared state. Limits come from
   `enum TimeIssue { tooFarBack, tooFarAhead }`, `func timeIssue(now:) -> TimeIssue?`, `func isValid(now:) -> Bool`
   (replace `init(proposal:now:)` and `var isValid`)
   [`lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft`].
+- **2026-12-26.** `[lily/Features/Tournaments/Models/MatchCorrection.swift:MatchCorrection]`: `nonisolated enum
+  MatchCorrection: Hashable, Sendable { case score(scoreA: Int, scoreB: Int), walkover(winnerEntryID: String) }` with
+  `applied(to:by:at:)`, `isStanding(on:)`, `static walkoverSides(of:)`; in the same file
+  `TournamentMatch.holdsEnteredResult` and `Tournament.takesCorrections(now:)`.
+  `[lily/Features/Tournaments/Models/MatchActions.swift:MatchActions]`: `init(detail:match:userID:now:)` (takes
+  `now`), `canCorrect`, `offersWalkover`; `takesScore` includes a correction.
+  `[lily/Features/Tournaments/Models/MatchWrite.swift:MatchWrite.correction]`: `case correction(MatchCorrection)`.
+  `[lily/Features/Tournaments/Models/MatchScoreDraft.swift:MatchScoreDraft.restates]`.
+  `[lily/Features/Tournaments/Models/TournamentDetail.swift:TournamentDetail.correcting]`: `func correcting(_ match:
+  TournamentMatch, at date: Date) -> TournamentDetail`.
+  `[lily/Features/Tournaments/Models/Tournament.swift:Tournament.recrowning]`.
+  `[lily/Features/Tournaments/Models/TournamentEntry.swift:EntryMember.manualID]`: `static func
+  manualID(forClientMemberID id: String) -> String`.
+  `[lily/Features/Tournaments/Models/TournamentPayloads.swift:MatchCorrectionPayload]`; `ManualMemberPayload` gains
+  `clientMemberId`.
 
 ## Invariants
 
@@ -277,6 +292,27 @@ nothing here performs I/O or touches shared state. Limits come from
   `deadlineRange(now:rules:)` begins at `InstantWindow.forms.pickerEarliest(now:)`
   [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft.deadlineRange`].
 
+- **2026-12-25** (review finding LE-04). `TournamentParticipation` is `.leave` for a caller who entered while the
+  status is `registration`, whatever the deadline, and `.entered` in any other status
+  (`lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentParticipation.init`), as the
+  backend's leave and the mock's read the status alone. Joining still follows `isRegistrationOpen(now:)`.
+- **2026-12-26.** `MatchActions`: the organiser's record, confirm, walkover and schedule need the tournament in
+  progress; `canCorrect` is the organiser's on a `confirmed` or `walkover` match of a tournament that
+  `takesCorrections(now:)` (in progress, or completed with `now < completedAt + correctionWindow`; a completion nobody
+  stamped opens no window); a side, a guest and an outsider are never offered it, and a tournament that is over offers
+  nothing else. `MatchCorrection.applied` is the organiser's record (`recording`) or walkover; `isStanding` wants the
+  same kind of result, score and winner; `walkoverSides` leaves out the side that holds a walkover.
+  `TournamentDetail.correcting` swaps the match in, recomputes a round robin's table, places the winner in the next
+  match of a bracket, and for a completed tournament whose results name another winner sets it and `updatedAt`,
+  keeping `completedAt`; a match the detail does not hold changes nothing. `MatchWrite.correction` landed when the
+  match stands so by the caller's hand. `MatchCorrectionPayload` encodes one half and omits the other. `manualID` is
+  `manual#` and the id lower-cased.
+
+- **2026-12-26.** `TournamentDraft` reads its name, `MatchScheduleDraft` its place and `TeamNameIssue` the name it
+  judges through `String.asName` [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft`,
+  `lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft`,
+  `lily/Features/Tournaments/Models/TeamNameIssue.swift:TeamNameIssue`].
+
 ## Side Effects
 
 - None. Every function is pure; the in-place mutations are `TournamentDraft.select(format:)` and the drafts' plain
@@ -298,3 +334,72 @@ nothing here performs I/O or touches shared state. Limits come from
 
 - **2026-12-24.** `MatchScheduleDraftTests` (12 cases); `TournamentDraftWindowTests`
   (`aStoredDeadlineOutsideTheKeptRangeIsNotKept`, `theFirstDeadlineThePickerOffersIsTaken`: 11 cases).
+
+- **2026-12-25.** `TournamentParticipationTests.participationFollowsTheMatrix` ("entered, past the deadline",
+  "entered, cancelled").
+- **2026-12-26** (compiled, not run). `MatchCorrectionTests` (9); `MatchActionsTests` (every call names `now`; the
+  organiser on a confirmed match is offered only the correction); `TournamentUnseenValuesTests`.
+- **2026-12-26**: `lilyTests/Validation/NameRuleTests.swift` (`aTournamentsNameAndAMatchsPlaceAreReadAsNames`,
+  `aTeamOrAPlayerNamedByNothingToSeeIsTooShort`).
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `TournamentDraft.Rules.storedStart: Date?`, `keepsStart(_:)`, and
+  `Rules.editing(entryCount:isLocked:storedDeadline:storedStart:)`
+  [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft.Rules`];
+  `Tournament.deadlineCaption(now:)` [`lily/Features/Tournaments/Models/Tournament.swift:Tournament.deadlineCaption`];
+  `TournamentDetailSection.emptyMessage(for:)`; `TournamentReadOccasion` (`version`, `isActive`: what one run of a
+  tournament screen's reading task is for) [`lily/Features/Tournaments/Models/TournamentReadOccasion.swift:TournamentReadOccasion`];
+  `MatchSchedule` is no longer `Codable`.
+- Invariants: an edit's start sent back as stored (`InstantWindow.isKept`) is judged neither too soon nor too
+  far; a start that moved lies `AppConfig.Events.Editing.startMargin` ahead (the edit had no margin).
+  `proposedDeadline(before:now:)` is a day before the start, or halfway to a start nearer than that, never
+  "now". `MatchScoreDraft.parsed` reads decimal digits of any script and nothing else, without overflow.
+- Side Effects: none.
+- Verification: `lilyTests/Tournaments/TournamentDraftTests.swift`, `TournamentDraftWindowTests.swift`,
+  `MatchScoreDraftTests.swift`, `TournamentModelTests.swift` (written, not run).
+
+### The room of a started tournament
+
+- Interface: `TournamentRoomStanding` (`.member`, `.left`, `.removed`), `TournamentRoomState` (`read`,
+  `closesScreen`, `removals: [RoomRemoval]?`, `removalsUnavailable`, `removal(of:)`, `mutating
+  note(holdsCaller:askedByReader:)` (`askedByReader` defaults to `false`), `note(removals:)`,
+  `noteRemoved(_:at:)`, `noteLetBack(_:)`) and
+  `Tournament.hasRoomOfItsOwn(for:)`
+  [`lily/Features/Tournaments/Models/TournamentRoomStanding.swift:TournamentRoomStanding`,
+  `TournamentRoomState`, `Tournament.hasRoomOfItsOwn(for:)`]; `RoomRemoval` (`userId`, `displayName`, `leftAt`;
+  `Codable`, `Hashable`, `Identifiable` by `userId`, `Sendable`; `caption(formattingDatesWith:)`) and
+  `[RoomRemoval].latestFirst` [`lily/Features/Tournaments/Models/RoomRemoval.swift:RoomRemoval`];
+  `TournamentStatus.isPastRegistration`
+  [`lily/Features/Tournaments/Models/TournamentFormat.swift:TournamentStatus.isPastRegistration`];
+  `Tournament.rotatingRoomEpoch()` [`lily/Features/Tournaments/Models/Tournament.swift:Tournament.rotatingRoomEpoch()`];
+  `TournamentPermissions.canLeaveRoom`, `canRejoinRoom`, `canRemoveFromRoom`, its rule taking
+  `room: TournamentRoomStanding = .member`
+  [`lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions`];
+  `TournamentConfirmation.leaveRoom`, `.removeFromRoom(EntryMember)` and `.letBackIntoRoom(RoomRemoval)`
+  [`lily/Features/Tournaments/Models/TournamentConfirmation.swift:TournamentConfirmation`]; `isTournamentRefusal`,
+  `isWorthAFreshDetail` and `leavesTournamentWriteOutcomeUnknown` in a `nonisolated extension AppError`
+  [`lily/Features/Tournaments/Models/AppError+TournamentWrites.swift:AppError.isTournamentRefusal`].
+- Invariants: `isPastRegistration` is `inProgress`, `completed` or `cancelled`; an unknown status is not.
+  `hasRoomOfItsOwn(for:)` is a signed-in player who is not the organiser, past registration. Permissions read
+  `room` only where the room is the caller's own and chat is on: there `canOpenChat` needs `.member`,
+  `canLeaveRoom` is `.member`, `canRejoinRoom` is `.left` on a `.standalone` detail, and `.removed` offers none
+  of the three; everywhere else `room` changes nothing. `canRemoveFromRoom` is the organiser past registration
+  with chat on, and is also who reads the removals and lets a player back. `showsMenu` holds `canLeaveRoom` and
+  `canRemoveFromRoom`, so the organiser of a tournament that is over keeps a menu for the list of removals.
+  `TournamentRoomState.note(holdsCaller:askedByReader:)` sets `.member` for a room that holds the caller and
+  `.left` for one that does not, except that `.removed` is kept unless `askedByReader`: the room cannot tell a
+  removal from a departure, nor a removal that stands from one the organiser took back.
+  `removals` is `nil` until the backend listed them or one was made on the screen; `note(removals:)` replaces
+  them with the backend's list, latest first, and clears `removalsUnavailable`; `noteRemoved` adds a removal
+  made on the screen once, with the moment it is given; `noteLetBack` drops one. `latestFirst` orders by
+  `leftAt` descending and, for the same moment, by `userId`. A removal's caption is "Removed <date>". The
+  leave's and the removal's confirmations are destructive, the undo's is not; each carries a message
+  (`message(entries:)`): what the person keeps, or that the player rejoins by themselves and is not told.
+  `isTournamentRefusal` holds `.tournamentRoom`.
+- Side Effects: none.
+- Verification (written, not run): `TournamentRoomPermissionsTests`, `RoomRemovalTests` (in
+  `lilyTests/Tournaments/TournamentRoomUndoTests.swift`),
+  `TournamentConfirmationTests.theChatsConfirmationsSayWhatStays`,
+  `TournamentConfirmationTests.lettingAPlayerBackSaysThatTheyRejoinThemselvesAndAreNotTold`,
+  `RemoteTournamentRoomTests.everyRefusalOfTheRoomIsAnExpectedOne`.

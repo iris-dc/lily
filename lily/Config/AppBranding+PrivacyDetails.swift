@@ -4,13 +4,15 @@ nonisolated extension AppBranding.Privacy {
     /// "What we store, and why": one paragraph per store, each opened by its bold lead, as the served page writes them.
     static var storage: Section {
         Section(title: localized("What we store, and why"),
-                paragraphs: [account, creations, photos, devices, statistics, feedbackKept, moderationKept, position, logs])
+                paragraphs: [account, creations, coaching, premium, photos, devices, statistics, feedbackKept,
+                             moderationKept, position, logs])
     }
 
-    /// "Deleting your account": the in-app flow, the tombstones and bounded traces, and what outlives deletion.
+    /// "Deleting your account": the in-app flow, the tombstones and bounded traces, what outlives deletion, and
+    /// what becomes of coaching and of a Premium subscription.
     static var deletion: Section {
         Section(title: localized("Deleting your account"),
-                paragraphs: [deletionFlow, deletionTraces, deletionRemainder])
+                paragraphs: [deletionFlow, deletionTraces, deletionRemainder, deletionOfCoachingAndPremium])
     }
 
     private static var account: Paragraph {
@@ -34,6 +36,32 @@ nonisolated extension AppBranding.Privacy {
             """))
     }
 
+    private static var coaching: Paragraph {
+        Paragraph(lead: localized("Coaching."), body: localized("""
+            If you offer coaching, we store your coach page: its headline and text, your sports, the area you coach \
+            in (a place name and a spot on the map), a meeting point, your time zone, your offers with their prices \
+            and your hours. A listed page is shown to anyone, also to people who are not signed in. When you ask a \
+            coach for a session or a pack of sessions, we store the request — who asked whom, the offer, the time, \
+            the price and the note you write with it — and the answers to it; after a session, the notes and \
+            homework the coach writes for you, and the review you leave (stars, tags and text), which is shown on \
+            the coach's page under your name. Only the coach and the client see a session and its notes. A session \
+            that took place is kept without a fixed term, as part of both people's history; a cancelled session and \
+            an unanswered request are removed 90 days after their date, a declined or withdrawn request after 7 \
+            days, and a closed pack after 90 days.
+            """))
+    }
+
+    private static var premium: Paragraph {
+        Paragraph(lead: localized("Premium."), body: localized("""
+            A Premium subscription is sold and billed by Apple; we never receive your payment details. With a \
+            purchase the app gives Apple your account identifier, so that Apple's record of the purchase names the \
+            account it was bought for. The app sends that record, signed by Apple, to our servers, and Apple tells \
+            them of renewals, cancellations and refunds. From these we store which plan you have, Apple's \
+            identifiers of the purchase, when it was bought, when it runs out and whether Apple took it back, so \
+            that Premium is yours on every device you sign in on (performance of our contract with you).
+            """))
+    }
+
     private static var photos: Paragraph {
         Paragraph(lead: localized("Photos."), body: localized("""
             A profile photo you set, and the photos a coach adds to their coach page, are stored so that other \
@@ -49,9 +77,10 @@ nonisolated extension AppBranding.Privacy {
     private static var devices: Paragraph {
         Paragraph(lead: localized("Your devices."), body: localized("""
             If you allow notifications, we store your device's push token, together with its platform, the app's \
-            version and the language it shows, so notifications arrive and are worded in your language. A device's \
-            record is removed 180 days after its last registration — the app refreshes the registration while you \
-            stay signed in — and all your devices are deleted when you delete your account.
+            version, the language it shows, whether the app is a development or a production build, and the kinds of \
+            notification you switched off, so notifications arrive, are worded in your language and leave out what \
+            you muted. A device's record is removed 90 days after its last registration — the app refreshes the \
+            registration while you stay signed in — and all your devices are deleted when you delete your account.
             """))
     }
 
@@ -75,9 +104,10 @@ nonisolated extension AppBranding.Privacy {
 
     private static var moderationKept: Paragraph {
         Paragraph(lead: localized("Moderation."), body: localized("""
-            An abuse report, including a copy of a reported message or review so it can be judged even after a \
-            deletion, is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log \
-            that holds identifiers and short labels of what changed — an event's title, a group's or tournament's \
+            An abuse report, including a copy of a reported review so it can be judged even after a \
+            deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one, and \
+            no moderator reads a chat. Moderator actions, and every event and account deletion, are written to \
+            an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's \
             name, a status, a reason — never message text or email addresses, and has no expiry, because it is \
             what holds moderators accountable (our legitimate interest in keeping the service safe).
             """))
@@ -95,8 +125,12 @@ nonisolated extension AppBranding.Privacy {
     private static var logs: Paragraph {
         Paragraph(lead: localized("Technical logs."), body: localized("""
             Our servers keep operational logs for debugging and abuse protection; they can include your account \
-            identifier and, when a request is refused for being too frequent, your network address. They are \
-            deleted after about two weeks.
+            identifier and, when a request is refused for being too frequent, your network address. They are deleted \
+            after about two weeks. The load balancer in front of the servers keeps a line for every request for 30 \
+            days: when it came, the network address it came from, the address it asked for — which can carry the \
+            rounded position and the words of a search sent with it, and your device's push token when the app \
+            unregisters it — and the name and version of the software that sent it. It does not record the sign-in \
+            token.
             """))
     }
 
@@ -135,6 +169,18 @@ nonisolated extension AppBranding.Privacy {
             permanent entry recording that the deletion completed; usage statistics expire at most 180 days after \
             they were recorded; and a minimal identifier-only marker of the completed deletion keeps the deleted \
             account refused for 30 days and then expires.
+            """))
+    }
+
+    private static var deletionOfCoachingAndPremium: Paragraph {
+        Paragraph(body: localized("""
+            If you coach, your coach page is deleted together with the reviews written about it. Requests and \
+            sessions still ahead, as a coach or as a client, are declined or cancelled and the other person is told. \
+            Sessions that took place stay in the other person's history under a neutral name, without the coach's \
+            notes, which are erased; reviews you wrote stay on the coach's page under a neutral name. Your Premium \
+            record is deleted with your account, but deleting your account does not cancel the subscription: cancel \
+            it in your Apple account first. A marker of the subscription keeps your old account identifier, with no \
+            expiry, so that the same purchase is recognised if it is used with a new account.
             """))
     }
 }

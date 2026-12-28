@@ -100,27 +100,8 @@ private struct CoachPhotoSourcePage: View {
     @State private var standing: NavigationPath?
 
     var body: some View {
-        Group {
-            switch step {
-            case .library:
-                PhotoLibraryPage(limit: max(model.placesLeft, 1),
-                                 onPick: { pictures, unread in
-                                     leave()
-                                     if unread > 0 { model.reportFailedPick() }
-                                     Task { await model.add(pictures) }
-                                 },
-                                 onFailure: {
-                                     leave()
-                                     model.reportFailedPick()
-                                 })
-            case .camera:
-                CameraPage { shot in
-                    leave()
-                    Task { await model.add([shot]) }
-                }
-            }
-        }
-        .onAppear { standing = standing ?? navigation.coachesPath }
+        CoachPhotoSource(step: step, model: model, leave: leave)
+            .onAppear { standing = standing ?? navigation.coachesPath }
     }
 
     private func leave() {

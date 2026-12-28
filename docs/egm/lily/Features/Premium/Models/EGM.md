@@ -49,6 +49,12 @@ the offer's story of three pages.
   `countedGames: Set<String> = []`, `standingMilestone: Int?`, `shownMilestones: [Int] = []`, `lastShown: Date?`,
   `closedLapse: Date?`.
 
+- **2026-12-25** (LF-03). `SubscriptionBilling` (`nonisolated enum: Equatable, Sendable`, cases `none`, `subscribed`,
+  `unknown`; `lily/Features/Premium/Models/SubscriptionBilling.swift:SubscriptionBilling`).
+
+- **2026-12-26.** `MockPremiumTransaction` carries `accountToken: UUID?` (none for a renewal made on the store's own
+  pages), `id: UInt64` and `subscriptionID: String` [`lily/Features/Premium/Models/MockPremiumTransaction.swift:MockPremiumTransaction`].
+
 ## Invariants
 
 - `PremiumState` keeps Laurel's key names, omits optionals, reads ISO-8601 instants through the client's decoder,
@@ -125,3 +131,7 @@ first also read `AppConfig.Premium`.
   for this entry. `MemberMarkDoor` is pinned by `lilyTests/Premium/MemberMarkDoorTests.swift`
   (`aSignedInCallerWhoIsNoMemberIsLedToTheOffer`, `aMemberTheirOwnProfileAndAGuestSeeOnlyAMark`,
   `aCallerTheBackendHasNotAnsweredForSeesOnlyAMark`), read the same way.
+
+- **2026-12-26**: `lilyTests/Premium/MockPremiumWorldTests.swift` (`MockPremiumHoldersTests`).
+
+- **2026-12-26, the low bucket (T3).** `MockPremiumTransaction` is built into debug builds alone (`#if DEBUG`).

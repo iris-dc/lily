@@ -3,10 +3,13 @@ import SwiftUI
 /// The scene's menu commands, which a hardware keyboard reaches as shortcuts (and iPadOS lists in its menu bar):
 /// ⌘1 onward select the shown tabs in bar order, ⌘N, ⌘⇧N and ⌘⇧T ask Explore for a new game, group or tournament (a guest
 /// is offered sign-in there, as from the "+" button). The commands only touch `AppNavigation`; the views do the rest.
-/// Nothing happens on the launch or landing screens: a create parked there would pop its sheet the moment the user
-/// entered the app.
+/// Nothing happens on the launch or landing screens, nor under anything that stands over the tabs (the profile
+/// sheet, a page over the whole shell, another screen's wizard or sheet, an alert): a create parked there would
+/// pop its sheet the moment the user entered the app or closed what covered it (`ShellCommandGate`).
 struct ShellCommands: Commands {
     let dependencies: AppDependencies
+    /// What is presented over the window, whichever screen presented it.
+    var probe: any PresentationProbing = WindowPresentationProbe()
 
     private var navigation: AppNavigation { dependencies.navigation }
 
@@ -31,15 +34,17 @@ struct ShellCommands: Commands {
         }
     }
 
-    /// Not under the interests page or a Premium offer either: a wizard asked for there would pop up the moment
-    /// it closes. Nor in a shell on its way out under the landing.
     private func inShell(_ action: (AppNavigation) -> Void) {
-        guard dependencies.sessionController.state.showsShell, !isCovered, !navigation.isLeavingShell else { return }
+        guard gate.allows else { return }
         action(navigation)
     }
 
-    /// A page stands over the whole shell: the interests, the welcome offer, or the offer's cover.
-    private var isCovered: Bool {
-        dependencies.interestsPrompt.coversShell || dependencies.premium.welcome.isDue || navigation.premiumOffer != nil
+    /// Read when a command is picked, never kept: every part of it moves.
+    private var gate: ShellCommandGate {
+        ShellCommandGate(showsShell: dependencies.sessionController.state.showsShell,
+                         isLeavingShell: navigation.isLeavingShell,
+                         isUnderAPage: dependencies.interestsPrompt.coversShell || dependencies.premium.welcome.isDue,
+                         holdsShellSheet: navigation.holdsShellSheet,
+                         isPresenting: probe.isPresenting)
     }
 }

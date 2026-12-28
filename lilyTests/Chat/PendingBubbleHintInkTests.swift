@@ -20,7 +20,7 @@ struct PendingBubbleHintInkTests {
         let harness = RealtimeHarness()
         let viewModel = await harness.openChat(for: group, room: .fixture(messages: [.fixture(id: "m1")]))
         viewModel.draft.text = "hello"
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.attachmentTypeNotAllowed]
         await viewModel.send()
         let bubble = try #require(viewModel.pending.first)
         let hint = inRussian { AppBranding.Chat.failedHint(for: bubble) }

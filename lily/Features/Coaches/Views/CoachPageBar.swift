@@ -8,7 +8,7 @@ import SwiftUI
 struct CoachPageBar: View {
     let viewModel: CoachPageViewModel
     /// A guest asked for what only a signed-in caller gets; the words name it in the page's log line.
-    let onGuestAsk: (String) -> Void
+    let onGuestAsk: (CoachGuestAsk) -> Void
 
     private typealias Copy = AppBranding.Coaches.Page
 
@@ -54,7 +54,7 @@ struct CoachPageBar: View {
                 .accessibilityIdentifier(AccessibilityIdentifiers.coachActionBook)
         } else {
             Button {
-                onGuestAsk("book a session")
+                onGuestAsk(.bookSession)
             } label: {
                 bookLabel
             }
@@ -76,7 +76,7 @@ struct CoachPageBar: View {
 
     private func openChat() async {
         if viewModel.chat == .signIn {
-            onGuestAsk("message the coach")
+            onGuestAsk(.message)
         } else {
             await viewModel.message()
         }

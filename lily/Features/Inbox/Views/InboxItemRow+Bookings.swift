@@ -57,6 +57,7 @@ struct BookingNoticeSentence: View {
     }
 }
 
+#if DEBUG
 #Preview("Lapsed and taken back") {
     let dependencies = AppDependencies.makeMock()
     let viewModel = dependencies.makeInboxViewModel()
@@ -96,3 +97,4 @@ struct BookingNoticeSentence: View {
         }
     }
 }
+#endif

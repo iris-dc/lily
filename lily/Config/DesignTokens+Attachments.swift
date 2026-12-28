@@ -7,6 +7,8 @@ nonisolated extension DesignTokens.Symbols {
     static let attach = "plus.circle"
     static let photoLibrary = "photo.on.rectangle"
     static let camera = "camera"
+    /// Where the camera would be for someone who refused it.
+    static let cameraRefused = "camera.badge.ellipsis"
     static let file = "doc"
     static let play = "play.fill"
     /// A video tile whose thumbnail could not be loaded.

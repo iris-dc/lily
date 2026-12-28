@@ -31,6 +31,10 @@ the target's default.
 - `sent` is mutable instance state kept so `AppDependenciesFeedbackTests` can prove the view model is wired to the
   dependencies' own repository; the mock is main-actor isolated like the remote.
 
+- **2026-12-26.** `MockFeedbackRepository.send` takes `AppConfig.Feedback.maxPerDay` messages within any 24 hours and
+  refuses the next with `.rateLimited(retryAfter:)`, the wait until the oldest counted one is a day old
+  [`lily/Features/Feedback/Implementations/MockFeedbackRepository.swift:MockFeedbackRepository.send(_:)`].
+
 ## Side Effects
 
 - Network (`RemoteFeedbackRepository.send`): `POST /api/feedback` (`AppConfig.API.Paths.feedback`,
@@ -43,3 +47,8 @@ the target's default.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Feedback/RemoteFeedbackRepositoryTests.swift`).
+
+- **2026-12-26**: `lilyTests/Feedback/MockFeedbackRepositoryTests.swift`
+  (`fiveMessagesADayAreTakenAndTheSixthNamesItsWait`).
+
+- **2026-12-26, the low bucket (T3).** `MockFeedbackRepository` is built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world.

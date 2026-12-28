@@ -15,6 +15,7 @@ struct CreateGroupViewModelTests {
                                          identity: harness.identity,
                                          store: harness.store,
                                          locationService: harness.location,
+                                         geocoder: MockGeocodingService(),
                                          errorCenter: harness.errorCenter,
                                          logger: harness.logger,
                                          tryAgainDelay: .zero,
@@ -65,6 +66,7 @@ struct CreateGroupViewModelTests {
                                                 identity: harness.identity,
                                                 store: harness.store,
                                                 locationService: FakeLocationService(),
+                                                geocoder: MockGeocodingService(),
                                                 errorCenter: harness.errorCenter,
                                                 logger: harness.logger,
                                                 tryAgainDelay: .zero,
@@ -169,7 +171,7 @@ struct CreateGroupViewModelTests {
 
         #expect(harness.presentedError == .contentRejected)
         #expect(harness.repository.fetchedGroupIDs.isEmpty)
-        #expect(harness.logs(.error).count == 1)
+        #expect(harness.logs(.warning).count == 1 && harness.logs(.error).isEmpty, "a refused text is no fault")
     }
 
     @Test func aTryAgainOnTheCreateIsRepeatedOnce() async {
@@ -201,15 +203,6 @@ struct CreateGroupViewModelTests {
         #expect(harness.repository.fetchedGroupIDs.isEmpty, "no lookup")
         #expect(harness.presentedError == nil)
         #expect(harness.logs(.info).contains { $0.contains("updated with the latest details") })
-    }
-
-    @Test func termsRequiredReachesThePopup() async {
-        fillDraft()
-        harness.repository.actionError = AppError.termsRequired
-
-        await viewModel.submit()
-
-        #expect(harness.presentedError == .termsRequired)
     }
 
     @Test func cancellationStaysQuiet() async {

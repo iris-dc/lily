@@ -102,6 +102,21 @@ extension MockGroupRepositoryTests {
         #expect(after.count == before.count)
     }
 
+    /// Laurel's `MEMBER_BANNED`: a banned row is the bans route's to lift, so a removal says so to whoever may
+    /// remove, and a ban of somebody banned already answers the row as it stands.
+    @Test func aBannedRowIsNotRemovedAndABanOfItChangesNothing() async throws {
+        let repository = makeRepository()
+        let padel = MockGroupFixtures.padelID
+        let priya = MockGroupFixtures.memberID(for: "Priya")
+
+        await #expect(throws: AppError.memberBanned) { try await repository.remove(id: padel, userID: priya) }
+        let again = try await repository.setRole(id: padel, userID: priya, .banned)
+        let bans = try await repository.bans(id: padel)
+
+        #expect(again.userId == priya && again.role == .banned)
+        #expect(bans.map(\.userId) == [priya], "still banned, once")
+    }
+
     @Test func aMemberCannotUnban() async throws {
         let repository = makeRepository()
         let priya = MockGroupFixtures.memberID(for: "Priya")

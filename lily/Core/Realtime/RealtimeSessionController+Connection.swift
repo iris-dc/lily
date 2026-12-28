@@ -27,14 +27,17 @@ extension RealtimeSessionController {
         connectionGeneration += 1
         let generation = connectionGeneration
         guard let endpoint = await endpointProvider.endpoint() else {
+            guard !isSuperseded(generation) else { return wantsConnection }
             state = .unavailable
             logger.info(.chat, "Realtime disabled; catch-up only")
+            if endpointProvider.mayLearnEndpoint { retryStart(lacking: "endpoint", fresh: false) }
             return false
         }
         let token = await token(fresh: fresh)
         guard !isSuperseded(generation) else { return wantsConnection }
         if tokenProvider != nil, token == nil {
-            noteMissingToken(fresh: fresh)
+            logger.warning(.chat, "No access token for the realtime connection; staying disconnected")
+            retryStart(lacking: "token", fresh: true)
             return false
         }
         reconnectsWithoutToken = 0
@@ -48,6 +51,7 @@ extension RealtimeSessionController {
             return wantsConnection
         }
         state = .connected
+        connectedAt = now()
         // A reconnect timer armed by an earlier failure is stale once a connect landed and would later tear this healthy
         // socket down (an .active <-> .inactive flip re-runs resume() while one is pending). The timer that ran this very
         // connect let go of its slot first, so it is never the one cancelled here.
@@ -98,22 +102,22 @@ extension RealtimeSessionController {
     /// A first connect takes the token as it is; every reconnect forces a refresh, or the same token would come back.
     private func token(fresh: Bool) async -> String? {
         guard let tokenProvider else { return nil }
-        return fresh ? await tokenProvider.freshAccessToken() : await tokenProvider.accessToken()
+        return fresh ? await tokenProvider.freshAccessToken().value : await tokenProvider.accessToken().value
     }
 
-    /// A forced refresh that answers no token is most often a network still down: the connection backs off along the
-    /// table instead of staying dead until the next scene change, bounded by `maxReconnectsWithoutToken`. A first
-    /// connect's missing token is the session's problem and arms nothing.
-    private func noteMissingToken(fresh: Bool) {
-        logger.warning(.chat, "No access token for the realtime connection; staying disconnected")
-        guard fresh else { return }
+    /// A connect that cannot start, the first of a foreground included, is most often a network still down: no token
+    /// could be read, or the account that names the endpoint has not loaded. The connection backs off along the
+    /// table instead of staying off until the next scene change, bounded by `maxReconnectsWithoutToken`. A token is
+    /// refreshed by force on the way back only where a token was what lacked.
+    private func retryStart(lacking: String, fresh: Bool) {
         reconnectsWithoutToken += 1
         let bound = AppConfig.Realtime.maxReconnectsWithoutToken
         guard reconnectsWithoutToken <= bound else {
-            logger.warning(.chat, "No access token after \(bound) reconnects; waiting for the next foreground")
+            let what = fresh ? "access \(lacking)" : lacking
+            logger.warning(.chat, "No \(what) after \(bound) reconnects; waiting for the next foreground")
             return
         }
-        scheduleReconnect(reason: "no token")
+        scheduleReconnect(reason: "no \(lacking)", fresh: fresh)
     }
 
     /// Renews at the moment `RenewalDelay` decides: the expiry-bound one for a good token, after a backoff wait otherwise.
@@ -133,35 +137,41 @@ extension RealtimeSessionController {
         arm(\.renewalTask, after: delay) { await $0.reconnect(reason: "token renewal") }
     }
 
-    /// The connection dropped: back off, then reconnect with a fresh token.
-    func scheduleReconnect(reason: String) {
+    /// The connection dropped or could not start: back off, then reconnect, with a fresh token unless told otherwise.
+    func scheduleReconnect(reason: String, fresh: Bool = true) {
         guard isActive, user != nil, reconnectTask == nil else { return }
         let delay = backoff.next(random: random)
         logger.info(.chat, "Chat reconnecting in \(Int(delay))s (\(reason))")
-        arm(\.reconnectTask, after: delay) { await $0.reconnect(reason: reason) }
+        arm(\.reconnectTask, after: delay) { await $0.reconnect(reason: reason, fresh: fresh) }
     }
 
     /// The one timer shape: whatever occupies `slot` is cancelled, the new task waits, lets go of the slot and then acts.
     /// The slot is cleared before the action because a `close()` inside would otherwise cancel the very task doing it.
+    /// A timer replaced as its sleep ended finds itself cancelled and does neither: the slot is its successor's.
     func arm(_ slot: ReferenceWritableKeyPath<RealtimeSessionController, Task<Void, Never>?>,
              after seconds: TimeInterval,
              then action: @escaping @MainActor (RealtimeSessionController) async -> Void) {
         self[keyPath: slot]?.cancel()
         self[keyPath: slot] = Task { [weak self, sleep] in
-            guard (try? await sleep(.seconds(seconds))) != nil, let self else { return }
+            guard (try? await sleep(.seconds(seconds))) != nil, !Task.isCancelled, let self else { return }
             self[keyPath: slot] = nil
             await action(self)
         }
     }
 
-    func reconnect(reason: String) async {
+    func reconnect(reason: String, fresh: Bool = true) async {
         await close(reason: reason)
-        await connect(fresh: true)
+        await connect(fresh: fresh)
     }
 
     /// Ends every subscription and the connection, and the connect in flight if there is one; the desire to be
-    /// connected is untouched.
+    /// connected is untouched. A connection that lasted starts the backoff table over; one that did not leaves the
+    /// next wait where the table has it, so a socket that opens and drops is not reopened every second.
     func close(reason: String) async {
+        if let connectedAt, now().timeIntervalSince(connectedAt) >= AppConfig.Realtime.stableConnectionAge {
+            backoff.reset()
+        }
+        connectedAt = nil
         connectionGeneration += 1
         connectionTask?.cancel()
         renewalTask?.cancel()
@@ -173,6 +183,7 @@ extension RealtimeSessionController {
         pendingResubscribes.values.forEach { $0.cancel() }
         pendingResubscribes = [:]
         subscribedRooms = [:]
+        Array(heardRooms.keys).forEach { stopHearing($0) }
         let wasOpen = state == .connected || state == .connecting
         if state != .unavailable { state = .disconnected }
         guard wasOpen else { return }
@@ -193,7 +204,7 @@ extension RealtimeSessionController {
         // Resubscribing at an epoch a page revealed reopens the gap the catch-up just closed, for those rooms only;
         // their watermarks say nothing new, so this pass names them outright.
         guard !moved.isEmpty else { return }
-        await catchUp.catchUpRooms(moved.sorted(), maxConcurrent: limit)
+        await catchUp.catchUpRooms(moved.sorted(), openRoomID: openRoom?.groupID, maxConcurrent: limit)
     }
 
     /// The resume protocol did not run because there is no connection to run it after: the open chat's room still
@@ -202,7 +213,7 @@ extension RealtimeSessionController {
     func catchUpOpenRoomWithoutConnection() async {
         guard isActive, state != .connected, let openRoom else { return }
         logger.info(.chat, "No connection; catching up the open room \(openRoom.groupID) over REST")
-        await catchUp.catchUpRooms([openRoom.groupID], maxConcurrent: 1)
+        await catchUp.catchUpRooms([openRoom.groupID], openRoomID: openRoom.groupID, maxConcurrent: 1)
         if let epoch = cache.room(for: openRoom.groupID)?.channelEpoch { noteEpoch(epoch, for: openRoom.groupID) }
     }
 

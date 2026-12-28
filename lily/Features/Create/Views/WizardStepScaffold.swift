@@ -3,10 +3,10 @@ import SwiftUI
 /// The chrome every wizard step shares: what is being created in the bar's centre on every step ("New group"), the
 /// step title as the navigation title with the animated progress mark under
 /// it (the plural-safe "Step n of m" stays as the mark's accessibility label), one short caption under every step
-/// title (the owner's third design round, 2026-11-11), the page's fields easing in over the aurora with a reader that
+/// title, the page's fields easing in over the aurora with a reader that
 /// brings the focused field into view, Cancel in the toolbar, and a transparent bottom bar carrying the one primary
 /// button — Next, or the submit button on the final step — its capsule sitting directly over the content and the
-/// aurora (the same round's supersession of the opaque-bar pin). On the final step a
+/// aurora, never on an opaque bar. On the final step a
 /// stale issue an earlier step owns is named in a hint that pops back to that step. Per-step copy and identifiers
 /// come from the step (`WizardStep`; the creation flow's are in `WizardStepCopy.swift`). The scaffold draws
 /// transparent content only: the one aurora lives in the wizard's shell (`WizardShell`), so a push composites one

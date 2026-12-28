@@ -7,7 +7,7 @@ struct CoachCodingTests {
     @Test func aCoachDecodesEveryContractField() throws {
         let coach = try ContractSamples.decode(Coach.self, from: ContractSamples.coach)
 
-        #expect(coach.id == "sub-9" && coach.displayName == "Marta Kowalska" && !coach.isDeleted)
+        #expect(coach.id == "sub-9" && coach.displayName == "Marta Kowalska")
         #expect(coach.headline == "Former WTA-ranked player, all levels" && coach.about.hasPrefix("One thing"))
         #expect(coach.types == [.tennis] && coach.locationName == "Tennis Club Tiergarten")
         #expect(coach.coordinate == Coordinate(latitude: 52.5127, longitude: 13.337) && coach.venue?.name == coach.locationName)
@@ -18,9 +18,8 @@ struct CoachCodingTests {
         #expect(coach.sessionCount == 214 && coach.listed && coach.availableDays == [1, 2, 4, 6])
         #expect(coach.nextFreeAt == APIJSONCoding.parseInstant("2026-12-08T15:00:00Z") && coach.weeklyHours == nil)
         #expect(coach.createdAt == APIJSONCoding.parseInstant("2026-11-01T09:00:00Z"))
-        #expect(coach.cheapestOffer?.name == "Trial" && coach.shortestOffer?.name == "Trial", "a free offer is the cheapest")
+        #expect(coach.shortestOffer?.name == "Trial")
         #expect(coach.offer(id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")?.name == "Private lesson" && coach.offer(id: "x") == nil)
-        #expect(coach.isCoached(by: "sub-9") && !coach.isCoached(by: nil))
     }
 
     /// The caller's own coach carries the general hours, and they name the days it is available on.
@@ -73,7 +72,7 @@ struct CoachCodingTests {
         let slots = try ContractSamples.decode(CoachSlots.self, from: ContractSamples.coachSlots)
         #expect(slots.timeZone == "Europe/Berlin" && slots.stepMinutes == 30 && slots.days == 2)
         #expect(slots.from == CoachTime.day("2026-12-07") && slots.slots.map(\.free) == [false, true])
-        #expect(slots.slots[0].startsAt == CoachTime.instant("2026-12-07", "16:00") && slots.firstFree == slots.slots[1])
+        #expect(slots.slots[0].startsAt == CoachTime.instant("2026-12-07", "16:00") && slots.slots[1].free)
     }
 
     @Test func aBookingDecodesWithAbsentOptionals() throws {
@@ -145,10 +144,10 @@ struct CoachCodingTests {
         let (full, bare) = (page.items[0], page.items[1])
 
         #expect(page.nextCursor == "eyJjb2FjaElkIjp7IlMiOiJzdWItOSJ9fQ")
-        #expect(full.coachId == "sub-9" && full.authorId == "sub-1" && full.authorName == "Piotr" && !full.isAuthorDeleted)
+        #expect(full.coachId == "sub-9" && full.authorName == "Piotr" && full.authorDeleted == nil && !full.isMine)
         #expect(full.stars == 5 && full.tags == [.clearExplanations, .punctual] && full.text?.hasPrefix("Fixed my serve") == true)
         #expect(full.offerName == "Private lesson" && full.createdAt == APIJSONCoding.parseInstant("2026-12-02T18:30:00Z"))
-        #expect(bare.isAuthorDeleted && bare.stars == 3 && bare.tags.isEmpty && bare.text == nil)
+        #expect(bare.authorDeleted == true && bare.stars == 3 && bare.tags.isEmpty && bare.text == nil)
     }
 
     @Test func theLastPageOfReviewsHasNoCursor() throws {

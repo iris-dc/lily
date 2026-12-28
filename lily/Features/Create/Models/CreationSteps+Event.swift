@@ -13,7 +13,7 @@ nonisolated extension CreationSteps {
         switch issue {
         case .titleMissing, .titleTooLong:
             .name
-        case .startsAtTooSoon, .endsBeforeStart, .tooFarAhead:
+        case .startsAtTooSoon, .endsBeforeStart, .endsTooFarBack, .tooFarAhead:
             .when
         case .placeMissing, .placeNotChosen, .locationNameTooLong:
             .place

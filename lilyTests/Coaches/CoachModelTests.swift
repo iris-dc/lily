@@ -31,7 +31,7 @@ struct CoachModelTests {
     }
 
     @Test func anOfferKnowsItsPriceAndWhetherItsLengthIsValid() {
-        #expect(CoachOffer.fixture(euros: nil).isFree && !CoachOffer.fixture().isFree && CoachOffer.fixture().priceAmount == 45)
+        #expect(CoachOffer.fixture(euros: nil).isFree && !CoachOffer.fixture().isFree)
         #expect(CoachOffer.fixture(minutes: 15).hasValidLength && CoachOffer.fixture(minutes: 240).hasValidLength)
         #expect(!CoachOffer.fixture(minutes: 50).hasValidLength && !CoachOffer.fixture(minutes: 255).hasValidLength)
         #expect(!CoachOffer.fixture(minutes: 0).hasValidLength)
@@ -97,9 +97,10 @@ struct CoachModelTests {
         #expect(asked.replacingUser("marker", with: "u-1").coachId == "coach-2")
         #expect(received.replacingUser("marker", with: "u-1").coachId == "u-1")
         #expect(received.replacingUser("marker", with: nil) == received)
-        let review = CoachReview.fixture().replacingAuthor("u-2", with: "marker")
-        #expect(review.replacingAuthor("marker", with: "u-1").authorId == "u-1")
-        #expect(review.replacingAuthor("marker", with: nil) == review)
+        let review = CoachReview.fixture(mine: true)
+        #expect(review.read(signedIn: true) == review)
+        #expect(review.read(signedIn: false) == CoachReview.fixture(), "a guest's copy says nothing of the author")
+        #expect(CoachReview.fixture().read(signedIn: true) == CoachReview.fixture(), "nobody else's becomes the caller's")
     }
 
     @Test func aCoachsCopiesKeepWhatTheyDoNotChange() {
@@ -187,9 +188,6 @@ struct CoachModelTests {
         #expect(draft.isTextTooLong && !draft.isValid)
         #expect(!ReviewDraft(stars: 6).isValid && !ReviewDraft(stars: 5, tags: [.punctual, .punctual]).isValid)
         #expect(ReviewDraft(stars: 4, text: "  ").trimmedText == nil)
-        let stored = CoachReview.fixture(stars: 4, tags: [.punctual], text: "Good")
-        #expect(ReviewDraft(stars: 4, tags: [.punctual], text: " Good ").describes(stored))
-        #expect(!ReviewDraft(stars: 5).describes(stored))
     }
 
     /// The copy the data layer's own kinds read; a name this build does not know shows as it came.

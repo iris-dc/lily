@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The invite links of the mock's chats, by the backend's rules. A chat has one link, made the first time a member
 /// asks for it; the owner resets it, and the old token is dead from that answer on. A token finds its chat only while
 /// the chat is live and still holds it (unknown, reset and deleted are one answer); the preview names the chat's size
@@ -75,3 +76,4 @@ extension MockGroupChatRepository {
         return url
     }
 }
+#endif

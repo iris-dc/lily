@@ -23,30 +23,17 @@ struct CoachingDashboardView: View {
     /// The pane's packs: the requests for one among what is to answer, and the ones clients hold.
     let packs: CoachingPacksViewModel
     let dependencies: AppDependencies
-    @Environment(\.scenePhase) private var scenePhase
 
     private var reads: CoachingPaneReads { dependencies.makeCoachingPaneReads(coaching: viewModel, packs: packs) }
 
-    /// What one look at the list is for: a change to anything of coaches, or the app coming back to the pane.
-    private struct Occasion: Hashable {
-        let version: Int
-        let isActive: Bool
-    }
-
-    private var occasion: Occasion {
-        Occasion(version: dependencies.coachChanges.version, isActive: scenePhase == .active)
-    }
-
     var body: some View {
         @Bindable var viewModel = viewModel
-        let (occasion, reads) = (occasion, reads)
+        let reads = reads
         return TimelineView(.everyMinute) { timeline in
             CoachingDashboardSections(viewModel: viewModel, packs: packs, reads: reads, moment: timeline.date)
         }
-        .task(id: occasion) {
-            guard occasion.isActive else { return }
-            await reads.loadIfStale()
-        }
+        // One look at the list for every change to anything of coaches, and for the app coming back to the pane.
+        .taskWhileActive(for: dependencies.coachChanges.version) { await reads.loadIfStale() }
         .sheet(item: $viewModel.inviting) { booking in
             let invite = dependencies.makeApproveInviteViewModel(for: booking) { message in
                 await viewModel.approve(booking, message: message)
@@ -105,19 +92,10 @@ private struct CoachingDashboardSections: View {
         // A card that leaves its section, or comes into one, moves the ones under it.
         .cardsSettle(on: waiting.cards + agenda.cards + [asked.held.map(\.id)])
         .coachingPackConfirmations(packs)
-        .alert(item: $viewModel.cancelling,
-               title: { _ in AppBranding.Coaches.Sessions.cancelTitle },
-               actions: { booking in
-                   Button(AppBranding.Coaches.Sessions.cancelSession, role: .destructive) {
-                       Task { await viewModel.cancel(booking) }
-                   }
-                   Button(AppBranding.Coaches.Sessions.keepSession, role: .cancel) {}
-               },
-               message: { _ in Text(Copy.answerMessage) })
+        .asks($viewModel.cancelling,
+              in: { _ in SessionCancelQuestion(for: .session, as: .coach) },
+              confirm: { await viewModel.cancel($0) })
     }
-
-    /// The bookings route's fallback copy, whatever cause the popup named: it says how to try again here.
-    private static var failure: ErrorMessage { ErrorMessageMapper.message(for: .bookingsUnavailable) }
 
     /// What the pane's fade and its slide are keyed on. A list with no booking and one with some draw the same
     /// views here, so they are one phase: the first booking ever, or the last one going, swaps nothing.
@@ -153,15 +131,9 @@ private struct CoachingDashboardSections: View {
         .readableColumn()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.coachingRequests)
-        .alert(item: $viewModel.declining,
-               title: { _ in Copy.declineTitle },
-               actions: { booking in
-                   Button(Copy.decline, role: .destructive) {
-                       Task { await viewModel.decline(booking) }
-                   }
-                   Button(Copy.keepRequest, role: .cancel) {}
-               },
-               message: { _ in Text(Copy.answerMessage) })
+        .asks($viewModel.declining,
+              in: { _ in SessionConfirmation.declineRequest.question(as: .coach) },
+              confirm: { await viewModel.decline($0) })
     }
 
     /// What the bookings' own read puts under the heading: the space their first answer is awaited in, the
@@ -175,11 +147,7 @@ private struct CoachingDashboardSections: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xl)
         case .failed:
-            EmptyStateView.loadFailed(title: Self.failure.title,
-                                      message: AppBranding.Groups.loadFailedMessage,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { _ = await reads.reload() }
-            }
+            EmptyStateView.loadFailed(for: .bookingsUnavailable) { _ = await reads.reload() }
         case .nothing:
             CoachingQuietLine(text: Copy.nothingToAnswer, identifier: AccessibilityIdentifiers.coachingNoRequests)
         case nil:
@@ -215,6 +183,7 @@ private struct CoachingDashboardSections: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -227,3 +196,4 @@ private struct CoachingDashboardSections: View {
         }
     }
 }
+#endif

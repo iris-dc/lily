@@ -159,6 +159,9 @@ backend.
   `GroupChatInviteLink.url(carrying:)` and therefore on the site's host too
   [`lily/Features/GroupChats/Implementations/RemoteGroupChatRepository.swift:RemoteGroupChatRepository.inviteLink(chatID:)`,
   `RemoteGroupChatRepository.resetInviteLink(chatID:)`].
+- **2026-12-26.** `RemoteGroupChatRepository` restates `USER_NOT_FOUND` on create and on adding people as
+  `.overtaken(.personOutOfReach)` (`asInviteRefusal`). `MockGroupChatRepository` (init takes `events:`) names only
+  people of the candidate pool; anybody else is out of reach, where any roster's name used to do.
 
 ## Side Effects
 
@@ -221,3 +224,8 @@ backend.
   the run wear their portraits in its roster and beside their bubbles all the same
   [`lily/Features/GroupChats/Implementations/MockGroupChatRepository.swift:MockGroupChatRepository.named(_:)`,
   `MockGroupChatRepository.row(for:at:)`]. No test reads a photo off a group chat's roster.
+- **2026-12-26** (compiled, not run). `MockGroupChatRepositoryTests`, `RemoteGroupChatRepositoryTests` (adapted).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- The three `Mock*.swift` files of this directory are built into debug builds alone (`#if DEBUG`), like the launch arguments that ask for the mock world; `ci.sh lint` refuses a `Mock*.swift` file or a `#Preview` outside one.

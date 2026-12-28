@@ -76,15 +76,43 @@ struct EventDetailsTests {
         }
     }
 
-    /// A separator of another locale is refused, never read as a grouping one: a lenient parse makes en_US "5,50" into
-    /// 550, and "7.50" into 750 for a French app on an en_CA device.
+    /// A separator of another locale is never read as a grouping one (a lenient parse makes en_US "5,50" into 550,
+    /// and "7.50" into 750 for a French app on an en_CA device). With at most two digits after it, it can only be
+    /// the decimal mark and is read as one; with three it could be either and stays unreadable.
     @Test func aForeignSeparatorIsNeverAHundredfold() {
         let frenchCanada = Locale(identifier: "fr_CA")
-        #expect(Price.parseAmount("5,50", locale: us) == nil)
-        #expect(Price.parseAmount("5.50", locale: germany) == nil)
-        #expect(Price.parseAmount("7.50", locale: frenchCanada) == nil)
+        #expect(Price.parseAmount("5,50", locale: us) == Decimal(string: "5.5"))
+        #expect(Price.parseAmount("5.50", locale: germany) == Decimal(string: "5.5"))
+        #expect(Price.parseAmount("7.50", locale: frenchCanada) == Decimal(string: "7.5"))
         #expect(Price.parseAmount("7,50", locale: frenchCanada) == Decimal(string: "7.5"))
         #expect(Price.parseAmount("5,5", locale: germany) == Decimal(string: "5.5"))
+        #expect(Price.parseAmount("1500,5", locale: us) == Decimal(string: "1500.5"))
+        for text in ["1,500", "1,5000", "12,345.5", "1,5,5", "1.5,5", "5,,5", ",", "5,5 EUR", "-5,5"] {
+            #expect(Price.parseAmount(text, locale: us) == nil, "\(text) in en_US")
+        }
+        for text in ["1.500", "1.5000", "1.5.5", "1,5.5", "5..5", "."] {
+            #expect(Price.parseAmount(text, locale: germany) == nil, "\(text) in de_DE")
+        }
+    }
+
+    /// The decimal pad has one separator key, the device region's. A language fixed in the app keeps the region
+    /// but may bring its own decimal mark (French in Canada writes a comma, English there a point), so the key
+    /// the pad offers must read as the decimal mark, also half-typed.
+    @Test func thePadsSeparatorReadsAsTheDecimalMarkUnderALanguageFixedInTheApp() {
+        let frenchOnAnEnglishPhone = AppLocale.Context.locale(for: .french, current: Locale(identifier: "en_CA"))
+        let englishOnAFrenchPhone = AppLocale.Context.locale(for: .english, current: Locale(identifier: "fr_CA"))
+        #expect(frenchOnAnEnglishPhone.decimalSeparator == "," && englishOnAFrenchPhone.decimalSeparator == ".")
+
+        #expect(Price.parseAmount("7.50", locale: frenchOnAnEnglishPhone) == Decimal(string: "7.5"))
+        #expect(Price.parseAmount("7.", locale: frenchOnAnEnglishPhone) == 7)
+        #expect(Price.parseAmount(".5", locale: frenchOnAnEnglishPhone) == Decimal(string: "0.5"))
+        #expect(Price.parseAmount("7,50", locale: englishOnAFrenchPhone) == Decimal(string: "7.5"))
+        #expect(Price.parseAmount("7,", locale: englishOnAFrenchPhone) == 7)
+
+        var draft = EventDraft(startsAt: .now, currencyCode: "CAD", locale: frenchOnAnEnglishPhone)
+        draft.priceText = "7.50"
+        #expect(draft.price == Decimal(string: "7.5") && !draft.hasUnreadablePrice)
+        #expect(draft.eventPrice == Price(amount: Decimal(string: "7.5")!, currencyCode: "CAD"))
     }
 
     /// The forms seed their price fields with `inputText` and parse what they hold with `parseAmount`, so the two

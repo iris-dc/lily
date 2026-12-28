@@ -184,7 +184,7 @@ struct MockTournamentRepositoryTests {
         let id = MockTournamentFixtures.tableTennisID
         let matchID = MockTournamentFixtures.tableTennisReport.matchID
 
-        let confirmed = try await repository.confirm(id: id, matchID: matchID)
+        let confirmed = try await repository.confirm(id: id, matchID: matchID, scoreA: 3, scoreB: 2)
         #expect(confirmed.match(id: matchID)?.status == .confirmed && confirmed.match(id: matchID)?.confirmedBy == "mock-apple")
         let leader = try #require(confirmed.standings.first)
         #expect(leader.points == 6 && confirmed.entry(id: leader.entryId)?.name == "Jonas")

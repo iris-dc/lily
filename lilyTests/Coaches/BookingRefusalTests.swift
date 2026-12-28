@@ -12,8 +12,10 @@ struct BookingRefusalTests {
     private var repository: FakeBookingRepository { harness.bookings }
     private var logger: SpyLogger { harness.logger }
 
-    private static let expected: [AppError] = [.slotUnavailable, .offerChanged, .offerNotFound, .coachNotFound,
-                                               .bookingLimit, .cannotBookSelf, .rateLimited(retryAfter: 5400)]
+    nonisolated private static let expected: [AppError] = [
+        .slotUnavailable, .offerChanged, .offerNotFound, .coachNotFound,
+        .bookingLimit, .cannotBookSelf, .rateLimited(retryAfter: 5400),
+    ]
 
     /// The day's cap answers a `429` with hours to wait: one send, one popup, no lookup.
     @Test func aRequestOverTheDaysCapIsToldOnceAndNeverRepeated() async {
@@ -36,6 +38,19 @@ struct BookingRefusalTests {
         #expect(logger.count(in: .coaches, at: .error, mentioning: "Create failed for booking") == 0)
     }
 
+    /// The answer and the look for the booking are both lost: the request may stand and hold the coach's time,
+    /// so the lists and the grid are told to read again, as the pack writer tells them for the same case.
+    @Test(arguments: [AppError.network, .bookingRequestFailed])
+    func anUnknownOutcomeLeavesTheListsStale(lost: AppError) async {
+        repository.lostAnswerError = lost
+        repository.lookupError = AppError.network
+
+        #expect(await writer.request(.fixture()) == nil)
+
+        #expect(harness.changes.version == 1 && harness.errorCenter.current?.error == lost)
+        #expect(repository.stored.count == 1, "it landed, and nobody here learnt it")
+    }
+
     @Test func aFaultIsStillLoggedAsAnError() async {
         repository.writeError = AppError.unknown
 
@@ -49,7 +64,7 @@ struct BookingRefusalTests {
     @Test func aReviewRefusedBecauseTheCoachIsGoneTakesTheBookingAsItNowStands() async {
         let session = Booking.reviewable(id: "b1")
         harness.myBookings.apply(session)
-        let gone = Booking.fixture(id: "b1", coach: .fixture(deleted: true), startsAt: session.startsAt)
+        let gone = Booking.fixture(id: "b1", startsAt: session.startsAt).withCoachGone()
             .approving(at: session.startsAt - .day)
             .read(by: .booker, now: session.endsAt + .hour)
         repository.stored["b1"] = gone
@@ -73,7 +88,7 @@ struct BookingRefusalTests {
         let finished = request.approving(at: answered)
         let after = finished.endsAt + .hour
         #expect(finished.read(by: .booker, now: after).canReview)
-        let withGoneCoach = Booking.fixture(id: "b3", coach: .fixture(deleted: true)).approving(at: answered)
+        let withGoneCoach = Booking.fixture(id: "b3").withCoachGone().approving(at: answered)
         #expect(!withGoneCoach.read(by: .booker, now: after).canReview)
     }
 }

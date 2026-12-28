@@ -2,22 +2,23 @@ import Foundation
 import Testing
 @testable import lily
 
+/// Records the session words in order, so the teardown order is asserted, not assumed.
+@MainActor
+final class SpyDeletionSession: AccountDeletionSession {
+    private(set) var events: [String] = []
+
+    func beginAccountDeletion() { events.append("begin") }
+    func cancelAccountDeletion() { events.append("cancel") }
+    func endExpiredSession() async { events.append("expired") }
+    func endDeletedSession() async { events.append("end") }
+}
+
 /// The delete flow's state machine (the deletion contract): the advisory summary with the zero-count lines dropped, a
 /// confirm that stands the expired-session end down and polls the account read until it lands, the one-time
 /// acknowledgment as the only trigger of the account-deleted end (the relocation contract's teardown order), and a
-/// refusal before the claim backing the whole flow out.
+/// refusal before the claim backing the whole flow out. What the request itself may meet is `DeleteAccountRequestTests`.
 @MainActor
 struct DeleteAccountViewModelTests {
-    /// Records the session words in order, so the teardown order is asserted, not assumed.
-    @MainActor
-    private final class SpyDeletionSession: AccountDeletionSession {
-        private(set) var events: [String] = []
-
-        func beginAccountDeletion() { events.append("begin") }
-        func cancelAccountDeletion() { events.append("cancel") }
-        func endDeletedSession() async { events.append("end") }
-    }
-
     private let session = SpyDeletionSession()
     private let logger = SpyLogger()
     private let errorCenter: ErrorCenter
@@ -51,6 +52,16 @@ struct DeleteAccountViewModelTests {
                          DeletionConsequence(kind: .eventsCancelled, text: Copy.eventsCancelled(1)),
                          DeletionConsequence(kind: .entriesWithdrawn, text: Copy.entriesWithdrawn(3))],
                 "one row per non-zero count, in the plan's order, the zero dropped")
+        let coach = DeletionPlan(groupsTransferring: 0,
+                                 groupsDeleted: 0,
+                                 eventsCancelled: 0,
+                                 entriesWithdrawn: 0,
+                                 tournamentsCancelled: 0,
+                                 bookingsCancelled: 8)
+        #expect(DeleteAccountViewModel.rows(for: coach)
+                    == [DeletionConsequence(kind: .bookingsCancelled, text: Copy.bookingsCancelled(8))],
+                "a coach who owns nothing else is told of the sessions other people lose")
+        #expect(Copy.bookingsCancelled(1) == "1 coaching session or request will be cancelled")
         #expect(DeleteAccountViewModel.rows(for: nil).isEmpty)
         let empty = DeletionPlan(groupsTransferring: 0,
                                  groupsDeleted: 0,
@@ -61,13 +72,33 @@ struct DeleteAccountViewModelTests {
                 "an account owning nothing keeps only the view's always-true messages sentence")
     }
 
+    /// The packs of sessions the deletion ends, asked for or sold, stand in a row of their own beside the sessions.
+    @Test func thePacksTheDeletionClosesHaveTheirRow() {
+        typealias Copy = AppBranding.DeleteAccount
+        let seller = DeletionPlan(groupsTransferring: 0,
+                                  groupsDeleted: 0,
+                                  eventsCancelled: 0,
+                                  entriesWithdrawn: 0,
+                                  tournamentsCancelled: 0,
+                                  bookingsCancelled: 1,
+                                  packsClosed: 3)
+
+        let rows = DeleteAccountViewModel.rows(for: seller)
+
+        #expect(rows.map(\.kind) == [.bookingsCancelled, .packsClosed] && rows.last?.text == Copy.packsClosed(3))
+        #expect(Copy.packsClosed(1) == "1 session pack or pack request will be closed")
+        #expect(Copy.packsClosed(3) == "3 session packs and pack requests will be closed")
+    }
+
     @Test func prepareLoadsTheAdvisoryPlanOnce() async {
         let viewModel = makeMockBacked()
 
         await viewModel.prepare()
 
         #expect(viewModel.plan?.groupsTransferring == 2 && !viewModel.isLoadingPlan)
-        #expect(viewModel.summaryRows.count == 4, "the mock plan's zero count is dropped")
+        #expect(viewModel.summaryRows.count == 6, "the mock plan's zero count is dropped")
+        #expect(viewModel.summaryRows.suffix(2).map(\.kind) == [.bookingsCancelled, .packsClosed],
+                "the coaching rows close the counts")
     }
 
     @Test func aFailedPlanLoadReportsThePopupAndBlocksNothing() async {
@@ -134,28 +165,30 @@ struct DeleteAccountViewModelTests {
         #expect(session.events.isEmpty)
     }
 
+    /// A refusal that says the backend did nothing (a throttle) is not asked about twice.
     @Test func aRefusalBeforeTheClaimBacksTheFlowOut() async {
         let repository = FakeMeRepository()
-        repository.deleteError = .accountDeletionFailed
+        repository.deleteError = .rateLimited(retryAfter: nil)
         let viewModel = makeModel(repository: repository)
 
         await viewModel.confirmDeletion()
 
+        #expect(repository.deleteCallCount == 1)
         #expect(session.events == ["begin", "cancel"], "the expired-session end acts again")
         #expect(!viewModel.isDeleting && !viewModel.isDeleted, "the sheet unlocks for a repeat")
         #expect(viewModel.stage == .summary, "the page draws the summary again")
-        #expect(errorCenter.current?.error == .accountDeletionFailed)
+        #expect(errorCenter.current?.error == .rateLimited(retryAfter: nil))
         #expect(logger.messages(in: .auth, at: .error).contains { $0.contains("Account deletion request failed") })
     }
 
     @Test func aReplayThatFindsTheJobCompletedLandsWithoutAPoll() async {
         let repository = FakeMeRepository()
-        repository.deleteError = .sessionExpired
+        repository.deleteAnswer = .alreadyDeleted
         let viewModel = makeModel(repository: repository)
 
         await viewModel.confirmDeletion()
 
-        #expect(viewModel.isDeleted, "the tombstone's 401 is the deletion landing, never a failure")
+        #expect(viewModel.isDeleted, "the gate's word is the deletion landing, never a failure")
         #expect(session.events == ["begin"])
         #expect(errorCenter.current == nil)
         #expect(logger.messages(in: .auth).contains { $0.contains("Account deletion landed after 0 polls") })

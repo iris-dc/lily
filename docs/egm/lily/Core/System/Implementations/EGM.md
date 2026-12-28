@@ -70,3 +70,10 @@ The UIKit conformer of `Pasteboard` (`../Interfaces/EGM.md`) and, since 2026-12-
   session's page offers the calendar button (`session-action-calendar`); no test taps it, so the editor
   coming up without a permission prompt, its filled-in fields, the refused swipe and the log line are pinned
   by no test.
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `SystemPasteboard.copy(secret:for:)` sets one plain-text item (the type `string` writes) with `.localOnly`
+  and an `.expirationDate` of now plus the lifetime
+  [`lily/Core/System/Implementations/SystemPasteboard.swift:SystemPasteboard.copy(secret:for:)`]. Not verified
+  on a device that such an item pastes wherever `copy(_:)`'s did.

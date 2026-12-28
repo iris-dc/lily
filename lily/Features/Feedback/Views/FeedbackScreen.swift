@@ -100,9 +100,11 @@ struct FeedbackScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         FeedbackScreen(viewModel: dependencies.makeFeedbackViewModel())
     }
 }
+#endif

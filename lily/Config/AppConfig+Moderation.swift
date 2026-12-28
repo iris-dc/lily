@@ -6,18 +6,19 @@ nonisolated extension AppConfig {
         static let commentMaxLength = 500
         /// The backend's `moderation.max-blocks`; the mock refuses past it so the popup can be seen.
         static let maxBlocks = 500
+        /// New reports one account may file within any 24 hours (Laurel's `moderation.max-reports-per-day`); the
+        /// next is a 429 that names the wait, and a repeat of a report already filed counts none.
+        static let maxReportsPerDay = 20
         /// What the mock `GET /api/me` answers as the current and accepted terms version (wire fields the client
         /// decodes and ignores: agreement is by use, stamped at account creation).
         static let mockTermsVersion = 1
         static let supportEmail = "support@iskra.red"
-        /// Laurel serves the legal pages beside the API; they stay the canonical addresses (App Store Connect points
-        /// at `privacyURL`), while the app reads the same documents in place.
-        static let termsURL = API.productionBaseURL.appending(path: "terms")
-        static let privacyURL = API.productionBaseURL.appending(path: "privacy")
     }
 
     /// The sign-up footnote's link tokens: not web addresses, only what its two link runs carry so a tap routes to
-    /// the matching in-app screen (`LegalDocument(agreementURL:)`); the served pages stay under `Moderation`.
+    /// the matching in-app screen (`LegalDocument(agreementURL:)`). Laurel serves the same documents beside the
+    /// API (`https://api.iskra.red/terms`, `/privacy`, the canonical addresses App Store Connect points at); the
+    /// app reads them in place and links to neither.
     enum Legal {
         static let termsLink = URL(string: "iskra://legal/terms")!
         static let privacyLink = URL(string: "iskra://legal/privacy")!

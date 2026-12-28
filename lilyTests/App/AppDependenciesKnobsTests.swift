@@ -25,7 +25,7 @@ struct AppDependenciesKnobsTests {
     }
 
     @Test func theMockRootKeepsTheDefaults() {
-        let mock = AppDependencies.makeMock()
+        let mock = makePreviewDependencies()
         #expect(mock.errorCenter.autoDismissDelay == AppConfig.ErrorPopup.autoDismissDelay)
         #expect(!mock.freezesAurora)
     }

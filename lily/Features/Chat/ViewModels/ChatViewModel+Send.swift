@@ -42,13 +42,18 @@ extension ChatViewModel {
     /// The tombstone shows at once, as the bubble's menu closes: landing with the answer, it moved the rows above it
     /// while the keyboard was returning. A failure brings the message back, unless the backend has no such message;
     /// an unknown outcome too, since Delete can be tapped again and an already deleted message keeps the tombstone.
+    /// Once the backend answered, or said the message was gone already, what it said leaves the quotes of it held
+    /// here and its pin.
     func delete(_ message: ChatMessage) async {
         mutateRoom { $0.markDeleted(id: message.id) }
         do {
             _ = try await repository.delete(groupID: group.id, messageID: message.id)
+            mutateRoom { $0.applyDeleted(id: message.id) }
             logger.info(.chat, "Message \(message.id) deleted in group \(group.id)")
         } catch {
-            if error as? AppError != .messageNotFound {
+            if error as? AppError == .messageNotFound {
+                mutateRoom { $0.applyDeleted(id: message.id) }
+            } else {
                 mutateRoom { $0.restore(message) }
             }
             report(error, during: "Deleting a message")
@@ -79,7 +84,8 @@ extension ChatViewModel {
             }
             await settle(draft.clientMessageID, with: sent.message)
             logger.info(.chat, "Message sent \(sent.message.id) in group \(group.id)")
-            noteRead()
+            if sent.movedReadMarker { readMarker.sendMovedMarker(to: sent.message.id) }
+            await readMarker.ownMessageStored(sent.message.id, onScreen: isOnScreen)
             await adoptEpoch(sent.channelEpoch)
         } catch AppError.attachmentNotFound where mayUploadAgain {
             logger.warning(.chat, "Send \(draft.clientMessageID) in group \(group.id) names uploads that are gone")
@@ -155,6 +161,7 @@ extension ChatViewModel {
         }
         guard let message = room.message(clientMessageID: clientMessageID) else { return false }
         await confirmPending(clientMessageID: clientMessageID, with: message)
+        await readMarker.ownMessageStored(message.id, onScreen: isOnScreen)
         return true
     }
 

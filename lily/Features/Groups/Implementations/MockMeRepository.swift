@@ -1,11 +1,13 @@
 import Foundation
 
+#if DEBUG
 /// Answers a signed-in mock user: an operator when signed in as the Apple tester, mirroring the backend's operators
 /// group, no realtime endpoint, attachments on (the mock store stands in for the bucket), and the terms stamped
-/// accepted, as Laurel stamps them at account creation (owner decision 2026-11-08: agreement is by use).
+/// accepted, as Laurel stamps them at account creation (agreement is by use).
 /// Account deletion rehearses the contract in memory: `deleteAccount()` claims a job (a replay while it runs answers
-/// success again), the poll's next `me()` still answers while the job "runs", then the account is deleted and every
-/// route throws the tombstone's 401 as `.sessionExpired`, so the delete flow is walkable without a backend.
+/// the claim again), the poll's next `me()` still answers while the job "runs", then the account is deleted: the
+/// reads throw the tombstone's 401 as `.sessionExpired` and a replay of the delete answers `.alreadyDeleted`, so
+/// the delete flow is walkable without a backend. With nobody signed in every route is the bare 401.
 final class MockMeRepository: MeRepository {
     private enum DeletionProgress: Equatable {
         case idle, running, deleted
@@ -16,7 +18,9 @@ final class MockMeRepository: MeRepository {
                                            groupsDeleted: 1,
                                            eventsCancelled: 1,
                                            entriesWithdrawn: 3,
-                                           tournamentsCancelled: 0)
+                                           tournamentsCancelled: 0,
+                                           bookingsCancelled: 2,
+                                           packsClosed: 1)
     private let identity: any IdentityProvider
     private let logger: any Logging
 
@@ -44,15 +48,19 @@ final class MockMeRepository: MeRepository {
         return Self.plan
     }
 
-    func deleteAccount() async throws {
+    func deleteAccount() async throws -> DeletionClaim {
         guard identity.currentUserID != nil else { throw AppError.sessionExpired }
-        try refuseDeleted()
-        if deletion == .idle {
+        switch deletion {
+        case .idle:
             deletion = .running
             logger.info(.groups, "Mock account deletion claimed")
-        } else {
+        case .running:
             logger.info(.groups, "Mock account deletion replayed into the running job")
+        case .deleted:
+            logger.info(.groups, "Mock account already deleted: the replay is answered by the tombstone")
+            return .alreadyDeleted
         }
+        return .claimed
     }
 
     /// One read still answers while the job runs (the locked sheet's first poll), then the job has completed: every
@@ -75,3 +83,4 @@ final class MockMeRepository: MeRepository {
         throw AppError.sessionExpired
     }
 }
+#endif

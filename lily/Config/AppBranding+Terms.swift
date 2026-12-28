@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated extension AppBranding {
     /// The terms of use as the app shows them (Settings → Terms of use), one catalog key per heading and paragraph,
-    /// like the privacy policy. They mirror the page Laurel serves at `AppConfig.Moderation.termsURL` section for
+    /// like the privacy policy. They mirror the page Laurel serves at `https://api.iskra.red/terms` section for
     /// section, fact for fact — a change to either side lands in both in the same change
     /// (`laurel/src/main/resources/pages/terms.html`) — minus the page's version stamp: agreement is by use, never
     /// a prompt, so no version is put to the reader and nothing asks to be accepted.
@@ -31,8 +31,9 @@ nonisolated extension AppBranding {
                     You are responsible for what you post: event details, group names and descriptions, your \
                     display name, your "about you" text and your messages. iskra has zero tolerance for \
                     objectionable content and abusive users: harassment, threats, hate speech, sexual content, \
-                    spam and impersonation are not allowed. Content that breaks these rules is removed and the \
-                    accounts behind it are suspended or removed without notice.
+                    spam and impersonation are not allowed. Groups, events, tournaments, reviews and photos that \
+                    break these rules are removed, and accounts that break them, in a chat too, are suspended or \
+                    removed without notice.
                     """))
             ])
         }
@@ -40,9 +41,11 @@ nonisolated extension AppBranding {
         static var moderation: Section {
             Section(title: localized("Reporting and moderation"), paragraphs: [
                 Paragraph(body: localized("""
-                    Every message, group and profile can be reported from within the app, and you can block any \
-                    user so their messages no longer reach you. Reports are reviewed and acted on within 24 hours; \
-                    a moderator may delete content, remove or ban members, delete groups and events, and suspend \
+                    Every group and profile can be reported from within the app, and you can block any \
+                    user so their messages no longer reach you. A chat message cannot be reported, and no \
+                    moderator reads or removes one: a message is removed by its author or by an admin of its \
+                    chat. Reports are reviewed and acted on within 24 hours; a moderator may delete groups, \
+                    events, tournaments and reviews, remove photos, remove or ban members, and suspend \
                     accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as \
                     the privacy policy describes.
                     """))

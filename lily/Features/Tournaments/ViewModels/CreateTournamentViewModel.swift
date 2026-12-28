@@ -33,7 +33,7 @@ final class CreateTournamentViewModel {
     init(repository: any TournamentRepository,
          identity: any IdentityProvider,
          locationService: any LocationService,
-         geocoder: any GeocodingService = MockGeocodingService(),
+         geocoder: any GeocodingService,
          groups: MyGroupsStore,
          errorCenter: ErrorCenter,
          logger: any Logging,
@@ -56,7 +56,7 @@ final class CreateTournamentViewModel {
                           logger: logger,
                           tryAgainDelay: tryAgainDelay,
                           report: { errorCenter.report($0) },
-                          isExpected: { $0.isRateLimit },
+                          isExpected: { $0 == .tournamentLimit || $0.isRateLimit },
                           leavesOutcomeUnknown: { $0 == .network || $0 == .tournamentCreationFailed },
                           notFound: .tournamentNotFound,
                           lookup: { try await repository.tournament(id: $0) },
@@ -106,6 +106,7 @@ final class CreateTournamentViewModel {
         isSubmitting = true
         defer { isSubmitting = false }
         let created = await flow.submit(clientID: draft.clientId,
+                                        details: CreateTournamentPayload(draft: draft),
                                         describing: { "(\($0.tournament.entriesDescription))\(groupSuffix($0))" },
                                         send: { try await repository.create(draft) },
                                         update: { try await repository.update(id: draft.clientId, draft) })

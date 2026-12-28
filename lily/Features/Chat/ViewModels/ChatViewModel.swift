@@ -28,6 +28,8 @@ final class ChatViewModel {
     /// The caller is out of the group or the group is gone; the screen should leave.
     var isGone = false
     var liveTask: Task<Void, Never>?
+    /// The app is in the background: nothing here runs at a pace until it is back.
+    var isInBackground = false
     /// This screen's hold on the open room; two screens of one room each have their own.
     let openRoomHold = UUID()
     /// The epoch this screen made sure it is subscribed at; epochs only grow, so a newer one is adopted once.
@@ -35,6 +37,8 @@ final class ChatViewModel {
     var hasRecordedOpen = false
     /// What Mine said of the room when this screen last looked; a change since is another screen's and is adopted.
     var seenInMine: RoomStanding?
+    /// How the room stood when its roster was last read; the roster is asked for again only once that moved.
+    @ObservationIgnored private var rosterStanding: RoomStanding?
 
     let repository: any ChatRepository
     let groups: any GroupRepository
@@ -184,8 +188,16 @@ final class ChatViewModel {
     }
 
     func sceneDidEnterBackground() async {
+        isInBackground = true
         await readMarker.flush()
     }
+
+    func sceneDidBecomeActive() {
+        isInBackground = false
+    }
+
+    /// Whether someone is looking at the room through this screen: it is listening and the app is in front.
+    var isOnScreen: Bool { liveTask != nil && !isInBackground }
 
     /// The caller has seen everything on screen (a live line, an own send).
     func noteRead() {
@@ -214,9 +226,15 @@ final class ChatViewModel {
         errorCenter.report(error)
     }
 
+    /// The roster, for the names and photos the rows show. Read on the first appearance, and after that only
+    /// when the room's size, epoch or name or the caller's role moved since (someone joined, left or was
+    /// removed): coming back from a profile or another tab asks for nothing.
     private func loadMembers() async {
+        let standing = RoomStanding(group)
+        guard rosterStanding != standing else { return }
         do {
             members = try await groups.members(id: group.id)
+            rosterStanding = standing
         } catch {
             guard !AppError.isCancellation(error) else { return }
             logger.warning(.chat, "Roster unavailable for group \(group.id): \(error)")
@@ -257,9 +275,9 @@ extension AppError {
     /// the device no longer keeps for an unsent message are such a state too.
     var isChatRefusal: Bool {
         switch self {
-        case .rateLimited, .replyTargetNotFound, .termsRequired, .contentRejected, .tryAgain, .tryAgainLater, .notAMember,
-             .groupNotFound, .messageNotFound, .eventNotFound, .pollsNotAllowed, .notAPoll, .pollAnonymous, .notPinnable,
-             .tooManyPins, .insufficientRole, .attachmentFilesGone:
+        case .rateLimited, .replyTargetNotFound, .tryAgain, .tryAgainLater, .notAMember, .groupNotFound,
+             .messageNotFound, .eventNotFound, .pollsNotAllowed, .notAPoll, .pollAnonymous, .notPinnable, .tooManyPins,
+             .insufficientRole, .attachmentFilesGone:
             true
         default:
             false

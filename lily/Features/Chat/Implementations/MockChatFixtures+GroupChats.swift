@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The fixture group chat's thread, voiced by the people in it; a chat made in the run starts empty.
 nonisolated extension MockChatFixtures {
     /// Four people settling a Friday game (`nil` = the caller).
@@ -20,3 +21,4 @@ nonisolated extension MockChatFixtures {
         return scriptedRows(groupChatLines, in: groupID, caller: (callerID, callerName), lastMessageAt: lastMessageAt)
     }
 }
+#endif

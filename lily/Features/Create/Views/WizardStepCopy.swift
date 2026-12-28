@@ -43,8 +43,7 @@ nonisolated extension CreationStep: WizardStep {
         }
     }
 
-    /// The one short line under every step title (the owner's third design round, 2026-11-11); the map cases carry
-    /// none (the picker draws its own screen).
+    /// The one short line under every step title; the map cases carry none (the picker draws its own screen).
     var wizardCaption: String? {
         switch self {
         case .event(.name): Copy.eventNameCaption

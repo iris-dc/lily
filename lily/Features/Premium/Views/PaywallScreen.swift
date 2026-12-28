@@ -74,6 +74,7 @@ struct PaywallScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     PaywallScreen(viewModel: dependencies.makePaywallViewModel(for: .profile),
@@ -81,3 +82,4 @@ struct PaywallScreen: View {
                   onClose: {},
                   onSeeProfile: {})
 }
+#endif

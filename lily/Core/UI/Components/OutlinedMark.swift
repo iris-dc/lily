@@ -31,6 +31,7 @@ private struct OutlinedMark: ViewModifier {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.md) {
@@ -46,3 +47,4 @@ private struct OutlinedMark: ViewModifier {
         }
     }
 }
+#endif

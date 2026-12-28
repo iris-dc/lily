@@ -19,7 +19,7 @@ are plain declarations under the app target's default `@MainActor` isolation.
 ## Interface
 
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository]`: `protocol TournamentRepository`,
-  no inherited protocols or associated types; every requirement is `async throws` (sixteen;
+  no inherited protocols or associated types; every requirement is `async throws` (seventeen since `correct` of 2026-12-26;
   `makeCaptain(id:entryID:userID:)` of 2026-11-29, the seventeenth, was removed 2026-12-01):
 
 ```swift
@@ -29,14 +29,15 @@ func create(_ draft: TournamentDraft) async throws -> TournamentDetail
 func update(id: String, _ draft: TournamentDraft) async throws -> TournamentDetail
 func join(id: String, teamName: String?) async throws -> TournamentEntry
 func joinTeam(id: String, entryID: String) async throws -> TournamentEntry
-func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry
+func addMember(id: String, entryID: String, name: String, clientMemberID: String) async throws -> TournamentEntry
 func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry?
 func removeEntry(id: String, entryID: String) async throws
 func start(id: String) async throws -> TournamentDetail
 func report(id: String, matchID: String, scoreA: Int, scoreB: Int) async throws -> TournamentDetail
-func confirm(id: String, matchID: String) async throws -> TournamentDetail
+func confirm(id: String, matchID: String, scoreA: Int, scoreB: Int) async throws -> TournamentDetail
 func dispute(id: String, matchID: String) async throws -> TournamentDetail
 func walkover(id: String, matchID: String, winnerEntryID: String) async throws -> TournamentDetail
+func correct(id: String, matchID: String, _ correction: MatchCorrection) async throws -> TournamentDetail
 func schedule(id: String, matchID: String, _ schedule: MatchSchedule) async throws -> TournamentMatch
 func cancel(id: String) async throws -> TournamentDetail
 ```
@@ -100,6 +101,12 @@ func preload(_ tournaments: [Tournament])
   `deadlineRange: ClosedRange<Date> { get }`
   [`lily/Features/Tournaments/Interfaces/TournamentDraftEditing.swift:TournamentDraftEditing.latestStart`,
   `TournamentDraftEditing.deadlineRange`]; neither has a default.
+- **2026-12-26.** `TournamentRepository` has seventeen requirements: `confirm(id:matchID:scoreA:scoreB:)` (was
+  `confirm(id:matchID:)`), `addMember(id:entryID:name:clientMemberID:)` (was without the id) and the new
+  `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.correct]`: `func correct(id:
+  String, matchID: String, _ correction: MatchCorrection) async throws -> TournamentDetail`.
+  `[lily/Features/Tournaments/Interfaces/TournamentDetailCache.swift:TournamentDetailCache.removePrivate]`: `func
+  removePrivate(hostedIn groupID: String) -> [String]`, the ids it dropped.
 
 ## Invariants
 
@@ -155,6 +162,11 @@ honour them.
   type, format, team size and visibility are fixed once the tournament exists; an edit never offers them.
 - `[lily/Features/Tournaments/Interfaces/TournamentDraftEditing.swift:extension TournamentDraftEditing]`: only a
   create fills `eligibleGroups`; an edit offers no group choice because the tournament's group cannot change.
+- **2026-12-26.** `confirm` names the score its sender saw; a report that says something else is refused as
+  `.overtaken(.reportChanged)`. `correct` replaces a confirmed score or a walkover, the organiser's alone, while the
+  tournament runs and for `AppConfig.Tournaments.correctionWindow` after its end; another winner only while the next
+  match is untouched (`.overtaken(.laterMatchPlayed)` otherwise); the same result again answers the detail.
+  `addMember` sent again under the same `clientMemberID` adds nobody twice.
 
 ## Side Effects
 
@@ -166,3 +178,42 @@ honour them.
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`;
   the cache and preloader seam in `TournamentDetailCacheTests`, 2026-11-29, whose private `SpyPreloader` is a third
   `TournamentDetailPreloading` conformer).
+- **2026-12-26** (compiled, not run). `RemoteTournamentCorrectionTests`, `MockTournamentCorrectionTests`,
+  `TournamentDetailCorrectionTests`.
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: none changed in shape. `TournamentDraftEditing.proposedDeadline()` answers a day before the start, or
+  halfway to a start nearer than that [`lily/Features/Tournaments/Interfaces/TournamentDraftEditing.swift:TournamentDraftEditing`].
+- Invariants, Side Effects: none changed.
+- Verification: `lilyTests/Tournaments/CreateTournamentViewModelTests.swift` (written, not run).
+
+### The room of a started tournament
+
+- Interface: five of `TournamentRepository`'s twenty-two requirements are the room's, all `async throws`
+  [`lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.leaveRoom`,
+  `TournamentRepository.removeFromRoom`, `TournamentRepository.rejoinRoom`, `TournamentRepository.roomRemovals`,
+  `TournamentRepository.allowBackIntoRoom`]:
+
+```swift
+func leaveRoom(id: String, userID: String) async throws
+func removeFromRoom(id: String, userID: String) async throws
+func rejoinRoom(id: String, userID: String) async throws
+func roomRemovals(id: String) async throws -> [RoomRemoval]
+func allowBackIntoRoom(id: String, userID: String) async throws
+```
+
+- Invariants: the four writes change the room of a tournament past registration and nothing of its bracket: the
+  entry, the matches and `myEntryId` stand. `leaveRoom` and `rejoinRoom` name the caller's own id.
+  `removeFromRoom` is the organiser's: it stands until they take it back, and it closes the way back of somebody
+  who had left by themselves. `roomRemovals` answers the organiser's own removals that still stand, the latest
+  first; one an operator made is not among them. `allowBackIntoRoom` takes one of them back and nothing else:
+  nobody is put into the room and nobody is told, and the player comes back by `rejoinRoom`; for somebody who
+  is in the room, or out by a departure of their own, it changes nothing. A repeat of any write changes nothing.
+  The room's refusals arrive as `AppError.tournamentRoom(TournamentRoomFailure)`
+  ([`../../../Core/Errors/EGM.md`](../../../Core/Errors/EGM.md)): `rejoinRoom` answers `.removedFromChat` to one
+  whose removal stands, `allowBackIntoRoom` answers `.removalNotOrganizers` for a removal that is not the
+  organiser's own and while registration is open. `.mine` keeps the tournament of a player who left its room.
+- Side Effects: none.
+- Verification (written, not run): `RemoteTournamentRoomTests`, `MockTournamentRoomTests`,
+  `MockTournamentRoomRefusalsTests`, `MockTournamentRoomRemovalsTests`.

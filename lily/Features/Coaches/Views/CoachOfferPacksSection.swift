@@ -138,6 +138,7 @@ private struct CoachOfferPackRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var draft = CoachOfferDraft(offer: CoachOffer(name: "Lesson",
                                                                       minutes: 60,
@@ -151,3 +152,4 @@ private struct CoachOfferPackRow: View {
         }
     }
 }
+#endif

@@ -9,7 +9,8 @@ import Observation
 /// there before it slides in; so is the week before, once, where the page opens a page in (`+Starts`). The
 /// reads are the page's own, so a move onto a week whose read is out waits for that read and asks for nothing
 /// twice. Answers are kept per week while the screen lives (`KeptWeeks`); a change to
-/// anything of coaches makes them stale, and the week on screen is read again while its old grid stays up. The
+/// anything of coaches makes them stale, and so does the app's return from the background (`startsVersion`),
+/// and the week on screen is read again while its old grid stays up. The
 /// choice is a free start and stays while its week is off screen; an answer for its week that no longer offers
 /// it lets it go. The chosen start is proposed through the booking writer.
 /// The page is left for the session's own, with the booking as it then stands, once it has nothing more to
@@ -60,6 +61,8 @@ final class NewTimeViewModel: CoachStartsPicking {
     let errorCenter: ErrorCenter
     let logger: any Logging
     let now: () -> Date
+    /// The stay of the app (`AppStays`): what was read in an earlier one is stale.
+    let stay: () -> Int
     /// Where the page leads once it has nothing more to offer: back to the session's page, by the tab's path,
     /// with the booking as it now stands, or `nil` for one that is gone.
     private let onLeave: (Booking?) -> Void
@@ -72,8 +75,10 @@ final class NewTimeViewModel: CoachStartsPicking {
          logger: any Logging,
          calendar: Calendar = .current,
          now: @escaping () -> Date = { .now },
+         stay: @escaping () -> Int = { 0 },
          onLeave: @escaping (Booking?) -> Void = { _ in }) {
         booking = destination.booking
+        self.stay = stay
         role = destination.role
         self.bookings = bookings
         self.writer = writer
@@ -111,21 +116,13 @@ final class NewTimeViewModel: CoachStartsPicking {
     /// A tap on a cell: a free start is chosen, the chosen one let go again; nothing else is a choice, and the
     /// start the session has never is. The choice stands while it is being proposed. The cell is what a page
     /// draws, and a page draws an answer only once the pages stand: a start the newest answer holds as taken
-    /// is let go at once.
+    /// is let go at once, and one whose time came since it was read is no choice either. A new time owes no
+    /// lead, so a start inside the hour is one.
     func select(_ cell: WeekGrid.Cell) {
         guard !isProposing, case .free(let start) = cell, start != booking.startsAt else { return }
+        guard CoachSlot.canBeProposed(start, at: now()) else { return readAfterAStartsTimeCame() }
         selectedStart = selectedStart == start ? nil : start
         dropChoiceIfGone()
-    }
-
-    func showNextWeek() {
-        guard canShowNextWeek else { return }
-        show(week.next)
-    }
-
-    func showPreviousWeek() {
-        guard canShowPreviousWeek else { return }
-        show(week.previous)
     }
 
     /// Another of the page's weeks comes on screen; the choice stays where it was made, also while it is being
@@ -169,6 +166,11 @@ final class NewTimeViewModel: CoachStartsPicking {
     @discardableResult
     func propose() async -> Bool {
         guard let start = selectedStart, !isProposing, !hasLeft else { return false }
+        // Chosen a while ago, perhaps: a start whose time came meanwhile would only be refused.
+        guard CoachSlot.canBeProposed(start, at: now()) else {
+            readAfterAStartsTimeCame()
+            return false
+        }
         isProposing = true
         defer { isProposing = false }
         let before = changes.version

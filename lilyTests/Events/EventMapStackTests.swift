@@ -8,8 +8,9 @@ struct EventMapStackTests {
     private static let berlin = AppConfig.Location.mockCenter
     private static let munich = Coordinate(latitude: 48.1374, longitude: 11.5755)
 
+    /// A game whose id is its title in lower case, so the ids' order is the titles'.
     private func event(_ title: String, at coordinate: Coordinate) -> SportEvent {
-        var draft = EventDraft(startsAt: EventDraftTests.now)
+        var draft = EventDraft(startsAt: EventDraftTests.now, clientId: title.lowercased())
         draft.fillRequired(coordinate: coordinate)
         draft.title = title
         return draft.makeEvent(hostUserId: "u-1", hostName: "Jo", coordinate: coordinate)
@@ -35,7 +36,7 @@ struct EventMapStackTests {
         #expect(stacks.count == 2)
         #expect(stacks[0].entries.map(\.title) == ["A", "C"] && stacks[1].entries.map(\.title) == ["B"])
         #expect(stacks[0].title == "Test Park", "a stack is labelled with the place the events share")
-        #expect(stacks[0].coordinate == Self.berlin, "the first event's spot is where the pin stands")
+        #expect(stacks[0].coordinate == Self.berlin, "the anchor's spot is where the pin stands")
         #expect(stacks[0].id == stacked([events[0]])[0].id, "the id survives reloads")
     }
 
@@ -57,8 +58,8 @@ struct EventMapStackTests {
         #expect(stacks.first?.entries.map(\.title) == ["A", "B"])
     }
 
-    /// Membership is judged against a stack's first spot, so a chain of neighbours never drifts a pin across a block.
-    @Test func distanceIsMeasuredFromTheStacksFirstSpot() {
+    /// Membership is judged against a stack's anchor, so a chain of neighbours never drifts a pin across a block.
+    @Test func distanceIsMeasuredFromTheStacksAnchor() {
         let first = Coordinate(latitude: 52.52, longitude: 13.405)
         let near = Coordinate(latitude: 52.520_07, longitude: 13.405)
         let far = Coordinate(latitude: 52.520_14, longitude: 13.405)
@@ -77,6 +78,36 @@ struct EventMapStackTests {
 
         #expect(stacks.count == 2)
         #expect(Set(stacks.map(\.id)).count == 2)
+    }
+
+    /// Two games a few metres apart, either side of a rounding boundary, are one pin. A reload or a lifted filter
+    /// that lists them the other way round leaves the pin's identity and place as they were, so a panel open on
+    /// it stays; only the pages' order follows the feed.
+    @Test func aStackKeepsItsIdentityWhenItsMembersAreReordered() {
+        let first = event("A", at: Coordinate(latitude: 54.352_01, longitude: 18.646_6))
+        let second = event("B", at: Coordinate(latitude: 54.352_06, longitude: 18.646_6))
+
+        let before = stacked([first, second])
+        let after = stacked([second, first])
+
+        #expect(before.count == 1 && after.count == 1)
+        #expect(before[0].id == after[0].id && before[0].coordinate == after[0].coordinate)
+        #expect(before[0].entries.map(\.title) == ["A", "B"] && after[0].entries.map(\.title) == ["B", "A"])
+    }
+
+    /// A chain of spots (A near B, B near C, A not near C) is cut in the same place whichever way the feed runs.
+    @Test func whichSpotsShareAPinDoesNotFollowTheFeedsOrder() {
+        let chain = [event("A", at: Coordinate(latitude: 52.52, longitude: 13.405)),
+                     event("B", at: Coordinate(latitude: 52.520_07, longitude: 13.405)),
+                     event("C", at: Coordinate(latitude: 52.520_14, longitude: 13.405))]
+
+        let forwards = stacked(chain)
+        let backwards = stacked(chain.reversed())
+
+        #expect(Set(forwards.map { Set($0.entries.map(\.title)) }) == [["A", "B"], ["C"]])
+        #expect(Set(backwards.map { Set($0.entries.map(\.title)) }) == [["A", "B"], ["C"]])
+        #expect(Set(forwards.map(\.id)) == Set(backwards.map(\.id)))
+        #expect(backwards.map { $0.entries.map(\.title) } == [["C"], ["B", "A"]], "the feed's order between and within")
     }
 
     @Test("A game and a tournament at one venue share a pin, labelled with the place and stepped through in order")

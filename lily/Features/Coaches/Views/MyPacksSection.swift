@@ -32,15 +32,7 @@ extension View {
     /// standing, for the next pack that arrives to raise.
     func packQuestion(of viewModel: MyPacksViewModel) -> some View {
         @Bindable var viewModel = viewModel
-        return alert(item: $viewModel.question,
-                     title: { $0.title },
-                     actions: { question in
-                         Button(question.confirmTitle, role: .destructive) {
-                             Task { await viewModel.confirm(question) }
-                         }
-                         Button(question.keepTitle, role: .cancel) {}
-                     },
-                     message: { Text($0.message) })
+        return asks($viewModel.question, in: { $0 }, confirm: { await viewModel.confirm($0) })
     }
 }
 
@@ -121,6 +113,7 @@ struct MyPackCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let packs = dependencies.makeMyPacksViewModel()
@@ -132,3 +125,4 @@ struct MyPackCard: View {
     .packQuestion(of: packs)
     .task { await dependencies.myPacks.reload(as: .booker) }
 }
+#endif

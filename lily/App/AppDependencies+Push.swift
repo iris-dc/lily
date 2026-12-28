@@ -3,7 +3,8 @@ import Foundation
 /// The push collaborators, built as one value so `AppDependencies` gains a single stored property: the coordinator
 /// over the registrar and device repository the data layer chose (system or mock) and the game opener it shares with
 /// the inbox; the tournament opener behind a match reminder's tap is the coordinator's alone. `confirmSession` is
-/// the session's check against the pool, which a tapped notification joins before it opens anything.
+/// the session's check against the pool, which a tapped notification joins before it opens anything; `sweeps` is
+/// who knows that a sign-out everywhere left the account's devices to be taken off it.
 struct PushDependencies {
     let registrar: any PushRegistrar
     let devices: any DeviceRepository
@@ -14,8 +15,10 @@ struct PushDependencies {
 
     init(registrar: any PushRegistrar,
          devices: any DeviceRepository,
+         sweeps: (any DeviceSweepDebts)?,
          events: any EventRepository,
          tournaments: any TournamentRepository,
+         tournamentDetails: any TournamentDetailCache,
          identity: any IdentityProvider,
          confirmSession: @escaping () async -> Void,
          navigation: AppNavigation,
@@ -32,6 +35,7 @@ struct PushDependencies {
         let tournamentOpener = TournamentOpener(tournaments: tournaments,
                                                 navigation: navigation,
                                                 places: places,
+                                                cache: tournamentDetails,
                                                 errorCenter: errorCenter,
                                                 logger: logger)
         self.opener = opener
@@ -41,6 +45,7 @@ struct PushDependencies {
         notificationPreferences = preferences
         coordinator = PushCoordinator(registrar: registrar,
                                       devices: devices,
+                                      sweeps: sweeps,
                                       preferences: preferences,
                                       identity: identity,
                                       confirmSession: confirmSession,

@@ -129,8 +129,8 @@ struct ChatViewModelReplyTests {
         #expect(harness.chat.olderRequests.count == 1 && harness.errorCenter.current?.error == .chatUnavailable)
     }
 
-    /// The backend never rewrites a stored quote; the room's tombstones say whether the original is gone, whether the
-    /// delete arrived live or the message was loaded as a tombstone.
+    /// The room's tombstones say whether the original is gone, whether the delete was shown ahead of its answer or
+    /// the message was loaded as a tombstone; a quote the backend answered as gone says so itself (`DeletedQuoteTests`).
     @Test func quoteIsDeletedFollowsTheRoomsTombstones() async {
         let tombstone = ChatMessage.fixture(id: "m2", isDeleted: true)
         let (_, viewModel) = await makeOpenChat(room: .fixture(messages: [martas, tombstone]))

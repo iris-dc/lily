@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rows a pack of sessions has earned in the conversation of its two people as it stands, read off the pack
 /// as the coaches world keeps it and as the caller reads it: the request from the person who asked; then by
 /// where it stands the coach's approval or decline, the request taken back by the person who asked, or, for a
@@ -107,3 +108,4 @@ nonisolated enum MockCoachingPosting {
         }
     }
 }
+#endif

@@ -104,7 +104,29 @@ nonisolated extension ErrorMessageMapper {
             ErrorMessage(title: localized("Can't invite more people"),
                          body: localized("This tournament has invited as many people as it can."))
         default:
-            unknownMessage
+            tournamentRemovalMessage(for: error)
+        }
+    }
+
+    /// A removal from a tournament, as whoever returns to it and whoever would invite them back reads it
+    /// (`AppError.tournamentRemoval`). A team's refusal names both who may have removed the caller: the answer
+    /// does not say which. Managing a team that is not the caller's is said in the team's words, not a group's.
+    private static func tournamentRemovalMessage(for error: AppError) -> ErrorMessage {
+        switch error {
+        case .tournamentRemoval(.byOrganizer):
+            ErrorMessage(title: localized("You can't enter this tournament"),
+                         body: localized("The organiser removed you from this tournament."))
+        case .tournamentRemoval(.fromTeam):
+            ErrorMessage(title: localized("You can't join this team"),
+                         body: localized("Its captain or the organiser removed you."))
+        case .tournamentRemoval(.inviteeOut):
+            ErrorMessage(title: localized("This person can't be invited"),
+                         body: localized("They were removed from this tournament or banned from its group."))
+        case .tournamentRemoval(.notTheirTeam):
+            ErrorMessage(title: localized("You can't change this team"),
+                         body: localized("Only its captain or the organiser can add or remove players."))
+        default:
+            tournamentRoomMessage(for: error)
         }
     }
 }

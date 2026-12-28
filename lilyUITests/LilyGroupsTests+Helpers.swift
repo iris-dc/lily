@@ -13,7 +13,7 @@ extension LilyGroupsTests {
     }
 
     /// Walks the wizard opened from the group's detail — seeded with the kind and this group, so the Hosting group
-    /// step is off the walk — and submits it (the place is picked from its suggestion, round 5).
+    /// step is off the walk — and submits it (the place is picked from its suggestion).
     @MainActor
     func createGame(titled title: String) {
         app.buttons["group-create-event"].tap()

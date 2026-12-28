@@ -13,14 +13,15 @@ nonisolated enum ReportReason: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// What a report is about. A message's, a group's or a tournament's report carries the room so the backend can check
-/// the reporter may see the target; a tournament's room is the tournament's own id. A review of a coach is named by
+/// What a report is about. A group's or a tournament's report carries the room so the backend can check the
+/// reporter may see the target; a tournament's room is the tournament's own id. A review of a coach is named by
 /// the coach and the review together and has no room: anyone who can read the coach may report it. A person's
-/// profile photo is named by the person and has no room either: whoever is shown the photo may report it. The
-/// target's id doubles as the report sheet's item identity (`sheet(item:)`).
+/// profile photo is named by the person and has no room either: whoever is shown the photo may report it. A
+/// person is named by their id alone. A chat message is no target: what people write to each other is not
+/// reported. The target's id doubles as the report sheet's item identity (`sheet(item:)`).
 nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case message, group, tournament, review
+        case group, tournament, review, user
         case coachPhoto = "coach_photo"
         case avatar
     }
@@ -35,7 +36,7 @@ nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
         switch kind {
         case .tournament: .tournaments
         case .review, .coachPhoto: .coaches
-        case .message, .group, .avatar: .groups
+        case .group, .avatar, .user: .groups
         }
     }
 
@@ -55,8 +56,10 @@ nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
         ReportTarget(kind: .avatar, id: userID, groupID: nil)
     }
 
-    static func message(id: String, groupID: String) -> ReportTarget {
-        ReportTarget(kind: .message, id: id, groupID: groupID)
+    /// A person, named by their id: reportable by whoever shares a room or a game with them. A profile and an
+    /// invite reach people beyond that, and the backend answers their report as a person out of reach.
+    static func user(_ userID: String) -> ReportTarget {
+        ReportTarget(kind: .user, id: userID, groupID: nil)
     }
 
     static func group(id: String) -> ReportTarget {

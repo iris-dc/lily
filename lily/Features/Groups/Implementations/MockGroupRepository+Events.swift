@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rooms of the event mock: an event's room is a group of kind `event` under the event's id, owned by its host,
 /// which players enter and leave through the event's participation, never through the group routes. The fixtures ship
 /// one per fixture event (`MockEventFixtures.rooms`); a created event registers its own here, and every participation
@@ -14,6 +15,7 @@ extension MockGroupRepository {
         let membership = role.map { GroupMembership(role: $0, joinedAt: now()) }
         groups.append(MockEventFixtures.room(for: event, membership: membership, createdAt: min(event.startsAt, now())))
         rosters[event.id] = []
+        gameStarts[event.id] = event.startsAt
         logger.info(.groups, "Mock room registered for event \(event.id)")
     }
 
@@ -21,6 +23,7 @@ extension MockGroupRepository {
     /// the caller's membership and the chat's bookkeeping stay as they were.
     func syncEventRoom(for event: SportEvent) {
         guard let index = groups.firstIndex(where: { $0.id == event.id }) else { return }
+        if gameStarts[event.id] != nil { gameStarts[event.id] = event.startsAt }
         let stored = groups[index]
         groups[index] = MockEventFixtures.room(for: event,
                                                membership: stored.membership,
@@ -47,4 +50,20 @@ extension MockGroupRepository {
         }
         syncEventRoom(for: event)
     }
+
+    /// Like the backend's Mine: the room of a game long over is not listed any more. It still answers by id, so
+    /// the chat opens from the game; a room whose game's start is not known here (the fixtures' feed, which is
+    /// ahead) is listed.
+    func isListedInMine(_ room: SportGroup) -> Bool {
+        guard room.isEventRoom, let start = gameStarts[room.id] else { return true }
+        return now().timeIntervalSince(start) <= AppConfig.Groups.mineGameRoomsWindow
+    }
+
+    /// The game was cancelled: its room goes with it, for everyone.
+    func closeEventRoom(id: String) {
+        guard let room = find(id) else { return }
+        store(room.markingDeleted(at: now()))
+        logger.info(.groups, "Mock room \(id) closed (event cancelled)")
+    }
 }
+#endif

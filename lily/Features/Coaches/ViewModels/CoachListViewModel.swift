@@ -34,6 +34,8 @@ final class CoachListViewModel {
     /// sport and cancelled by every change of it, and a load cancelled with it left the new sport unasked.
     @ObservationIgnored private var loadRun: Task<Void, Never>?
     private(set) var freshness = ContentFreshness.standard
+    /// The starts the coaches' pages read lately, which a list answer's hints must not take back.
+    @ObservationIgnored private var pageStarts = PageReadStarts()
 
     private let repository: any CoachRepository
     let identity: any IdentityProvider
@@ -160,9 +162,11 @@ final class CoachListViewModel {
     }
 
     /// Takes a coach as their page just read them (a rating that moved, another next free start), so the card is
-    /// right on the way back without a round trip; one who paused meanwhile leaves the list, as on the backend. A
+    /// right on the way back without a round trip, and stays right through a list answer that comes within the
+    /// minute (`PageReadStarts`); one who paused meanwhile leaves the list, as on the backend. A
     /// coach the list does not hold is not added: the backend's order cannot be guessed on the device.
     func replace(_ coach: Coach) {
+        pageStarts.note(coach, at: now())
         guard let index = coaches.firstIndex(where: { $0.id == coach.id }), coaches[index] != coach else { return }
         var next = coaches
         if coach.listed {
@@ -188,6 +192,7 @@ final class CoachListViewModel {
         attemptedSport = nil
         startedFromSnapshot = false
         freshness.reset()
+        pageStarts.reset()
     }
 
     /// Road distance from the user to where the coach works, formatted, no finer than the coach's spot is kept
@@ -227,11 +232,13 @@ final class CoachListViewModel {
         let userID = identity.currentUserID
         attemptedSport = sport
         do {
-            let loaded = try await repository.coaches(near: position, type: sport)
+            let answered = try await repository.coaches(near: position, type: sport)
             guard userID == nil || identity.currentUserID == userID else {
                 logger.debug(.cache, "Coaches answered for a caller who signed out; dropped")
                 return false
             }
+            // A card's next free start is a hint that may trail a booking just made; a page's is exact.
+            let loaded = pageStarts.applied(to: answered, at: now())
             contentSport = sport
             keep(loaded, for: userID)
             cache.store(loaded)

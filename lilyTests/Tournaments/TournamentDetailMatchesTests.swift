@@ -115,7 +115,7 @@ struct TournamentDetailMatchesTests {
         #expect(await viewModel.dispute(reported))
         #expect(viewModel.detail?.match(id: mine.id)?.isDisputed == true && harness.repository.disputedMatchIDs == [mine.id])
         let reportedAgain = await viewModel.report(mine, scoreA: 3, scoreB: 1)
-        let confirmed = await viewModel.confirm(mine)
+        let confirmed = await viewModel.confirm(try #require(viewModel.detail?.match(id: mine.id)))
         #expect(reportedAgain && confirmed)
         #expect(viewModel.detail?.match(id: mine.id)?.status == .confirmed && harness.repository.confirmedMatchIDs == [mine.id])
     }

@@ -42,6 +42,11 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
 - `func load() async`, `func message() async`; private `hasLoggedOpen`, `logOpenOnce()` (the private `gate:
   WriteGate` left 2026-12-06).
 
+- **2026-12-26** (LD-03). `UserProfileViewModel.init` takes `blocks: BlockListStore? = nil` and
+  `onBlocked: @escaping (String) -> Void` (nothing by default) after `conversations`; `canReport: Bool`,
+  `reportTarget: ReportTarget`, `canBlock: Bool`, `block() async`
+  [`lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel.block()`].
+
 ## Invariants
 
 - Message is offered only while `AppConfig.FeatureFlags.chat` is on (without chat there is no conversation to open;
@@ -85,6 +90,15 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`.
 - Main-actor isolated by the target's default.
 
+- **2026-12-26.** `canReport` holds for a signed-in caller on another person's profile, whatever the profile lists in
+  common: the backend takes a person's report from somebody who shares a room or a game with them, and the
+  profile cannot say who that is (it never lists a conversation or a group chat), so a reader who shares
+  nothing is told on sending (`.overtaken(.personOutOfReach)`, the repository's word). `reportTarget` is
+  `.user(userID)`; `canBlock` also needs a block list that does not hold the person. `block` calls
+  `BlockListStore.block`, then `onBlocked(userID)` and one info line; a refusal reaches the popup, logged at
+  warning for a full list or a rate limit and at error otherwise, and tells nobody
+  [`lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel.block()`].
+
 ## Side Effects
 
 - `repository.profile(userID:)` on every `load()`; `conversations.start(with: userID)` from `message()`
@@ -114,3 +128,16 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   offers the report and names `.avatar(of:)` its person; one without a photo does not; nor does the person
   themselves, nor a guest). On screen: `lilyUITests/LilyProfileTests+Photo.swift`,
   `testAnotherPersonsPhotoIsReportedFromTheirProfile`.
+
+- **2026-12-26**: `lilyTests/People/UserProfileModerationTests.swift` (5),
+  `lilyTests/App/AppDependenciesPeopleTests.swift` (`aBlockMadeOnAProfileTakesThatPersonsInvitesOffTheInbox`).
+
+### Corrections of 2026-12-26 (part 11, track t2)
+
+- Interface: `UserProfileViewModel.State.gone`
+  [`lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel.State`].
+- Invariants: `load()` reads `AppError.userNotFound` as `.gone` (no popup, no retry: a later `load()` asks
+  nothing); `canMessage` is false for a gone profile and for a person the caller blocked.
+- Side Effects: warning "Profile <id> is no longer there".
+- Verification: `lilyTests/People/UserProfileViewModelTests.swift` (+2), `UserProfileModerationTests.swift` (+1;
+  written, not run).

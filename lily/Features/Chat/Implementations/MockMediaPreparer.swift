@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 
+#if DEBUG
 /// The preparer of a run without system pickers (`-mock-attachment-picker`): prepares like the real one, so the strip
 /// and the bubble render real thumbnails and a real export, and hands the bundled fixtures over as what the pickers
 /// would have given, because XCUITest cannot drive the out-of-process picker, the camera or the files importer:
@@ -65,3 +66,4 @@ final class MockMediaPreparer: MediaPreparer {
         return asset.data
     }
 }
+#endif

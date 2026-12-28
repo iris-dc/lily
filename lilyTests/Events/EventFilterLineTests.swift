@@ -44,10 +44,10 @@ struct EventFilterLineTests {
         }
 
         #expect(all.parts.count == 7)
-        #expect(all.parts.prefix(5) == ["Football", "50 km", "10+ going", "Morning, Evening", "Beginner"])
+        #expect(all.parts.prefix(5) == ["Football", "50 km", "10+ joined", "Morning, Evening", "Beginner"])
         #expect(all.parts[5].contains("5") && all.parts[5].contains("9"), "the first and the last day")
         #expect(all.parts[6] == "Open spots only")
-        #expect(all.text.hasPrefix("Football · 50 km · 10+ going"))
+        #expect(all.text.hasPrefix("Football · 50 km · 10+ joined"))
     }
 
     /// Where the section's words wrap, the dot between two criteria ends a line and never starts one: the space
@@ -59,7 +59,7 @@ struct EventFilterLineTests {
             $0.openSpotsOnly = true
         }.text
 
-        #expect(AppBranding.Events.Filter.wrapping(text) == "Football\u{00A0}· 10+ going\u{00A0}· Open spots only")
+        #expect(AppBranding.Events.Filter.wrapping(text) == "Football\u{00A0}· 10+ joined\u{00A0}· Open spots only")
         #expect(AppBranding.Events.Filter.wrapping("Football") == "Football", "one criterion has no dot")
     }
 

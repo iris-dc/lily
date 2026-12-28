@@ -57,6 +57,7 @@ struct GroupMembersView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
@@ -64,3 +65,4 @@ struct GroupMembersView: View {
                                                                       onChange: { _ in }))
     }
 }
+#endif

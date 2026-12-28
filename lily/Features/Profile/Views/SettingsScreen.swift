@@ -53,8 +53,7 @@ struct SettingsScreen: View {
             FeedbackScreen(viewModel: dependencies.makeFeedbackViewModel())
         }
         .navigationDestination(isPresented: $isDeletePresented) {
-            DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel(),
-                                onManageSubscription: dependencies.premiumDeletionNote)
+            DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())
         }
     }
 
@@ -133,9 +132,11 @@ struct SettingsScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         SettingsScreen(dependencies: dependencies, language: dependencies.language.language)
     }
 }
+#endif

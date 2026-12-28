@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The table-tennis tournament room's thread; a file of its own so the fixtures enum stays under the type-body limit
 /// (the event thread's pattern).
 nonisolated extension MockChatFixtures {
@@ -49,3 +50,4 @@ nonisolated extension MockChatFixtures {
         }
     }
 }
+#endif

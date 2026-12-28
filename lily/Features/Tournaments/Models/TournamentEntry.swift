@@ -19,6 +19,12 @@ nonisolated struct EntryMember: Hashable, Codable, Sendable {
     }
 
     var isManual: Bool { manual == true }
+
+    /// The id a hand-added player is stored under: the one their add chose, lower-cased, behind the backend's
+    /// prefix. Sending the add again names the same player.
+    static func manualID(forClientMemberID id: String) -> String {
+        "manual#\(id.lowercased())"
+    }
 }
 
 /// One entry of a tournament: a player entered alone (named after themselves, their own captain) or a team its captain

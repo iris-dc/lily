@@ -2,8 +2,7 @@ import XCTest
 
 /// The meeting point and the share of a coach's own page, on the coach's side of the mock world: the coach
 /// profile page and the coach's own page as the mock coach (`-mock-coach`), and the become-a-coach flow, whose
-/// place page takes a meeting point and whose end offers the new page's link. A test in an extension is
-/// discovered only when `@objc`.
+/// place page takes a meeting point and whose end offers the new page's link.
 extension LilyCoachSetupTests {
     /// The coach profile page holds the meeting point with the place; changed and saved, the coach's own page
     /// shows the new one under "Where". That page's share raises the sheet with the QR code, the link in full,

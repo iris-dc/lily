@@ -120,16 +120,23 @@ final class AppSyncTransportHarness {
 @MainActor
 final class EnvelopeStreamReader {
     private(set) var received: [RealtimeEnvelope] = []
+    /// How often the stream said the API confirmed the subscription.
+    private(set) var confirmations = 0
     /// Set once the stream ends: the transport error it threw, or `nil` for a plain finish.
     private(set) var outcome: RealtimeTransportError??
     private var task: Task<Void, Never>?
 
     var hasEnded: Bool { outcome != nil }
 
-    init(_ stream: AsyncThrowingStream<RealtimeEnvelope, any Error>) {
+    init(_ stream: AsyncThrowingStream<RealtimeDelivery, any Error>) {
         task = Task { [weak self] in
             do {
-                for try await envelope in stream { self?.received.append(envelope) }
+                for try await delivery in stream {
+                    switch delivery {
+                    case .subscribed: self?.confirmations += 1
+                    case .envelope(let envelope): self?.received.append(envelope)
+                    }
+                }
                 self?.outcome = .some(nil)
             } catch {
                 self?.outcome = .some(error as? RealtimeTransportError)

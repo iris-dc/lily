@@ -99,6 +99,25 @@ struct UserDefaultsSessionStoreTests {
         #expect(harness.defaults.object(forKey: AppConfig.Storage.Keys.owedSignOuts) == nil)
     }
 
+    /// The device sweeps owed after a sign-out everywhere are kept the same way, under a key of their own.
+    @Test func theOwedDeviceSweepsOutliveTheSessionAndStandApartFromTheOwedSignOuts() {
+        let harness = Harness()
+        let owed = ["9c1b": Date(timeIntervalSince1970: 1_800_000_000)]
+        harness.store.save(.signedIn(TestFixtures.session))
+
+        harness.store.saveOwedDeviceSweeps(owed)
+        harness.store.clear()
+
+        #expect(harness.store.loadOwedDeviceSweeps() == owed && harness.store.loadOwedSignOuts().isEmpty)
+        harness.store.saveOwedDeviceSweeps([:])
+        #expect(harness.store.loadOwedDeviceSweeps().isEmpty)
+        #expect(harness.defaults.object(forKey: AppConfig.Storage.Keys.owedDeviceSweeps) == nil)
+
+        harness.defaults.set(Data("not json".utf8), forKey: AppConfig.Storage.Keys.owedDeviceSweeps)
+        #expect(harness.store.loadOwedDeviceSweeps().isEmpty)
+        #expect(harness.logger.count(in: .cache, at: .warning, mentioning: "owed device sweeps unreadable") == 1)
+    }
+
     @Test func unreadableOwedSignOutsAreDiscarded() {
         let harness = Harness()
         harness.defaults.set(Data("not json".utf8), forKey: AppConfig.Storage.Keys.owedSignOuts)

@@ -34,7 +34,7 @@ struct ReviewPromptTests {
 
     /// Until the prompt is parked on its wait between two looks.
     private func untilThePromptWaits() async {
-        while sleep.held.isEmpty { await Task.yield() }
+        await settle(until: { !sleep.held.isEmpty })
     }
 
     @Test func theFirstFinishedSessionIsAskedAboutOnceTheShellIsUp() async {

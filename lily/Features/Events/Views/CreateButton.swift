@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The floating "+" on Explore: a menu of the kinds the flags offer, each item opening the creation wizard seeded
-/// with its kind (the owner's third design round, 2026-11-11 — the in-wizard kind page is gone, so the menu is
-/// back); a single offered kind makes it a plain one-tap button again. It only reports the choice; the screen
+/// with its kind (the wizard has no kind page, so the menu owns the choice); a single offered kind makes it a
+/// plain one-tap button again. It only reports the choice; the screen
 /// decides between the wizard and sign-in.
 struct CreateButton: View {
     let onCreate: (CreationKind) -> Void
@@ -57,8 +57,10 @@ struct CreateButton: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         CreateButton { _ in }
     }
 }
+#endif

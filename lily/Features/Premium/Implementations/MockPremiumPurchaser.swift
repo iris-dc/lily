@@ -1,8 +1,10 @@
 import Foundation
 
+#if DEBUG
 /// The store in memory, so previews, UI tests and `-mock-events` runs sell Premium without the App Store: a yearly
 /// and a monthly plan, each with a week's trial until something was bought, and every purchase goes through at once.
-/// What it holds is lost with the process, as a mock run's data is.
+/// It renews and refunds what it holds when told to, as the real store does by itself. What it holds is lost with
+/// the process, as a mock run's data is.
 final class MockPremiumPurchaser: PremiumPurchasing {
     private(set) var held: [PremiumReceipt] = []
     private var nextID: UInt64 = 1
@@ -39,16 +41,45 @@ final class MockPremiumPurchaser: PremiumPurchasing {
         let transaction = MockPremiumTransaction(productID: plan.id,
                                                  accountToken: token,
                                                  expires: expires,
-                                                 isTrial: plan.trial != nil)
-        let receipt = PremiumReceipt(id: nextID,
-                                     productID: plan.id,
-                                     signedTransaction: transaction.signed,
-                                     expires: expires,
-                                     accountToken: token)
-        nextID += 1
-        held.append(receipt)
+                                                 isTrial: plan.trial != nil,
+                                                 id: nextID)
+        let receipt = hold(transaction)
         logger.info(.premium, "Mock store sold \(plan.id) as purchase \(receipt.id)")
         return .bought(receipt)
+    }
+
+    /// The next period of a subscription the store holds, as the store renews one by itself or as it is changed
+    /// on the store's own pages: the same subscription, a transaction of its own, and no account named unless
+    /// `keepingToken`. The period it replaces is held no more.
+    @discardableResult
+    func renew(_ receipt: PremiumReceipt, until expires: Date, keepingToken: Bool) -> PremiumReceipt? {
+        guard let index = held.firstIndex(where: { $0.id == receipt.id }),
+              let last = MockPremiumTransaction(signed: receipt.signedTransaction) else { return nil }
+        held.remove(at: index)
+        let renewal = MockPremiumTransaction(productID: last.productID,
+                                             accountToken: keepingToken ? last.accountToken : nil,
+                                             expires: expires,
+                                             id: nextID,
+                                             subscriptionID: last.subscriptionID)
+        logger.info(.premium, "Mock store renewed purchase \(receipt.id) as \(nextID)")
+        return hold(renewal)
+    }
+
+    /// The store took the purchase back (a refund): it holds it no more.
+    func refund(_ receipt: PremiumReceipt) {
+        held.removeAll { $0.id == receipt.id }
+        logger.info(.premium, "Mock store refunded purchase \(receipt.id)")
+    }
+
+    private func hold(_ transaction: MockPremiumTransaction) -> PremiumReceipt {
+        let receipt = PremiumReceipt(id: transaction.id,
+                                     productID: transaction.productID,
+                                     signedTransaction: transaction.signed,
+                                     expires: transaction.expires,
+                                     accountToken: transaction.accountToken)
+        nextID = max(nextID, transaction.id) + 1
+        held.append(receipt)
+        return receipt
     }
 
     func receipts() async -> [PremiumReceipt] { held }
@@ -85,3 +116,4 @@ final class MockPremiumPurchaser: PremiumPurchasing {
         static let trial = PremiumPlan.Period(unit: .week, count: 1)
     }
 }
+#endif

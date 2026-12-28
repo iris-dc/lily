@@ -28,6 +28,7 @@ struct InviteCandidateRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         VStack(spacing: 0) {
@@ -44,3 +45,4 @@ struct InviteCandidateRow: View {
         .padding()
     }
 }
+#endif

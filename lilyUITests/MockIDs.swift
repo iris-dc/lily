@@ -22,6 +22,13 @@ enum MockIDs {
     static let sunsetSharedEventRow = "shared-event-row-mock-event-0"
     static let martaRow = "participant-row-mock-user-marta"
     static let jonasRow = "participant-row-mock-user-jonas"
+    /// The id Jonas has in the mock world, for a row that is named by it.
+    static let jonasUserID = "mock-user-jonas"
+    static let samRow = "participant-row-mock-user-sam"
+    static let aikoRow = "participant-row-mock-user-aiko"
+    static let appleRow = "participant-row-mock-apple"
+    static let martaPendingInvite = "pending-invite-mock-user-marta"
+    static let martaInviteWithdraw = "pending-invite-withdraw-mock-user-marta"
     static let inesMemberRow = "member-row-mock-user-ines"
     static let devMemberRow = "member-row-mock-user-dev"
     static let martaMemberRow = "member-row-mock-user-marta"

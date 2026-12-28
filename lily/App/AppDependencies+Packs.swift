@@ -34,7 +34,6 @@ struct PackDependencies {
 /// What a screen takes from the composition root for session packs: the boundary for its own reads, the store
 /// and the writes behind their protocols. The lists reload on `coachChanges`.
 extension AppDependencies {
-    var packRepository: any PackRepository { packs.repository }
     var myPacks: any PacksStore { packs.myPacks }
     var packWriter: any PackWriting { packs.writer }
 

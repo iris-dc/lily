@@ -27,7 +27,7 @@ struct BackendErrorCodeTests {
         "CAPACITY_TOO_LOW": .capacityTooLow, "TRY_AGAIN": .tryAgain, "RATE_LIMITED": .rateLimited(retryAfter: nil),
         "EVENT_LIMIT": .eventLimit,
         "CONTENT_REJECTED": .contentRejected, "FORBIDDEN": .insufficientRole, "NOT_A_MEMBER": .notAMember,
-        "BANNED": .bannedFromGroup, "ACCOUNT_SUSPENDED": .accountSuspended, "TERMS_REQUIRED": .termsRequired,
+        "BANNED": .bannedFromGroup, "ACCOUNT_SUSPENDED": .accountSuspended,
         "GROUP_NOT_FOUND": .groupNotFound, "MESSAGE_NOT_FOUND": .messageNotFound,
         "USER_NOT_FOUND": .userNotFound, "EVENT_ID_TAKEN": .eventCreationFailed, "EVENT_ID_REUSED": .createIdReused,
         "GROUP_ID_TAKEN": .groupCreationFailed, "REQUEST_TOO_LARGE": .requestTooLarge, "INVITE_LIMIT": .tournamentInviteLimit,
@@ -48,6 +48,7 @@ struct BackendErrorCodeTests {
         "TEAM_FULL": .teamFull, "ENTRY_NOT_FOUND": .entryNotFound, "NOT_ENOUGH_ENTRIES": .notEnoughEntries,
         "NOT_IN_MATCH": .notInMatch, "MATCH_NOT_READY": .matchNotReady, "MATCH_NOT_FOUND": .matchNotFound,
         "DRAW_NOT_ALLOWED": .drawNotAllowed, "EVENT_STARTED": .eventStarted,
+        "LATER_MATCH_PLAYED": .overtaken(.laterMatchPlayed),
         "COACH_NOT_FOUND": .coachNotFound, "OFFER_NOT_FOUND": .offerNotFound, "CANNOT_BOOK_SELF": .cannotBookSelf,
         "SLOT_UNAVAILABLE": .slotUnavailable, "BOOKING_LIMIT": .bookingLimit, "BOOKING_ID_REUSED": .bookingAlreadyRequested,
         "BOOKING_ID_TAKEN": .bookingRequestFailed, "BOOKING_NOT_FOUND": .bookingNotFound,
@@ -70,14 +71,29 @@ struct BackendErrorCodeTests {
         }
         let named = Set(BackendErrorCode.allCases.map(\.rawValue))
         #expect(Set(Self.expected.keys) == named, "every case of the enum is in this table")
-        #expect(APIError.http(status: 403, body: APIErrorBody(code: "TERMS_REQUIRED", message: "m")).appError(fallback: .unknown)
-                == .termsRequired)
     }
 
-    /// Laurel's 105 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
-    /// time and the notes, its seven for session packs, Premium's three, the photos' five and `EVENT_LIMIT`) are the
-    /// enum's 98 less the retired `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived
-    /// on, as `REPORT_NOT_FOUND` (the operator's per-report routes, which the app never calls) always has.
+    /// `CONTENT_REJECTED` is a link in a name or a description, or a name the service keeps for itself. The copy
+    /// says those two rules and never that words were judged: none are.
+    @Test func aRefusedNameOrLinkIsToldByItsRuleNeverAsWords() {
+        let message = ErrorMessageMapper.message(for: BackendErrorCode.contentRejected.appError)
+        #expect(message.title == "That can't be used here")
+        #expect(message.body == "Names and descriptions can't contain links, and a few names are reserved for iskra.")
+        #expect(!"\(message.title) \(message.body)".localizedCaseInsensitiveContains("word"))
+    }
+
+    /// The terms refusal the backend retired has no case any more: an answer that still carries it reads as the
+    /// failure of the route it arrived on.
+    @Test func theRetiredTermsCodeFallsToTheRoutesFallback() {
+        let refusal = APIError.http(status: 403, body: APIErrorBody(code: "TERMS_REQUIRED", message: "m"))
+        #expect(BackendErrorCode(rawValue: "TERMS_REQUIRED") == nil)
+        #expect(refusal.appError(fallback: .groupActionFailed) == .groupActionFailed)
+        #expect(refusal.appError(fallback: .messageSendFailed) == .messageSendFailed)
+    }
+
+    /// Laurel's 106 codes are the enum's 98 plus these eight; each of the eight falls to the fallback of the route
+    /// it arrived on, as `REPORT_NOT_FOUND` (the operator's per-report routes, which the app never calls) always
+    /// has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
         #expect(BackendErrorCode(rawValue: code) == nil)

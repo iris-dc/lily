@@ -81,6 +81,7 @@ struct CoachPriceNote: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     ContentScreen {
@@ -90,3 +91,4 @@ struct CoachPriceNote: View {
         }
     }
 }
+#endif

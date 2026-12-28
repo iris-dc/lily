@@ -47,6 +47,7 @@ nonisolated enum AccessibilityIdentifiers {
     /// The optional finish time: the add affordance, the picker and its clear button.
     static let createEndsAtAdd = "create-ends-at-add"
     static let createEndsAt = "create-ends-at"
+    static let createFixedStart = "create-fixed-start"
     static let createEndsAtRemove = "create-ends-at-remove"
 
     /// One place suggestion under the create form's name field, by its position.
@@ -113,4 +114,7 @@ nonisolated enum AccessibilityIdentifiers {
     static func filterTime(_ time: TimeOfDay) -> String {
         "filter-time-\(time.rawValue)"
     }
+
+    /// The shared error popup's words where they scroll: a message too long for the room it has.
+    static let errorPopupScroll = "error-popup-scroll"
 }

@@ -39,7 +39,7 @@ struct EventFilterTests {
         filter.toggle(.tennis)
         filter.toggle(.padel)
         #expect(filter.isActive)
-        #expect(filter.includes(.tennis) && filter.includes(.padel) && !filter.includes(.football))
+        #expect(filter.types == [.tennis, .padel])
         #expect(matching(filter).map(\.type).sorted { $0.wireName < $1.wireName } == [.padel, .tennis])
     }
 
@@ -67,7 +67,6 @@ struct EventFilterTests {
         filter.toggle(.tennis)
         filter.toggle(.other)
         #expect(!matches(filter, cricket), "an unknown type draws as Other but is not Other for the filter")
-        #expect(!filter.includes(.unknown("cricket")))
     }
 
     @Test func togglingTwiceRemovesTheType() {

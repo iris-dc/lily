@@ -3,16 +3,20 @@ import SwiftUI
 /// A file in a stored message's bubble: the type's glyph, the name, the size and, until the bytes are on the device, a
 /// download glyph that becomes a ring while they come. A tap downloads through the `AttachmentLoader` when needed and
 /// hands the named preview file up; the transcript opens it in QuickLook. A plain translucent fill inside the bubble's
-/// own, never glass. A failed download leaves the card as it was; the loader logged why.
+/// own, never glass. A failed download leaves the card as it was and is handed up for the popup. The tap's work is
+/// the card's: once the card has left the screen nothing opens for it, and the preview copy it made goes.
 struct FileAttachmentCard: View {
     let attachment: Attachment
     let message: ChatMessage
     let loader: AttachmentLoader
     let own: Bool
     let onOpen: (URL) -> Void
+    var onFailure: (any Error) -> Void = { _ in }
     /// The share downloaded while a tap's download runs; `nil` otherwise.
     @State private var progress: Double?
     @State private var isCached = false
+    /// The tap's download and preview copy, stopped when the card leaves the screen.
+    @State private var opening: Task<Void, Never>?
 
     private var info: FileCardInfo {
         FileCardInfo(fileName: attachment.fileName, contentType: attachment.contentType, sizeBytes: attachment.sizeBytes)
@@ -25,6 +29,7 @@ struct FileAttachmentCard: View {
         .buttonStyle(.plain)
         .disabled(progress != nil)
         .task(id: attachment.id) { isCached = loader.cachedFile(for: attachment) != nil }
+        .onDisappear { opening?.cancel() }
         .accessibilityLabel("\(info.displayName), \(info.sizeText())")
         .accessibilityHint(isCached ? "" : AppBranding.Chat.Attachments.download)
         .accessibilityIdentifier(AccessibilityIdentifiers.messageAttachmentFile(id: attachment.id))
@@ -40,14 +45,19 @@ struct FileAttachmentCard: View {
     }
 
     private func open() {
-        Task {
+        opening = Task {
             progress = 0
             defer { progress = nil }
-            guard let url = try? await loader.previewFile(for: attachment, in: message, progress: { progress = $0 }) else {
-                return
+            do {
+                let url = try await loader.previewFile(for: attachment, in: message, progress: { progress = $0 })
+                isCached = true
+                // The bytes stay cached; QuickLook does not come up over whatever the reader does by now.
+                guard !Task.isCancelled else { return PreviewFiles.remove(url) }
+                onOpen(url)
+            } catch {
+                guard !Task.isCancelled, !AppError.isCancellation(error) else { return }
+                onFailure(error)
             }
-            isCached = true
-            onOpen(url)
         }
     }
 }

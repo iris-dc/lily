@@ -21,12 +21,15 @@ the device.
 
 - `enum ProfileField { displayName, bio }` `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileField]`:
   `current(in: ProfileStore) -> String?` (`store.displayName` / `store.bio`), `write(_:through:) async throws -> Profile`
-  (`store.rename(to:)` / `store.updateBio(to:)`), `logSubject` ("Display name" / "About").
+  (`store.rename(to:)` / `store.updateBio(to:)`), `expects(_ refusal: AppError) -> Bool`
+  `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileField.expects]`, `logSubject` ("Display
+  name" / "About").
 - `@Observable final class ProfileFieldViewModel<Draft: ProfileFieldDraft>: DraftSubmitting`
   `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileFieldViewModel]`:
   `init(field: ProfileField, store: ProfileStore, errorCenter: ErrorCenter, logger: any Logging)`; `var draft: Draft`,
-  `private(set) var isSubmitting`, `private(set) var isDone`, `issues: [Draft.Issue]`, `canSubmit`; `prepare() async`,
-  `submit() async`.
+  `private(set) var isSubmitting`, `private(set) var isDone`, `private(set) var isRefusedAsSuspended`
+  `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:isRefusedAsSuspended]`, `issues: [Draft.Issue]`,
+  `canSubmit`; `prepare() async`, `submit() async`.
 - `@Observable final class DeleteAccountViewModel`
   `[lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:DeleteAccountViewModel]` (2026-11-07, the deletion
   contract): `init(repository: any MeRepository, session: any AccountDeletionSession, errorCenter: ErrorCenter,
@@ -60,7 +63,8 @@ the device.
   `.gone`; 2026-12-10: the state without the lists it carries, what the screen's `arrivalFade(on:)` is keyed by,
   so a reload or a fold is no new phase; `ActivityViewModelTests.thePhaseFollowsTheStateWithoutTheLists` reads
   it while the reload's request is held, and `aReloadKeepsTheHistory` the history the same way);
-  `load() async`; `visibleGames` / `visibleTournaments`, `hasMoreGames` / `hasMoreTournaments`,
+  `load() async`; `moment: Date` (the view model's clock, the moment a game's row says "Ended" or "Started"
+  by); `visibleGames` / `visibleTournaments`, `hasMoreGames` / `hasMoreTournaments`,
   `canShowLessGames` / `canShowLessTournaments`, `showMoreGames()` / `showMoreTournaments()`,
   `showLessGames()` / `showLessTournaments()` and the counts behind them (2026-11-25, the fold; the way back
   2026-11-26).
@@ -89,6 +93,13 @@ the device.
   `func use(crop: CGRect) async`, `func remove() async`. `PhotoDependencies` is the composition root's
   (`lily/App/AppDependencies+Photos.swift`).
 
+- **2026-12-25** (LF-01, XB-01, LF-02, XA-01, XB-02, LF-03). `DeleteAccountViewModel.init(repository:session:subscription:
+  errorCenter:logger:sleep:)` takes `subscription: (any SubscriptionBillingReading)? = nil`;
+  `subscriptionWarning: SubscriptionBilling`; `manageSubscription() async`; `DeletionConsequence.Kind` gains
+  `bookingsCancelled` (`lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:DeleteAccountViewModel`).
+- **2026-12-26.** `[lily/Features/Profile/ViewModels/ActivityViewModel.swift:ActivityViewModel.readMoreGamesIfShown]`:
+  `func readMoreGamesIfShown() async`.
+
 ## Invariants
 
 - The draft starts from the store's value of the field, or empty while it is unknown; `prepare()` loads the store and
@@ -101,8 +112,16 @@ the device.
   an emptied field over a written bio is a change (it clears) while an empty field over no bio is none
   `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:canSubmit]`.
 - `submit()` returns at once unless `canSubmit`; it sends `draft.trimmedText` through `field.write(_:through:)`, sets
-  `isDone` on the answer, reports every other failure to `ErrorCenter` with an error log, and a cancellation neither
+  `isDone` on the answer, reports every other failure to `ErrorCenter` with one log line, and a cancellation neither
   logs nor reports `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:submit]`.
+- The failure's line is "<subject> update failed: <error>", at warning for a refusal the field's editor expects
+  and at error for anything else. A field expects what any write may be refused with (`isRefusalOfAnyWrite`: a
+  used-up allowance, a reserved name or a link); the bio also expects `.accountSuspended`, since the backend refuses a
+  suspended account's bio while its rename stays allowed, so a rename refused as suspended is a fault
+  `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileField.expects]`.
+- `isRefusedAsSuspended` turns true when a save is refused as `.accountSuspended` and false when a save lands; a
+  failure of another kind leaves it as it is. The app learns of a suspension from that refusal alone
+  `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:isRefusedAsSuspended]`.
 
 - `ActivityViewModel.load()` fetches `.past` events and `.mine` tournaments together (`async let`), reduces them off
   the actor to summaries — games sorted latest start first; tournaments filtered to `.completed` (a cancelled one is
@@ -112,6 +131,14 @@ the device.
   sessions are read beside the two lists; see that date at the end of this section)
   `[lily/Features/Profile/ViewModels/ActivityViewModel.swift:load]`,
   `[lily/Features/Profile/ViewModels/ActivityViewModel.swift:reduce]`.
+- The past games come a page at a time. `load()` reads the first page and runs again on the retry and on every
+  return from a page a row opened (the screen's task). A history that holds its first page alone takes the
+  page as it reads now, with its cursor. Once `readMoreGamesIfShown()` has read a later page, a reload renews
+  the first page in place: its games replace the held ones of the same id, a game that began since is added,
+  every other held game stays and the cursor stands, so the reader keeps the pages read and the place in the
+  list; a failed reload keeps all of it
+  `[lily/Features/Profile/ViewModels/ActivityViewModel.swift:load]`,
+  `[lily/Features/Profile/ViewModels/ActivityViewModel.swift:readMoreGamesIfShown]`.
 - The sections open folded: `visibleGames` / `visibleTournaments` are the reduced lists' prefixes at the visible
   counts (seeded `AppConfig.Activity.visibleBatch` = 5; each section's count is a private `ListFold` since
   2026-12-13, with the same behaviour), `hasMore*` compares the full count, `showMore*()` grows a
@@ -175,16 +202,37 @@ the device.
   `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.remove()]`,
   `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.standInPick]`.
 
-- **2026-12-24.** `ProfileFieldViewModel.submit` logs "<subject> update failed" at warning when the failure is
-  `.rateLimited` (the hour's renames used up), else at error
-  [`lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileFieldViewModel.submit`].
+- **2026-12-25.** `confirmDeletion()` says "deleted" on the backend's word alone: `.alreadyDeleted` from the request
+  settles at once, `.claimed` starts the poll, where `DeletionSettle.isLanded` decides as before. A
+  `.sessionExpired` from the request claims nothing: the page unlocks, `cancelAccountDeletion()` then
+  `endExpiredSession()` are called, no popup is raised by the flow and one warning is logged ("Account deletion
+  not asked"). This supersedes "a 401 instead means a completed job and settles at once"
+  (`DeleteAccountViewModel.swift:DeleteAccountViewModel.confirmDeletion`).
+- **2026-12-25.** A request that fails with `DeletionSettle.leavesClaimUnknown` is sent again after
+  `AppConfig.AccountDeletion.pollInterval`, the page locked throughout, until it is answered or
+  `AppConfig.AccountDeletion.requestAttempts` requests went out; then the last failure backs the flow out with
+  its popup. Each repeat logs one warning ("request N left its outcome unknown"). A cancellation between two
+  attempts backs out silently (`DeleteAccountViewModel.swift:DeleteAccountViewModel.claimDeletion`).
+- **2026-12-25.** `rows(for:)` answers a sixth row, `bookingsCancelled`, after the tournaments' and before the view's
+  messages sentence, dropped at zero like the others.
+- **2026-12-25.** `prepare()` reads the preview and `subscription?.readBilling()` side by side; neither waits for or
+  fails the other, and past the confirm neither is read. `subscriptionWarning` is `subscription?.billing`, `.none`
+  without one; `manageSubscription()` reports a failure of `manage()` to the popup.
+- **2026-12-26.** `load()` reads the first page of past games (`EventRepository.page(of: .past, after: nil)`) and
+  keeps its cursor. `hasMoreGames` is true while games are folded away or, with the fold open to its end, while a
+  cursor is held. `showMoreGames()` grows the fold and then reads the next page only once every game held is shown;
+  repeats go by id; a failed page keeps the history, the offer and the cursor.
+
+- **2026-12-26 (part 11).** `DeletionConsequence.Kind.packsClosed`: `rows(for:)` answers a seventh row after the
+  bookings row for a non-zero `DeletionPlan.packsClosed`, worded by `AppBranding.DeleteAccount.packsClosed(_:)`
+  [`lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:rows(for:)`].
 
 ## Side Effects
 
 - `ProfileStore.loadIfNeeded()` and `rename(to:)` or `updateBio(to:)` (and through them the profile routes);
-  `ErrorCenter.report(_:)` on a failure; an `.auth` error log "<subject> update failed" ("Display name update failed",
-  "About update failed"; the error, never the text)
-  `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileFieldViewModel]`.
+  `ErrorCenter.report(_:)` on a failure; one `.auth` line "<subject> update failed: <error>" ("Display name update
+  failed", "About update failed"; the error, never the text), at warning for a refusal the field expects, else at
+  error `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileFieldViewModel]`.
 - `DeleteAccountViewModel`: `GET /api/me/deletion-plan`, `DELETE /api/me` and the `GET /api/me` poll through
   `MeRepository`; `session.beginAccountDeletion()` / `cancelAccountDeletion()` / `endDeletedSession()`;
   `ErrorCenter.report(_:)` on a plan failure or a pre-claim refusal. `.auth` logs, pinned as count plus fragment:
@@ -208,7 +256,8 @@ the device.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Profile/DisplayNameViewModelTests.swift`,
-  `lilyTests/Profile/AboutViewModelTests.swift`, `lilyTests/Profile/DeleteAccountViewModelTests.swift` — the summary
+  `lilyTests/Profile/AboutViewModelTests.swift` — with a suspended account's refused bio, its taking down and a
+  later failure of another kind —, `lilyTests/Profile/DeleteAccountViewModelTests.swift` — the summary
   rule, the poll, the teardown order over a spy `AccountDeletionSession`); the pages end to end:
   `LilyProfileTests.testChoosingADisplayNameOnProfileShowsIt`, `testWritingAboutYouOnProfileShowsIt` and
   `LilySettingsTests.testDeletingTheAccountWalksToTheSignedOutLanding` in `./scripts/ci.sh ui`.
@@ -229,3 +278,21 @@ the device.
   update's line for an expected refusal (the one line a test counts is a fault's, at error).
 
 - **2026-12-24.** `DisplayNameViewModelTests.theHoursRenamesUsedUpIsShownAndLoggedAsAWarning`.
+
+- **2026-12-25.** `DeleteAccountRequestTests` (new), `DeleteAccountSubscriptionTests` (new), `DeleteAccountSessionTests`
+  (new, `lilyTests/App`: the flow over the real client, the real Cognito service and the root's session
+  controller), `DeleteAccountViewModelTests` (`theSummaryDropsZeroCountRowsAndNothingElse`,
+  `aRefusalBeforeTheClaimBacksTheFlowOut`, `aReplayThatFindsTheJobCompletedLandsWithoutAPoll`).
+- `ActivityPagingTests` (7: `aReloadKeepsThePagesReadAndRenewsTheFirst`,
+  `aReloadOfTheFirstPageAloneTakesItAsItReadsNow` and `aFailedReloadKeepsThePagesRead` among them).
+- **2026-12-26**: `lilyTests/Profile/DisplayNameViewModelTests.swift`, `lilyTests/Profile/AboutViewModelTests.swift`
+  (a refused text is one warning and no error).
+- 2026-12-26 (part 11): `DeleteAccountViewModelTests.thePacksTheDeletionClosesHaveTheirRow`, `prepareLoadsTheAdvisoryPlanOnce` (six rows).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `DeleteAccountViewModel`'s locked wait reads the deletion's state after
+  `AppConfig.AccountDeletion.pollWait(after:)` of the reads already made (2, 4, 8, 16, then 30 s apart for
+  good), no longer every `pollInterval`; the delete request's own repeats keep `pollInterval`
+  [`lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:DeleteAccountViewModel.poll`]. Tests (unrun):
+  `lilyTests/Profile/DeleteAccountPollPaceTests.swift` (2).

@@ -124,3 +124,162 @@ struct MockPremiumWorldTests {
         await #expect(throws: AppError.sessionExpired) { try await repository.state() }
     }
 }
+
+/// Whose a purchase is, in the mock as on the backend: every subscription has one holder, a purchase that names
+/// no account follows it, a deleted account's goes once to whoever presents it first, and what the store took
+/// back is refused to its buyer and binds no successor.
+@MainActor
+struct MockPremiumHoldersTests {
+    private let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
+    private let logger = SpyLogger()
+    private let repository: MockPremiumRepository
+    private let purchaser: MockPremiumPurchaser
+
+    private var token: UUID { AccountToken.token(for: TestFixtures.user.id) }
+
+    init() {
+        repository = MockPremiumRepository(identity: identity, logger: logger) { PremiumSamples.now }
+        purchaser = MockPremiumPurchaser(logger: logger) { PremiumSamples.now }
+    }
+
+    /// A monthly plan bought by the caller in the mock store, claimed or not.
+    private func bought(claiming: Bool = true) async throws -> PremiumReceipt {
+        let plan = try #require(try await purchaser.plans().last)
+        guard case .bought(let receipt) = try await purchaser.purchase(plan, for: token) else {
+            throw AppError.unknown
+        }
+        if claiming { _ = try await repository.claim(signedTransaction: receipt.signedTransaction) }
+        return receipt
+    }
+
+    /// The store renewed the caller's subscription on its own pages: the renewal names no account and is
+    /// theirs, by the subscription on their record.
+    @Test func aRenewalThatNamesNoAccountIsTakenForTheSubscriptionsHolder() async throws {
+        let first = try await bought()
+        let renewal = try #require(purchaser.renew(first, until: PremiumSamples.muchLater, keepingToken: false))
+        #expect(renewal.accountToken == nil && renewal.id != first.id)
+        #expect(await purchaser.receipts() == [renewal], "the period it replaces is held no more")
+
+        let state = try await repository.claim(signedTransaction: renewal.signedTransaction)
+
+        #expect(state.premium && state.subscription?.expiresAt == PremiumSamples.muchLater)
+    }
+
+    @Test func aPurchaseThatNamesNoAccountOfASubscriptionNobodyHoldsIsRefused() async throws {
+        let stray = MockPremiumTransaction(productID: PremiumSamples.monthlyID,
+                                           accountToken: nil,
+                                           expires: PremiumSamples.later,
+                                           id: 40)
+
+        await #expect(throws: AppError.premium(.notYours)) { try await repository.claim(signedTransaction: stray.signed) }
+        #expect(try await repository.state() == .none)
+    }
+
+    @Test func aRenewalThatNamesNoAccountOfAnothersSubscriptionIsRefused() async throws {
+        let first = try await bought()
+        let renewal = try #require(purchaser.renew(first, until: PremiumSamples.muchLater, keepingToken: false))
+        identity.currentUserID = "u-2"
+
+        await #expect(throws: AppError.premium(.notYours)) {
+            try await repository.claim(signedTransaction: renewal.signedTransaction)
+        }
+    }
+
+    /// An account that stands is never overridden: its purchase is refused to everybody else.
+    @Test func aPurchaseOfAnAccountThatStandsIsRefusedToAnother() async throws {
+        let receipt = try await bought()
+        identity.currentUserID = "u-2"
+
+        await #expect(throws: AppError.premium(.notYours)) {
+            try await repository.claim(signedTransaction: receipt.signedTransaction)
+        }
+    }
+
+    /// The buyer's account was deleted: the first account that presents the purchase takes the subscription,
+    /// its repeat changes nothing, and everybody after is refused; the later renewals follow the successor.
+    @Test func aDeletedAccountsPurchaseGoesOnceToWhoeverPresentsItFirst() async throws {
+        let receipt = try await bought()
+        repository.noteDeleted(userID: TestFixtures.user.id)
+
+        identity.currentUserID = "u-2"
+        let taken = try await repository.claim(signedTransaction: receipt.signedTransaction)
+        #expect(taken.premium)
+        #expect(try await repository.claim(signedTransaction: receipt.signedTransaction) == taken, "the winner's repeat")
+
+        identity.currentUserID = "u-3"
+        await #expect(throws: AppError.premium(.notYours)) {
+            try await repository.claim(signedTransaction: receipt.signedTransaction)
+        }
+
+        identity.currentUserID = "u-2"
+        let renewal = try #require(purchaser.renew(receipt, until: PremiumSamples.muchLater, keepingToken: true))
+        let renewed = try await repository.claim(signedTransaction: renewal.signedTransaction)
+        #expect(renewed.subscription?.expiresAt == PremiumSamples.muchLater, "still under the dead account's token")
+    }
+
+    /// A purchase the deleted account never claimed has no holder yet: it is taken while the account is gone.
+    @Test func aDeletedAccountsUnclaimedPurchaseIsTakenToo() async throws {
+        let receipt = try await bought(claiming: false)
+        repository.noteDeleted(userID: TestFixtures.user.id)
+        identity.currentUserID = "u-2"
+
+        #expect(try await repository.claim(signedTransaction: receipt.signedTransaction).premium)
+    }
+
+    /// The store took the purchase back: the record ends, the store holds it no more, and a copy signed before
+    /// the refund is refused as a purchase that does not stand, for its buyer too, instead of bringing Premium back.
+    @Test func aRefundedPurchasePostedAgainIsRefusedForItsBuyerToo() async throws {
+        let receipt = try await bought()
+        #expect(try await repository.state().premium)
+
+        purchaser.refund(receipt)
+        repository.takeBack(transactionID: receipt.id)
+
+        #expect(await purchaser.receipts().isEmpty)
+        #expect(try await repository.state() == .none)
+        await #expect(throws: AppError.premium(.notVerified)) {
+            try await repository.claim(signedTransaction: receipt.signedTransaction)
+        }
+        #expect(try await repository.state() == .none)
+    }
+
+    /// Whose it is comes first, as on the backend: to another account that stands beside the buyer the refunded
+    /// purchase is another's, as it was before the refund.
+    @Test func aRefundedPurchaseStaysAnotherAccountsToAStranger() async throws {
+        let receipt = try await bought()
+        repository.takeBack(transactionID: receipt.id)
+        identity.currentUserID = "u-2"
+
+        await #expect(throws: AppError.premium(.notYours)) {
+            try await repository.claim(signedTransaction: receipt.signedTransaction)
+        }
+    }
+
+    /// No take binds a refunded purchase: the deleted buyer's successor is refused it and holds nothing by it,
+    /// so the next account is not turned away as from a subscription somebody holds.
+    @Test func aRefundedPurchaseOfADeletedAccountIsTakenByNobody() async throws {
+        let receipt = try await bought()
+        repository.takeBack(transactionID: receipt.id)
+        repository.noteDeleted(userID: TestFixtures.user.id)
+
+        for successor in ["u-2", "u-3"] {
+            identity.currentUserID = successor
+            await #expect(throws: AppError.premium(.notVerified)) {
+                try await repository.claim(signedTransaction: receipt.signedTransaction)
+            }
+            #expect(try await repository.state() == .none)
+        }
+    }
+
+    @Test func eachPurchaseInTheMockStoreStartsASubscriptionOfItsOwnAndARenewalKeepsIt() async throws {
+        let first = try await bought(claiming: false)
+        let second = try await bought(claiming: false)
+        let renewal = try #require(purchaser.renew(second, until: PremiumSamples.muchLater, keepingToken: true))
+
+        let subscriptions = [first, second, renewal].compactMap {
+            MockPremiumTransaction(signed: $0.signedTransaction)?.subscriptionID
+        }
+        #expect(subscriptions[0] != subscriptions[1] && subscriptions[1] == subscriptions[2])
+        #expect(renewal.accountToken == token)
+    }
+}

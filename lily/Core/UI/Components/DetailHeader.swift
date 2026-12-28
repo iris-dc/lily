@@ -59,6 +59,7 @@ struct DetailStatusChip: View {
     }
 }
 
+#if DEBUG
 #Preview {
     ContentScreen {
         DetailHeader(symbolName: EventType.football.symbolName,
@@ -66,3 +67,4 @@ struct DetailStatusChip: View {
                      caption: "Sat, Nov 29 · 18:00")
     }
 }
+#endif

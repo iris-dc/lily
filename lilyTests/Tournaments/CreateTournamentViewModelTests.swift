@@ -95,8 +95,9 @@ struct CreateTournamentViewModelTests {
         await viewModel.submit()
 
         #expect(!viewModel.isDone && harness.presentedError == .tournamentLimit && harness.repository.fetchedIDs.isEmpty)
-        #expect(harness.logs(.error)
+        #expect(harness.logs(.warning)
             .filter { $0.hasPrefix("Create failed for tournament \(viewModel.draft.clientId):") }.count == 1)
+        #expect(harness.logs(.error).isEmpty)
     }
 
     @Test func anotherOrganisersTournamentUnderTheIdIsNotOurs() async {
@@ -210,7 +211,7 @@ struct CreateTournamentViewModelTests {
     @Test func theDeadlineProposalUsesTheInjectedClock() {
         let viewModel = harness.makeCreateViewModel()
         viewModel.draft.startsAt = Self.now.addingTimeInterval(3600)
-        #expect(viewModel.proposedDeadline() == Self.now)
+        #expect(viewModel.proposedDeadline() == Self.now.addingTimeInterval(1800))
 
         viewModel.draft.startsAt = Self.now.addingTimeInterval(3 * 24 * 3600)
         let lead = AppConfig.Tournaments.defaultDeadlineLead
@@ -277,7 +278,7 @@ struct EditTournamentViewModelTests {
 
     @Test func anEditsDeadlineProposalUsesTheInjectedClock() {
         let viewModel = harness.makeEditViewModel(for: .fixture(startsAt: TournamentHarness.now.addingTimeInterval(3600)))
-        #expect(viewModel.proposedDeadline() == TournamentHarness.now)
+        #expect(viewModel.proposedDeadline() == TournamentHarness.now.addingTimeInterval(1800))
     }
 
     @Test func aTryAgainIsRepeatedAndAFailureReported() async {

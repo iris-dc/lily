@@ -18,6 +18,7 @@ struct PhotoWiring {
                     standInPick: nil)
     }
 
+    #if DEBUG
     /// Each stand-in pick is another drawn picture, so photos picked one after the other can be told apart.
     private static func standInPicker() -> () -> Data {
         var picks = 0
@@ -36,6 +37,7 @@ struct PhotoWiring {
                            cacheDirectory: FileManager.default.temporaryDirectory.appending(path: folder),
                            standInPick: mockPicker ? standInPicker() : nil)
     }
+    #endif
 }
 
 /// What the screens need of photos: the loader every photo is drawn through, and the way a picked one is

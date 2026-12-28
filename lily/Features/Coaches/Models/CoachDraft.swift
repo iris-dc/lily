@@ -87,18 +87,18 @@ nonisolated struct CoachDraft: Hashable, Sendable {
         listed = coach.listed
     }
 
-    var trimmedDisplayName: String { displayName.trimmed }
-    var trimmedHeadline: String { headline.trimmed }
+    var trimmedDisplayName: String { displayName.asName }
+    var trimmedHeadline: String { headline.asName }
     /// The area's spot: where the coach is found from, and the venue's own spot when one is named.
     var coordinate: Coordinate? { area.coordinate }
     /// The venue's name as it is stored; `nil` for a blank one, which the wire leaves out.
-    var trimmedVenueName: String? { venueName.nonBlankTrimmed }
+    var trimmedVenueName: String? { venueName.nonBlankName }
     /// The meeting point as it is stored; `nil` for a blank one and for any without a venue, which the wire
     /// leaves out.
     var trimmedMeetingPoint: String? { trimmedVenueName == nil ? nil : meetingPoint.nonBlankTrimmed }
     /// The offers with their names as they are stored, each with the packs it lists.
     var trimmedOffers: [CoachOffer] {
-        offers.map { CoachOffer(id: $0.id, name: $0.name.trimmed, minutes: $0.minutes, price: $0.price, packs: $0.packs) }
+        offers.map { CoachOffer(id: $0.id, name: $0.name.asName, minutes: $0.minutes, price: $0.price, packs: $0.packs) }
     }
 
     /// Every rule of the coach's route the draft breaks, in the order the wizard's pages ask: sports, about, offers,
@@ -124,7 +124,7 @@ nonisolated struct CoachDraft: Hashable, Sendable {
     /// What the venue breaks: the length of its name. Apart from the area's issues, since its line stands under
     /// its own field.
     var venueIssues: [Issue] {
-        venueName.trimmed.wireLength > AppConfig.Coaches.locationNameMaxLength ? [.placeNameTooLong] : []
+        venueName.asName.wireLength > AppConfig.Coaches.locationNameMaxLength ? [.placeNameTooLong] : []
     }
 
     /// What the meeting point breaks: its length, counted as the backend counts it, and only where it is sent,
@@ -172,9 +172,9 @@ nonisolated struct CoachDraft: Hashable, Sendable {
         if offers.isEmpty { return [.offersMissing] }
         var found: [Issue] = []
         if offers.count > AppConfig.Coaches.offersRange.upperBound { found.append(.tooManyOffers) }
-        if offers.contains(where: { $0.name.trimmed.isEmpty }) { found.append(.offerNameMissing) }
+        if offers.contains(where: { $0.name.asName.isEmpty }) { found.append(.offerNameMissing) }
         let longestName = AppConfig.Coaches.offerNameLength.upperBound
-        if offers.contains(where: { $0.name.trimmed.wireLength > longestName }) { found.append(.offerNameTooLong) }
+        if offers.contains(where: { $0.name.asName.wireLength > longestName }) { found.append(.offerNameTooLong) }
         if offers.contains(where: { !$0.hasValidLength }) { found.append(.offerLengthInvalid) }
         return found
     }

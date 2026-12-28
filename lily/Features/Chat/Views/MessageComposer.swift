@@ -116,6 +116,7 @@ struct MessageComposer: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     ContentScreen {
@@ -126,3 +127,4 @@ struct MessageComposer: View {
         }
     }
 }
+#endif

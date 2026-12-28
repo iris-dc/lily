@@ -1,37 +1,19 @@
 import SwiftUI
 
-/// The tournament flow's hosting-group step, one idea: where the tournament lives. On the walk exactly when the
-/// attempt may choose (the groups flag on, nothing locked by the seed, a group to host in at opening); No group
-/// keeps the tournament its own. The step owns no issues: an optional choice has nothing to refuse.
+/// The tournament flow's hosting-group step (`WizardHostingGroupPage`): where the tournament lives; No group
+/// keeps it its own.
 struct TournamentGroupPage<Model: TournamentDraftEditing>: View {
     let wizard: any CreationWizardControlling
     @Bindable var viewModel: Model
     let onCancel: () -> Void
 
-    private typealias Copy = AppBranding.Events.Create
-    private static var step: CreationStep { .tournament(.group) }
-
     var body: some View {
-        WizardStepScaffold(wizard: wizard, step: Self.step, onCancel: onCancel) {
-            groupCard
-            // Keyed like the row's read-only state, so a groups change since the opening still reads explained;
-            // a list not read yet is not an empty one.
-            if viewModel.hasLoadedGroups && viewModel.eligibleGroups.isEmpty {
-                Text(Copy.noEligibleGroups)
-                    .font(LilyTheme.Fonts.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// The shared group row, which draws its own title and opens on a tap anywhere across it. It waits for
-    /// nothing: the wizard reads the groups as it opens, without a request, and this step is never its first.
-    private var groupCard: some View {
-        GlassCard {
-            HostingGroupRow(lockedGroup: viewModel.lockedGroup,
-                            showsNoEligibleGroups: viewModel.eligibleGroups.isEmpty,
-                            eligibleGroups: viewModel.eligibleGroups,
-                            selection: $viewModel.draft.group)
-        }
+        WizardHostingGroupPage(wizard: wizard,
+                               step: .tournament(.group),
+                               lockedGroup: viewModel.lockedGroup,
+                               eligibleGroups: viewModel.eligibleGroups,
+                               hasLoadedGroups: viewModel.hasLoadedGroups,
+                               selection: $viewModel.draft.group,
+                               onCancel: onCancel)
     }
 }

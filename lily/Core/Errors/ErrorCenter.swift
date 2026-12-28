@@ -8,7 +8,8 @@ struct PresentedError: Identifiable, Equatable {
     let message: ErrorMessage
 }
 
-/// Single funnel for user-facing errors. The shared `ErrorPopup` observes `current`.
+/// Single funnel for user-facing errors. The shared `ErrorPopup` observes `current`; a screen reader is told
+/// each one as it is reported, since nothing on the screen moves its focus to the popup.
 @Observable
 final class ErrorCenter {
     private(set) var current: PresentedError?
@@ -19,17 +20,26 @@ final class ErrorCenter {
     /// (`-hold-popups`). How long one message stays is `autoDismissDelay(for:)`.
     let autoDismissDelay: Duration?
     private let logger: any Logging
+    private let screenReader: (any ScreenReading)?
 
-    init(logger: any Logging, autoDismissDelay: Duration? = AppConfig.ErrorPopup.autoDismissDelay) {
+    /// Whether each error is told to a screen reader, as the root's centre does.
+    var speaksErrors: Bool { screenReader != nil }
+
+    init(logger: any Logging,
+         autoDismissDelay: Duration? = AppConfig.ErrorPopup.autoDismissDelay,
+         screenReader: (any ScreenReading)? = nil) {
         self.logger = logger
         self.autoDismissDelay = autoDismissDelay
+        self.screenReader = screenReader
     }
 
     /// Every presented error leaves an info line under `.ui`: the fault itself is logged where it happened, at its own
     /// level, so this line records only what the user was shown.
     func report(_ error: AppError) {
         logger.info(.ui, "Presenting error: \(error)")
-        current = PresentedError(id: UUID(), error: error, message: ErrorMessageMapper.message(for: error))
+        let message = ErrorMessageMapper.message(for: error)
+        current = PresentedError(id: UUID(), error: error, message: message)
+        screenReader?.announce(message.spoken)
     }
 
     func report(_ error: any Error) {
@@ -38,9 +48,10 @@ final class ErrorCenter {
 
     /// How long `presented` stays up before it dismisses itself, `nil` while popups are held: the configured
     /// delay, which a short message fits, and for a longer one the time its words take at a reading pace, up to
-    /// a ceiling. The words are those shown, in the language they are shown in.
+    /// a ceiling. The words are those shown, in the language they are shown in. While a screen reader runs a
+    /// popup is held too: it was said, and stays to be found and read again until it is dismissed.
     func autoDismissDelay(for presented: PresentedError) -> Duration? {
-        guard let autoDismissDelay else { return nil }
+        guard let autoDismissDelay, screenReader?.isRunning != true else { return nil }
         let reading = Duration.seconds(Double(presented.message.wordCount) / AppConfig.ErrorPopup.readingWordsPerSecond)
         return max(autoDismissDelay, min(reading, AppConfig.ErrorPopup.longestAutoDismissDelay))
     }

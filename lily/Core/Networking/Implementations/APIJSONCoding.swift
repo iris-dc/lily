@@ -39,6 +39,11 @@ nonisolated enum APIJSONCoding {
         return encoder
     }
 
+    /// An instant as a query parameter carries it: what the encoder writes into a body, to the second in UTC.
+    static func instantText(_ date: Date) -> String {
+        instant.format(date)
+    }
+
     /// Fractional first, so `.250` is kept when present; the plain style then covers the backend's own output.
     static func parseInstant(_ text: String) -> Date? {
         (try? fractionalInstant.parse(text)) ?? (try? instant.parse(text))

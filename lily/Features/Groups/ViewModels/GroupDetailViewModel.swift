@@ -3,7 +3,9 @@ import Observation
 
 /// Owns the group shown on the detail screen and the join, leave and delete actions on it. The server's answer
 /// replaces the group here and in Mine through `MyGroupsStore`, whose write bumps `groupChanges`, which the lists
-/// behind reload on.
+/// behind reload on. A caller found out of a group they were in (they left or deleted it here, or a read found
+/// them removed) has its room ended on this device, so a chat under this screen closes without asking for it.
+/// The group is read again on the reader's pull and when Mine drops it (`GroupDetailViewModel+Refresh.swift`).
 @Observable
 final class GroupDetailViewModel {
     private(set) var group: SportGroup
@@ -14,12 +16,13 @@ final class GroupDetailViewModel {
     /// The group whose chat the view pushes on its own stack; SwiftUI clears it when the reader comes back.
     var openedChat: SportGroup?
 
-    private let repository: any GroupRepository
-    private let identity: any IdentityProvider
-    private let store: MyGroupsStore
+    let repository: any GroupRepository
+    let identity: any IdentityProvider
+    let store: MyGroupsStore
+    private let rooms: any RoomEnding
     private let errorCenter: ErrorCenter
     private let recorder: any InteractionRecorder
-    private let logger: any Logging
+    let logger: any Logging
     private let tryAgainDelay: Duration
     private let now: () -> Date
     private var hasRecordedView = false
@@ -45,6 +48,7 @@ final class GroupDetailViewModel {
          repository: any GroupRepository,
          identity: any IdentityProvider,
          store: MyGroupsStore,
+         rooms: any RoomEnding,
          errorCenter: ErrorCenter,
          recorder: any InteractionRecorder,
          logger: any Logging,
@@ -55,6 +59,7 @@ final class GroupDetailViewModel {
         self.repository = repository
         self.identity = identity
         self.store = store
+        self.rooms = rooms
         self.errorCenter = errorCenter
         self.recorder = recorder
         self.logger = logger
@@ -129,13 +134,18 @@ final class GroupDetailViewModel {
 
     /// Mine moved since the detail last looked (a reload, a live update, a sibling's write): the group as Mine now has it
     /// replaces the copy here. A group Mine does not hold (a non-member's public group) keeps its copy, and a group pushed
-    /// fresher than Mine's copy is not replaced on appearance, because the store has not moved since.
-    func refreshFromStore() {
+    /// fresher than Mine's copy is not replaced on appearance, because the store has not moved since. Answers whether
+    /// the copy is owed a read: a loaded Mine no longer holds a group this copy calls the caller's.
+    @discardableResult
+    func refreshFromStore() -> Bool {
         let mark = (loads: store.loadVersion, changes: store.changesVersion)
-        guard mark != storeMark, !isGone else { return }
+        guard mark != storeMark, !isGone else { return false }
         storeMark = mark
-        guard let stored = store.groups.first(where: { $0.id == group.id }) else { return }
+        guard let stored = store.groups.first(where: { $0.id == group.id }) else {
+            return group.isMember && store.hasLoaded && !store.isLoading
+        }
         group = stored
+        return false
     }
 
     /// One change at a time; `TRY_AGAIN` is repeated once. A refusal is shown after the group on screen was brought
@@ -150,6 +160,7 @@ final class GroupDetailViewModel {
         }
         isBusy = true
         defer { isBusy = false }
+        let wasMember = group.isMember
         do {
             let updated = try await LostRace.attemptTwice(delay: tryAgainDelay,
                                                           logger: logger,
@@ -158,12 +169,18 @@ final class GroupDetailViewModel {
                                                           change)
             guard identity.isStillCaller(caller, orDrop: "\(intent.name) answer", logger: logger) else { return }
             apply(updated)
+            // A private group is not there for somebody outside it: every read from this screen would now be
+            // refused, so the leave closes it.
+            if intent == .leave, updated.isCommunity, !updated.isPublic { isGone = true }
+            endRoomIfOut(wasMember: wasMember)
             logSuccess(intent, updated)
         } catch {
             guard !AppError.isCancellation(error) else { return }
             guard identity.isStillCaller(caller, orDrop: "\(intent.name) failure", logger: logger) else { return }
             logFailure(intent, error)
-            if await landed(intent, despite: error, for: caller) {
+            let hasLanded = await landed(intent, despite: error, for: caller)
+            endRoomIfOut(wasMember: wasMember)
+            if hasLanded {
                 logger.info(.groups, "\(intent.name) landed for group \(group.id) despite \(error); nothing to report")
                 return
             }
@@ -176,7 +193,7 @@ final class GroupDetailViewModel {
     /// Refusals are never skipped, except `NOT_A_MEMBER` on a leave: the caller is out, which is what they asked.
     private func landed(_ intent: Intent, despite error: any Error, for caller: String) async -> Bool {
         guard let appError = error as? AppError, appError.needsGroupRefresh else { return false }
-        let fresh = await refetch(intent, after: appError, for: caller)
+        let fresh = await readAgain("after \(appError)", as: "\(intent.name) refetch", for: caller)
         guard appError.leavesOutcomeUnknown || (intent == .leave && appError == .notAMember) else { return false }
         switch (intent, fresh) {
         case (.join, .fresh(let group)): return group.isMember
@@ -188,46 +205,15 @@ final class GroupDetailViewModel {
         }
     }
 
-    private enum Refetch {
-        case fresh(SportGroup)
-        /// `GROUP_NOT_FOUND`: deleted, or private and the caller is no longer in it.
-        case gone
-        case unavailable
+    /// The caller is out of a group they were in when this screen last knew: the room goes everywhere on this
+    /// device, and a chat this screen covers closes on its way back instead of asking for a room that is not theirs.
+    func endRoomIfOut(wasMember: Bool) {
+        guard wasMember, isGone || !group.isMember else { return }
+        rooms.endRoomLocally(group.id, reason: "the caller is out of the group")
     }
 
-    /// Fetches, checks the caller, then writes: a fresh group answered after a sign-out or a switch is dropped.
-    private func refetch(_ intent: Intent, after error: AppError, for caller: String) async -> Refetch {
-        let answer = await fetchFresh(after: error)
-        guard identity.isStillCaller(caller, orDrop: "\(intent.name) refetch", logger: logger) else { return .unavailable }
-        switch answer {
-        case .fresh(let fresh):
-            apply(fresh)
-            logger.info(.groups, "Refreshed group \(group.id) after \(error)")
-        case .gone:
-            markGone()
-            logger.info(.groups, "Group \(group.id) is gone for the caller after \(error)")
-        case .unavailable:
-            break
-        }
-        return answer
-    }
-
-    private func fetchFresh(after error: AppError) async -> Refetch {
-        do {
-            let fresh = try await repository.group(id: group.id)
-            return .fresh(fresh)
-        } catch AppError.groupNotFound {
-            return .gone
-        } catch {
-            if !AppError.isCancellation(error) {
-                logger.warning(.groups, "Could not refresh group \(group.id) after \(error)")
-            }
-            return .unavailable
-        }
-    }
-
-    private func apply(_ updated: SportGroup) {
-        group = updated
+    func apply(_ updated: SportGroup) {
+        group = updated.keepingOwnerName(of: group)
         if updated.isMember, !updated.isDeleted {
             store.add(updated)
         } else if store.groups.contains(where: { $0.id == updated.id }) {
@@ -236,7 +222,7 @@ final class GroupDetailViewModel {
         isGone = updated.isDeleted
     }
 
-    private func markGone() {
+    func markGone() {
         isGone = true
         store.remove(id: group.id)
     }
@@ -265,7 +251,7 @@ private extension AppError {
     var isGroupConflict: Bool {
         switch self {
         case .groupFull, .bannedFromGroup, .notAMember, .ownerCannotLeave, .membershipLimitReached, .tryAgain,
-             .tryAgainLater, .groupNotFound, .insufficientRole, .termsRequired:
+             .tryAgainLater, .groupNotFound, .insufficientRole:
             true
         default:
             false
@@ -277,8 +263,8 @@ private extension AppError {
         self == .groupActionFailed || self == .network
     }
 
-    /// Worth another look: every refusal but a terms refusal (nothing about the group changed) and every unknown outcome.
+    /// Worth another look: every refusal and every unknown outcome.
     var needsGroupRefresh: Bool {
-        (isGroupConflict && self != .termsRequired) || leavesOutcomeUnknown
+        isGroupConflict || leavesOutcomeUnknown
     }
 }

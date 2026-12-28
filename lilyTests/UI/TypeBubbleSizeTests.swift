@@ -9,7 +9,7 @@ struct TypeBubbleSizeTests {
         HoneycombArrangement.metrics(width: width,
                                      targetDiameter: diameter,
                                      gap: DesignTokens.Spacing.sm,
-                                     minimumColumns: DesignTokens.Layout.typeBubbleMinimumColumns).columns
+                                     columns: .init(fewest: DesignTokens.Layout.typeBubbleMinimumColumns)).columns
     }
 
     /// The interests page's honeycomb, which the wizard's type step now shares: four across a phone.
@@ -42,7 +42,7 @@ struct TypeBubbleSizeTests {
         let metrics = HoneycombArrangement.metrics(width: 250,
                                                    targetDiameter: DesignTokens.Layout.typeBubbleFormDiameter,
                                                    gap: DesignTokens.Spacing.sm,
-                                                   minimumColumns: DesignTokens.Layout.typeBubbleMinimumColumns)
+                                                   columns: .init(fewest: DesignTokens.Layout.typeBubbleMinimumColumns))
         #expect(metrics.columns == 3)
         #expect(metrics.diameter > DesignTokens.Layout.typeBubbleFormDiameter)
     }

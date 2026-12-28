@@ -41,9 +41,16 @@ nonisolated extension AppConfig.Cognito {
     static let refreshTokenLifetime: TimeInterval = 30 * .day
     /// What Amplify's suggestion says of a request the pool's web ACL refused, which has no error of its own.
     static let webACLRefusalMark = "web ACL"
+    /// What the pool's refusal says of an account it holds switched off, which has no error of its own: Laurel
+    /// disables the pool user at a suspension and for the length of an account deletion.
+    static let disabledAccountMark = "User is disabled"
 }
 
 nonisolated extension AppConfig.Storage.Keys {
     /// The accounts whose earlier sessions are still to be ended after a password reset (`SessionStore`).
     static let owedSignOuts = "lily.session.owedSignOuts"
+    /// The accounts whose devices are all still to be taken off them after a sign-out everywhere (`SessionStore`).
+    static let owedDeviceSweeps = "lily.session.owedDeviceSweeps"
+    /// Set once this install has run (`InstallRecord`): what a fresh install lacks and an update keeps.
+    static let installHasRun = "lily.install.hasRun"
 }

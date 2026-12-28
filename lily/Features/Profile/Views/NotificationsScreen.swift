@@ -93,9 +93,11 @@ struct NotificationsScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         NotificationsScreen(viewModel: dependencies.makeNotificationsViewModel())
     }
 }
+#endif

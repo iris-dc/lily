@@ -29,7 +29,7 @@ final class CreateGroupViewModel {
          identity: any IdentityProvider,
          store: MyGroupsStore,
          locationService: any LocationService,
-         geocoder: any GeocodingService = MockGeocodingService(),
+         geocoder: any GeocodingService,
          errorCenter: ErrorCenter,
          logger: any Logging,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
@@ -83,6 +83,7 @@ final class CreateGroupViewModel {
         defer { isSubmitting = false }
         let caller = identity.currentUserID
         let created = await flow.submit(clientID: draft.clientId,
+                                        details: CreateGroupPayload(draft: draft),
                                         describing: { "(\($0.visibility.rawValue))" },
                                         send: { try await repository.create(draft) },
                                         update: { try await repository.update(id: draft.clientId, draft) })

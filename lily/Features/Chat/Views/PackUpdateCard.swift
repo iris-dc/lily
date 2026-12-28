@@ -38,6 +38,7 @@ struct PackUpdateCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let price = Price(amount: 210, currencyCode: "EUR")
     let events: [PackEvent] = [.requested, .approved, .closed]
@@ -67,3 +68,4 @@ struct PackUpdateCard: View {
         .padding()
     }
 }
+#endif

@@ -90,7 +90,7 @@ struct OfferPackDraftTests {
             (.priceMissing, [row(5, "  ")]),
             (.priceMissing, [row(5, "0")]),
             (.priceUnreadable, [row(5, "€210")]),
-            (.priceUnreadable, [row(5, "210,50")]),
+            (.priceUnreadable, [row(5, "2,105")]),
             (.priceOutOfRange, [row(5, "210.555")]),
             (.priceAboveSessions, [row(5, "225.01")]),
         ]

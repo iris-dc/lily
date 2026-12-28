@@ -6,8 +6,8 @@ import SwiftUI
 struct PlacePickerRow: View {
     @Binding var coordinate: Coordinate?
     /// Whether the draft's place really was chosen (a tapped suggestion or a set spot): until then the label reads
-    /// as the explicit alternative and the value stays "Not set", a proposed spot never counting as a choice
-    /// (round 5). A form without the choice rule (the match schedule) keeps the default.
+    /// as the explicit alternative and the value stays "Not set", a proposed spot never counting as a choice.
+    /// A form without the choice rule (the match schedule) keeps the default.
     var placeChosen = true
 
     private typealias Copy = AppBranding.Events.Create
@@ -23,6 +23,7 @@ struct PlacePickerRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var coordinate: Coordinate? = AppConfig.Location.mockCenter
     NavigationStack {
@@ -31,3 +32,4 @@ struct PlacePickerRow: View {
         }
     }
 }
+#endif

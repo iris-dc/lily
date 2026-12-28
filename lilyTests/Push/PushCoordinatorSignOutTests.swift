@@ -46,15 +46,19 @@ struct PushCoordinatorSignOutTests {
         #expect(harness.coordinator.registered == nil)
     }
 
+    /// The second sync is started only once the first one's PUT is held, and is given the main actor before the
+    /// hold lifts: started together, the second could arrive after the first had ended and ask for a token of its own.
     @Test func concurrentSyncsRegisterOnce() async {
         harness.devices.holdsRequests = true
         let coordinator = harness.coordinator
 
-        async let first: Void = coordinator.sync()
-        async let second: Void = coordinator.sync()
-        await settle(until: { harness.devices.registrations.count == 1 })
+        let first = Task { await coordinator.sync() }
+        await settle(until: { harness.devices.isHolding })
+        let second = Task { await coordinator.sync() }
+        await drain()
         harness.devices.releaseRequests()
-        _ = await (first, second)
+        await first.value
+        await second.value
 
         #expect(harness.devices.registrations.count == 1)
         #expect(harness.registrar.tokenRequestCount == 1)

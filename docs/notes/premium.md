@@ -11,7 +11,7 @@ App Review requires to be sold through the App Store, and Google Play has the sa
 planned. Stripe was the first idea and was dropped before any of it was committed; it stays the candidate for money
 that pays for something in the real world (a coach's session, an event's fee), where the stores do not allow their
 own billing. Nothing in the app is locked behind Premium yet, and there is no paywall or entry point: the owner
-picks the promotion ideas first (`~/.claude/projects/-Users-makshr-lily/groups-plan/premium-paywall-ideas/`), and
+picks the promotion ideas first (`~/.claude/projects/<project>/groups-plan/premium-paywall-ideas/`), and
 the screen follows. What exists is what every one of those ideas needs.
 
 **Who is Premium.** The backend, per account (`GET /api/me/premium`, `PremiumState`): `premium` judged at the read,
@@ -364,7 +364,7 @@ a device build too). No error, no warning in `lily/`. **Not run:** the unit test
 **After the owner's reboot, the same day.** `ci.sh build-and-unit` (5,551 unit tests, no warning in `lily/`); UI:
 `LilyPremiumTests` (six walks, rewritten for the new flow), `LilyCoachesTests` (14), `LilyCoachSetupTests` (15),
 `LilyProfileTests` (11), `LilyPeopleTests` (4), `LilyChatTests` (25), all passing; Premium and Coaches again on
-the final tree. Fourteen captures (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-1`, the three redrawn pages again in `round2-2`) were judged by a
+the final tree. Fourteen captures (`~/.claude/projects/<project>/reviews/2026-12-20-premium-merge/shots/round2-1`, the three redrawn pages again in `round2-2`) were judged by a
 subagent that measured them:
 
 - The plans reached from Profile and through the advantages are one page, to the pixel. Nothing says "Founding
@@ -407,7 +407,7 @@ components, Chats and the documentation), none finding a must-fix.
 **The rest**: three stray `*.swiftconstvalues` files of the manual type check were removed before they could be
 committed; `README.md`, `AGENTS.md`, `localization.md` and `design-and-ui.md` name Premium, the rework and the
 first centred card; the captures moved out of `/tmp`
-(`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots`). The coach card was captured at
+(`~/.claude/projects/<project>/reviews/2026-12-20-premium-merge/shots`). The coach card was captured at
 the largest type size and in French (`round2-3`): the question wraps beside its mark and the card grows with the
 type; the French words fit on three lines with both buttons side by side. **Still without a capture:** Chats with
 no rooms (the mock caller always has rooms).
@@ -424,7 +424,7 @@ no rooms (the mock caller always has rooms).
 - **The buy page and the welcome scroll where they do not fit** (`ViewThatFits(in: .vertical)`): at the largest
   type sizes the plain stack squeezed the billing line and pushed the links off the page. The three links stand
   under each other where a row would break them inside their words: at the largest type size, and in Russian at
-  the default one. Captures: `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-5` (default, AccessibilityXXXL top and end, Russian); the default pages
+  the default one. Captures: `~/.claude/projects/<project>/reviews/2026-12-20-premium-merge/shots/round2-5` (default, AccessibilityXXXL top and end, Russian); the default pages
   are unchanged to the pixel.
 - **"Come back"** on the ended-subscription card read as the navigation's "Back" in five languages and is now
   "See plans", which is what it opens.
@@ -438,7 +438,103 @@ link on the plans would settle it once there are real advantages to name.
 **The gate before the merge** (2026-12-20, 17:58 to 19:04, on the tree that was committed: the code's fingerprint
 is the same in its first and last line and after the commit): lint; the test build with no warning in `lily/`;
 5,563 unit tests; the Release build; the nine UI shards on three phone simulators (241 tests) and the iPad class
-(15), none failing. `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/gate/summary.txt`.
+(15), none failing. `~/.claude/projects/<project>/reviews/2026-12-20-premium-merge/gate/summary.txt`.
 A first run was stopped eight minutes in, for one more fix the contracts' check turned up (a purchase confirmed
 by the read-back was not finished with the store), so the gate ran on the final code.
 
+
+## 2026-12-25: the delete page warns before Premium was read, and a purchase made under no account (review findings LF-03, LF-04)
+
+- **Unread is not "no member" on the delete page (LF-03).** The note "Apple bills the subscription, deleting
+  does not cancel it" was drawn for `store.isPremium`, which is false until the state is read: the shell's last
+  step, after the push offer and the device token, never kept between launches, unread after a failed read. The
+  page now reads for itself (`PremiumStore.readBilling()`, from `DeleteAccountViewModel.prepare()`, beside the
+  preview): first what the store account on this device holds for the caller (local, so it answers offline and
+  for a purchase whose claim never landed), then the state where nobody read it. `PremiumStore.billing` is
+  `.subscribed` for a member or a purchase held here, `.none` for a caller the backend says is no member, and
+  `.unknown` otherwise; the note is withheld for `.none` alone. For `.unknown` it says what holds if there is a
+  subscription ("If you have a Premium subscription, Apple bills it. ..."), since the outright sentence would be
+  untrue for most. A caller whose state is known at once, which is every launch that went well, sees what they
+  saw before. `AppDependencies.premiumDeletionNote` is gone: the view model holds the store behind
+  `SubscriptionBillingReading`.
+- **A purchase that carries no account (LF-04): the app's half, with the verdict left to Laurel.** What the code
+  proves: the app claimed only a receipt whose `appAccountToken` is the caller's, on "Restore purchases" too, so
+  a subscription the App Store made without the app's purchase call could reach no account, and Restore said
+  "Nothing to restore". Such transactions exist whatever the open question's answer (an offer code redeemed in
+  the App Store has no purchase call behind it). `restore()` now hands a receipt with no token to the backend
+  after the caller's own (`offerUnaccountedPurchases`): taken, the caller is a member; refused or unanswered, it
+  is one info line and the restore goes on, so today, with a Laurel that refuses every such claim
+  (`PURCHASE_NOT_YOURS`), the person reads "Nothing to restore" as before. Only the caller's tap hands one
+  over: `settle()`, the store's updates and a purchase never do, so nothing is asked at every launch.
+  **Left:** the sandbox run (subscribe in the app, change the plan and resubscribe on the store's
+  subscriptions page, redeem an offer code in the App Store; read `appAccountToken` of each transaction), and
+  Laurel's half (adopt a tokenless transaction whose `originalTransactionId` is the one on the caller's own
+  record, in the claim and in the notification handler).
+- **Tests.** `PremiumStoreBillingTests` (new, 11), `DeleteAccountSubscriptionTests` (new, 6),
+  `AppDependenciesPremiumTests.aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer`.
+- **Every subscription the store account holds is handed over, and the backend says whose it is (2026-12-26, step Y7;
+  Laurel's part 4).** Before, `PremiumStore` handed over only what carried the caller's `AccountToken`, so a
+  renewal made on the store's own pages (no token) and a subscription bought under an account since deleted
+  never reached Laurel, and Restore said "Nothing to restore". Now `settle()` (launch, sign-in), `take(_:)`
+  (the store's updates) and `restore()` hand over every receipt not refused in this launch, the caller's own
+  first. `200` is Premium; `409 PURCHASE_NOT_YOURS` and an unverifiable purchase are verdicts: quiet at launch
+  (the receipt is asked no more in this launch and the next one is still handed over), and told on Restore
+  only when the caller is no member at the end. A record that ran out is read again after the claims.
+  `offerUnaccountedPurchases` is gone (its case is the general one now). **The mock store and backend mirror
+  Laurel:** a receipt carries its account token or none and its subscription's id; a tokenless transaction of
+  the recorded subscription is accepted, one of a subscription nobody holds refused; a deleted account's
+  purchase goes once to whoever presents it first; a refunded transaction posted again answers the record as
+  it stands (`MockPremiumRepository.holders`, `noteDeleted(userID:)`, `takeBack(transactionID:)`;
+  `MockPremiumPurchaser.renew(_:until:keepingToken:)`, `refund(_:)`). Tests: `PremiumStoreBillingTests` (5 new
+  or rewritten), `PremiumStoreSettleTests` (4), `MockPremiumHoldersTests` (new, 8). The real StoreKit path
+  still needs a run from Xcode.
+
+- **Two reads of the state (2026-12-26, the review's low bucket: LF-10, LF-11, LF-18).**
+  - A backend that does not serve `GET /api/me/premium` answered "no member", which is a known state: the offer
+    was drawn and the same backend could not take the claim. `RemotePremiumRepository.state()` now throws
+    `.premium(.unavailable)` for a missing route, so the state stays unknown, nothing is offered, and each run
+    asks again (one GET; a roll-out's window only).
+  - "No member" was read once a session. `PremiumStore.settle()` reads it again once the answer is
+    `AppConfig.Premium.nonMemberReadInterval` (one hour) old: what another store account bought for the caller,
+    or a billing retry that recovered, is known to the backend alone. A member's record is read again only when
+    it has run out, as before. Still open: the state is not kept between launches, and the paywall does not read
+    it when it opens.
+  - `PremiumWelcome` and `InterestsPrompt` wrote "registered on this device, not shown yet" twice: one
+    `PendingEntryFlag` (`Core/Changes`) now.
+  - Tests (written, not run): `PremiumStoreReadTests` (2), `RemotePremiumRepositoryTests` (one rewritten).
+
+- **`PremiumStoreBillingTests` runs on the samples' clock (2026-12-27, the final review's Y-UI-03).** The suite
+  built its store on the wall clock while its claims answer `PremiumSamples.later` (2027-02-14): from that day
+  `settle()` would have found the record run out, read the state again and failed
+  `aPurchaseMadeUnderNoAccountIsHandedOverAtLaunchToo` with no code change. The store is built with
+  `now: { PremiumSamples.now }`, as `PremiumStoreSettleTests` builds its own. No other Premium suite calls
+  `settle()` over a member's record on the wall clock.
+- **A refunded copy is refused, and the app reads the record again (2026-12-27, after Laurel's change of the same
+  day).** Laurel answers `400 PURCHASE_INVALID` to the buyer or holder who posts a transaction the subscription
+  remembers as refunded (it answered `200` with the record as it stood until then; another account still reads
+  `409 PURCHASE_NOT_YOURS`, which says nothing of a refund). Only a device that holds a copy signed before the
+  refund meets it: `StoreKitPremiumPurchaser.receipt(from:)` passes a transaction over once the device knows it
+  revoked. **The mock** follows: `MockPremiumRepository.claim` asks whose the purchase is first, then refuses one
+  the store took back as `.premium(.notVerified)` and makes nobody its subscription's holder
+  (`MockPremiumHoldersTests.aRefundedPurchasePostedAgainIsRefusedForItsBuyerToo`,
+  `aRefundedPurchaseStaysAnotherAccountsToAStranger`, `aRefundedPurchaseOfADeletedAccountIsTakenByNobody`).
+  **The store**, path by path. `PURCHASE_INVALID` was a verdict already (`isVerdict`): the purchase is finished
+  with the store and asked about no more in the launch, and neither `listen()`'s `take` nor `settle()` can raise
+  a popup, since neither throws. What did not hold: the old `200` carried the record, and applying it was what
+  turned a member read before the refund into a non-member; the `400` carries none, so after "Restore purchases"
+  (which posts the caller's own purchase whatever the record says) the caller stayed a member on the old answer,
+  and `restore()`, seeing a member, threw nothing. `PremiumStore.claim` now reads the record again after a
+  `.notVerified` refusal while the caller is a member on record (`confirmMembership(of:)`, one `GET`); a read
+  that fails leaves the state unread, so nobody is called a member on it, and the next `settle()` reads it.
+  `.notYours` reads nothing again. Tests, one per path, in `PremiumStoreRefundedCopyTests`:
+  `aCopyTheStoreSendsAtALaunchIsDoneWithQuietly`, `aCopyHeldAtALaunchIsRefusedQuietlyAndTheMemberOnRecordIsReadAgain`,
+  `aRestoredCopyEndsAStaleMembershipAndIsToldToTheCallerWhoAsked` (the one that fails without the change),
+  `aClaimKeptAcrossAFailedPostIsDroppedOnceItIsRefused`, `aMemberWhoseRecordCannotBeReadAgainIsNotCalledOne`,
+  `aPurchaseRefusedAsAnotherAccountsReadsNothingAgain`. `restore()` moved to `PremiumStore+Restore.swift` for the
+  type's length, unchanged. **Left as it is, on purpose:** what was refused is remembered for the launch, not on
+  disk, so an entitlement the store account still lists is posted once more at the next launch (as one the
+  backend took without adopting is) until StoreKit hears of the refund and drops it; a list of refused
+  transactions kept across launches would also keep a purchase from ever being posted again after a refusal
+  that was the backend's mistake. And a member whose purchase is refunded while the app runs stays a member on
+  screen until the next launch or the record's own end: the store passes the revoked transaction over and
+  nothing reads the record again; not new, not changed here.

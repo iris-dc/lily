@@ -32,19 +32,29 @@ struct AmplifyErrorMappingTests {
         #expect(CognitoClientError(amplify: withACondition) == .notAuthorized, "a wrong password stays one whatever rides along")
     }
 
-    @Test func anErrorWithoutANamedConditionKeepsAmplifysDescription() {
-        #expect(CognitoClientError(amplify: AuthError.service("described", "", nil)) == .other("described"))
-        #expect(CognitoClientError(amplify: AuthError.validation("field", "described", "", nil)) == .other("described"))
-        #expect(CognitoClientError(amplify: AuthError.configuration("described", "", nil)) == .other("described"))
-        #expect(CognitoClientError(amplify: AuthError.invalidState("described", "", nil)) == .other("described"))
-        #expect(CognitoClientError(amplify: AuthError.unknown("described", nil))
-            == .other("Unexpected error occurred with message: described"))
+    /// The description of a service error is the pool's own message, which quotes the value it refused: the
+    /// kind is kept for the log, the words are not.
+    @Test func anErrorWithoutANamedConditionIsNamedByItsKindNeverItsDescription() {
+        let quoting = "Value 'jane@example.com' at 'username' failed to satisfy constraint"
+        #expect(CognitoClientError(amplify: AuthError.service(quoting, "", nil)) == .other("service"))
+        #expect(CognitoClientError(amplify: AuthError.validation("field", "described", "", nil)) == .other("validation"))
+        #expect(CognitoClientError(amplify: AuthError.configuration("described", "", nil)) == .other("configuration"))
+        #expect(CognitoClientError(amplify: AuthError.invalidState("described", "", nil)) == .other("invalidState"))
+        #expect(CognitoClientError(amplify: AuthError.unknown(quoting, nil)) == .other("unknown"))
     }
 
-    /// A condition of the pool the app does not tell apart (a failed delivery, a trigger that threw) stays unnamed.
+    /// A condition of the pool the app does not tell apart (a failed delivery, a trigger that threw) stays
+    /// unnamed, and is what the log is told with the kind.
     @Test(arguments: [AWSCognitoAuthError.codeDelivery, .lambda, .passwordResetRequired, .resourceNotFound, .userCancelled])
     func aPoolConditionTheAppDoesNotNameIsOther(condition: AWSCognitoAuthError) {
-        #expect(CognitoClientError(amplify: AuthError.service("described", "", condition)) == .other("described"))
+        #expect(CognitoClientError(amplify: AuthError.service("described", "", condition)) == .other("service: \(condition)"))
+    }
+
+    /// An error that rides along and is neither the pool's condition nor a lost connection is told by its type.
+    @Test func anUnderlyingErrorOfAnotherKindIsNamedByItsType() {
+        struct Foreign: Error { let detail = "jane@example.com" }
+
+        #expect(CognitoClientError(amplify: AuthError.service("described", "", Foreign())) == .other("service: Foreign"))
     }
 
     @Test func aConditionIsReadWhicheverErrorCarriesIt() {
@@ -95,7 +105,7 @@ struct AmplifyErrorMappingTests {
 
         #expect(CognitoClientError(amplify: AuthError.service("Forbidden", suggestion, nil)) == .limitExceeded)
         #expect(CognitoClientError(amplify: AuthError.service("Forbidden", "Received an error message from the service", nil))
-            == .other(AuthError.service("Forbidden", "", nil).errorDescription))
+            == .other("service"))
     }
 
     // MARK: Sign-out results

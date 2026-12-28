@@ -22,8 +22,7 @@ enum SessionPageIDs {
 }
 
 /// A session's own page against the mock world: what it shows of a confirmed session and of a request, the
-/// cancel at its foot, and the conversation a card of My sessions opens. A test in an extension is discovered
-/// only when `@objc`.
+/// cancel at its foot, and the conversation a card of My sessions opens.
 extension LilyCoachSessionsTests {
     /// A confirmed session's page, opened from the next session's card: the place on a map, the three things one
     /// does with a session, where it stands, and at its foot the cancel, which asks first and leaves the page

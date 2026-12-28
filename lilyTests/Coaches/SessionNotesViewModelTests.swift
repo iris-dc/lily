@@ -68,22 +68,22 @@ struct SessionNotesViewModelTests {
         #expect(SessionNotesContent(booking: drawn, role: .coach, now: drawn.endsAt) == .notes(notes, canEdit: true))
     }
 
-    /// The word filter's refusal was reported by the writer; the sheet stays with every word for another try.
-    @Test func aRefusedTextKeepsTheSheetAndTheWords() async {
+    /// A refusal (one write too many) was reported by the writer; the sheet stays with every word for another
+    /// try. The words themselves are never a reason: the notes are stored as written.
+    @Test func aRefusedSaveKeepsTheSheetAndTheWords() async {
         let viewModel = makeFilledViewModel()
-        repository.writeError = AppError.contentRejected
+        repository.writeError = AppError.rateLimited(retryAfter: 60)
 
         await viewModel.submit()
 
         #expect(!viewModel.isDone && !viewModel.isSubmitting && viewModel.draft == Self.draft)
-        #expect(harness.presentedError == .contentRejected && harness.written.values.isEmpty)
+        #expect(harness.presentedError == .rateLimited(retryAfter: 60) && harness.written.values.isEmpty)
         #expect(repository.stored["c1"]?.notes == nil && viewModel.canSubmit, "Save is offered again")
         #expect(logger.count(in: .coaches, at: .debug, mentioning: "c1", "were not saved") == 1)
 
         repository.writeError = nil
-        viewModel.draft.summary = "We worked on the serve."
         await viewModel.submit()
-        #expect(viewModel.isDone && harness.answers.first?.notes?.summary == "We worked on the serve.")
+        #expect(viewModel.isDone && harness.answers.first?.notes?.summary == "We worked on the serve toss.")
     }
 
     /// A save that fails for any other reason leaves the sheet as a refusal does: a session that has not ended

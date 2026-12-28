@@ -28,7 +28,6 @@ struct CoachesView: View {
     /// Find's filter form: the toolbar's button and the section that says the filter is on both show it, and
     /// it goes with the pane.
     @State private var filterForm = FindFilterForm()
-    @Environment(\.scenePhase) private var scenePhase
 
     init(dependencies: AppDependencies, door: CoachDoor) {
         self.dependencies = dependencies
@@ -43,11 +42,10 @@ struct CoachesView: View {
     private var counts: CoachPaneCounts { dependencies.makeCoachPaneCounts(coaching: coaching) }
 
     /// What one run of the caller's loads is for; a new caller, a change to anything of coaches or the app
-    /// coming back to the root starts another.
+    /// coming back to the root (`taskWhileActive`) starts another.
     private struct CallerKey: Hashable {
         let userID: String?
         let version: Int
-        let isActive: Bool
     }
 
     /// What one run of the list's load is for: Find coming on screen, a change to anything of coaches while it
@@ -59,9 +57,7 @@ struct CoachesView: View {
     }
 
     private var callerKey: CallerKey {
-        CallerKey(userID: dependencies.sessionController.state.user?.id,
-                  version: dependencies.coachChanges.version,
-                  isActive: scenePhase == .active)
+        CallerKey(userID: dependencies.sessionController.state.user?.id, version: dependencies.coachChanges.version)
     }
 
     private var listKey: ListKey {
@@ -126,10 +122,7 @@ struct CoachesView: View {
             if !segments.contains(navigation.coachesSegment) { navigation.coachesSegment = .find }
         }
         .task(id: listKey) { await loadListIfStale() }
-        .task(id: callerKey) {
-            guard callerKey.isActive else { return }
-            await loadCallerIfStale()
-        }
+        .taskWhileActive(for: callerKey) { await loadCallerIfStale() }
     }
 
     @ViewBuilder
@@ -207,9 +200,11 @@ private struct CoachPanePicker: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
         CoachesView(dependencies: dependencies, door: dependencies.makeCoachDoor())
     }
 }
+#endif

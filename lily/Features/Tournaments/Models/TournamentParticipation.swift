@@ -34,7 +34,8 @@ nonisolated enum TournamentParticipation: Equatable, Sendable {
     case join
     /// A team tournament open for entries: the caller names a team (joining one is on its row).
     case createTeam
-    /// The caller is in and may still get out.
+    /// The caller is in and may still get out: until the tournament starts, whatever the deadline, which stops
+    /// joins and not withdrawals, as the backend's leave reads the status alone.
     case leave
     /// The caller is in and the tournament has moved on: nothing to do here.
     case entered
@@ -58,7 +59,7 @@ nonisolated enum TournamentParticipation: Equatable, Sendable {
             return
         }
         if tournament.hasEntered {
-            self = tournament.isRegistrationOpen(now: now) ? .leave : .entered
+            self = tournament.status == .registration ? .leave : .entered
         } else if !tournament.isRegistrationOpen(now: now) {
             self = .registrationClosed
         } else if tournament.isFull {

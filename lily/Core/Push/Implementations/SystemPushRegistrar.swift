@@ -37,4 +37,12 @@ final class SystemPushRegistrar: PushRegistrar {
             UIApplication.shared.registerForRemoteNotifications()
         }
     }
+
+    func stopDelivery() {
+        UIApplication.shared.unregisterForRemoteNotifications()
+    }
+
+    func removeDelivered() {
+        center.removeAllDeliveredNotifications()
+    }
 }

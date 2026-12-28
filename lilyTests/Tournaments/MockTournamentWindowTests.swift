@@ -4,8 +4,8 @@ import Testing
 
 /// The mock holds a tournament's start and deadline and a match's time to the backend's window (a day back, 731
 /// days ahead, both ends in), answering what the backend's bare `VALIDATION_FAILED` becomes on each route. An
-/// instant sent back as it is stored is no new instant: an open tournament keeps its old deadline through an edit,
-/// a match its old time through a re-save, and after the start nothing is asked of the stored times.
+/// instant sent back as it is stored is no new instant: an open tournament keeps its old start and deadline through
+/// an edit, a match its old time through a re-save, and after the start nothing is asked of the stored times.
 @MainActor
 struct MockTournamentWindowTests {
     private static let clock = Date(timeIntervalSince1970: 1_800_000_000)
@@ -130,18 +130,6 @@ struct MockTournamentWindowTests {
         edit.registrationClosesAt = earliest
         let atTheEnds = try await repository.update(id: tournament.id, edit).tournament
         #expect(atTheEnds.startsAt == latest && atTheEnds.registrationClosesAt == earliest)
-    }
-
-    /// A start stored past the window is not kept by an open edit: the organiser moves it in, or the edit is refused.
-    @Test func anOpenEditDoesNotKeepAStoredStartPastTheWindow() async throws {
-        let tournament = seedOpen(id: "far", startsAt: latest.addingTimeInterval(30 * .day), registrationClosesAt: nil)
-        var edit = TournamentDraft(editing: tournament)
-        edit.name = "Renamed cup"
-
-        await #expect(throws: AppError.tournamentUpdateFailed) { try await repository.update(id: tournament.id, edit) }
-
-        edit.startsAt = latest
-        #expect(try await repository.update(id: tournament.id, edit).tournament.name == "Renamed cup")
     }
 
     /// After the start the stored start and deadline go back as they are, however old, and nothing asks the window.

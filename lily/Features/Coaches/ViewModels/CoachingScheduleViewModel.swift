@@ -10,9 +10,13 @@ import Observation
 ///
 /// A tap is computed from the week on screen, so the week must be the truth when it is: the grid takes taps only
 /// while its answer is current (read at the counter's version, or brought to it by this screen's own write alone),
-/// never while a read is owed (a rule was edited, a day is being reset, a write failed). Reads and writes go out
-/// one after another in the order they were asked, so an answer is never applied over a write sent after it, and
-/// the writes waiting behind one that failed are not sent: they were computed over hours that never landed.
+/// never while a read is owed (a rule was edited, a day is being reset, a write failed); a tap on a week that is
+/// owed a read asks for it and waits for nothing. Reads and writes go out one after another in the order they
+/// were asked. What a tap
+/// or a reset changed is drawn over the week's answer until its write has an outcome (`PendingScheduleEdits`):
+/// a read that lands meanwhile replaces the answer under it, a landed write joins the answer, and a write that
+/// failed, or waited behind one that did (it was computed over hours that never landed), is taken off the grid
+/// and not sent.
 @Observable
 final class CoachingScheduleViewModel {
     /// What one load is for: the view's task restarts when either part moves.
@@ -22,7 +26,7 @@ final class CoachingScheduleViewModel {
     }
 
     struct Answer {
-        /// What the grid shows: the week as it was last read, with this screen's edits since.
+        /// The week as it was last read, with this screen's writes that landed since.
         var schedule: CoachSchedule
         /// The coach-changes version the answer is good for; `staleVersion` while a read is owed.
         var version: Int
@@ -44,11 +48,13 @@ final class CoachingScheduleViewModel {
     /// The hours the coach asked to see whole, beyond the ones that hold something; kept while the page lives.
     private(set) var expandedRows: [ClosedRange<ClockTime>] = []
     var answers: [CalendarDay: Answer] = [:]
+    /// The dates changed here whose writes have no outcome yet, drawn over the answers.
+    var edits = PendingScheduleEdits()
     private var failed: Set<CalendarDay> = []
     /// The read or write asked for last; the next one waits for it.
     private var lastAsked: Task<Void, Never>?
     /// Bumped by a write that failed: the writes that were waiting behind it are not sent.
-    private var writeEpoch = 0
+    var writeEpoch = 0
     @ObservationIgnored private var builtGrid: BuiltGrid?
     /// How often a grid was built, pinned by a test: once per answer, not once per cell.
     @ObservationIgnored private(set) var gridBuilds = 0
@@ -58,7 +64,7 @@ final class CoachingScheduleViewModel {
     private let store: any CoachProfileStore
     let changes: ChangeTracker
     private let errorCenter: ErrorCenter
-    private let logger: any Logging
+    let logger: any Logging
     let now: () -> Date
     private let onOpenRequest: @MainActor (Booking) -> Void
 
@@ -91,7 +97,7 @@ final class CoachingScheduleViewModel {
     /// The week on screen as a grid; `nil` until its schedule answered. Every cell asks for it, so it is built
     /// once per schedule and minute (a request whose start passed leaves the grid).
     var grid: WeekGrid? {
-        guard let schedule = answers[week.first]?.schedule else { return nil }
+        guard let schedule = shownSchedule else { return nil }
         let minute = Int(now().timeIntervalSinceReferenceDate / .minute)
         if let builtGrid, builtGrid.week == week.first, builtGrid.minute == minute { return builtGrid.grid }
         let editor = WeekGrid.EditorRows(whole: AppConfig.Coaches.scheduleEditorRows,
@@ -104,9 +110,9 @@ final class CoachingScheduleViewModel {
     }
 
     /// Never before the week that holds today: a past date takes no hours.
-    var canShowPreviousWeek: Bool { week.start > WeekSpan(containing: now(), calendar: calendar).start }
+    var canShowPreviousWeek: Bool { week.hasPrevious(at: now(), calendar: calendar) }
     /// Never a week that begins past the booking horizon: no date in it takes hours of its own.
-    var canShowNextWeek: Bool { week.next.start <= now().addingTimeInterval(AppConfig.Coaches.bookingHorizon) }
+    var canShowNextWeek: Bool { week.hasNext(at: now()) }
 
     func showNextWeek() {
         guard canShowNextWeek else { return }
@@ -141,21 +147,23 @@ final class CoachingScheduleViewModel {
     /// inside the booking horizon, of a week that is current. A requested or booked one is no toggle, nor is one
     /// a proposed time holds, and nothing of the past is.
     func canToggle(day: Int, row: ClockTime) -> Bool {
-        guard isCurrent, let grid, let schedule = answers[week.first]?.schedule else { return false }
+        guard isCurrent, let grid, let schedule = shownSchedule else { return false }
         return canToggle(day: day, row: row, on: grid, of: schedule)
     }
 
     /// A tap on a cell. A requested half hour leads to its request, and one a proposed time holds to the
     /// booking it is proposed for, both on the Coaching pane; an open or closed one is toggled on its date,
-    /// shown at once and written as that date's override. A failed write was reported by the store, and the week
-    /// is read again so the grid shows what is stored.
+    /// drawn at once and written as that date's override. On a week that is owed a read the tap asks for the
+    /// read and changes nothing: the hours on screen are no base for an edit. A failed write was reported by the
+    /// store; its hours leave the grid, and the week is read again.
     func tap(day: Int, row: ClockTime) async {
-        guard let grid, let schedule = answers[week.first]?.schedule else { return }
+        guard let grid, let schedule = shownSchedule else { return }
         if let booking = grid.cell(day: day, row: row).waitingBooking {
             onOpenRequest(booking)
             return
         }
-        guard isCurrent, canToggle(day: day, row: row, on: grid, of: schedule),
+        guard isCurrent else { return askForOwedRead() }
+        guard canToggle(day: day, row: row, on: grid, of: schedule),
               let instant = grid.instant(day: day, row: row),
               let edit = schedule.toggling(instant) else { return }
         guard edit.hours.count <= AppConfig.Coaches.maxOverrideIntervals else {
@@ -164,29 +172,31 @@ final class CoachingScheduleViewModel {
         }
         hitStretchLimit = false
         let span = week
-        show(ScheduleDay(date: edit.date, hours: edit.hours, overridden: true), in: span)
-        await write(in: span) { [store] in await store.setHours(edit.hours, on: edit.date) }
+        guard let drawn = draw(ScheduleDay(date: edit.date, hours: edit.hours, overridden: true), in: span) else { return }
+        await write(drawn, in: span) { [store] in await store.setHours(edit.hours, on: edit.date) }
     }
 
     /// Returns the column's changed dates to the general hours, then reads the week again for what they now are.
-    /// The week is no base for an edit until that read is in; the general hours the store knows are shown
-    /// meanwhile.
+    /// The week is no base for an edit until that read is in; the general hours the store knows are drawn
+    /// meanwhile, each date's until its own reset has an outcome.
     func resetDay(_ column: Int) async {
         let dates = changedDates(inColumn: column)
         guard !dates.isEmpty else { return }
         hitStretchLimit = false
         let span = week
-        if let rules = store.coach?.weeklyHours {
-            for date in dates {
-                show(ScheduleDay(date: date, hours: rules.hours(onWeekday: date.weekday).merged, overridden: false), in: span)
+        let rules = store.coach?.weeklyHours
+        let drawn = dates.map { date in
+            rules.flatMap { rules in
+                draw(ScheduleDay(date: date, hours: rules.hours(onWeekday: date.weekday).merged, overridden: false), in: span)
             }
         }
         answers[span.first]?.version = Self.staleVersion
         await enqueue { [weak self, store] in
             var landed = true
-            for date in dates {
+            for (date, drawn) in zip(dates, drawn) {
                 let reset = await store.resetHours(on: date)
                 landed = landed && reset
+                if let drawn { self?.settle(drawn, landed: reset) }
             }
             guard let self else { return }
             if !landed { self.writeEpoch += 1 }
@@ -194,27 +204,21 @@ final class CoachingScheduleViewModel {
         }
     }
 
-    private static let staleVersion = -1
+    static let staleVersion = -1
 
     private func show(_ span: WeekSpan) {
         week = span
         hitStretchLimit = false
     }
 
-    /// Puts one date's hours into the kept answer of `span`, as the backend will answer them once written.
-    private func show(_ day: ScheduleDay, in span: WeekSpan) {
-        guard let answer = answers[span.first] else { return }
-        let days = answer.schedule.days.map { $0.date == day.date ? day : $0 }
-        answers[span.first]?.schedule = CoachSchedule(timeZone: answer.schedule.timeZone,
-                                                      stepMinutes: answer.schedule.stepMinutes,
-                                                      days: days,
-                                                      bookings: answer.schedule.bookings)
+    /// The grid is built from the answers and the edits over them: it is built again once either changed.
+    func forgetBuiltGrid() {
         builtGrid = nil
     }
 
     /// Runs `work` after everything asked before it, reads and writes alike, in a task of its own: the view's
     /// task that asked may be cancelled (another week), the order may not.
-    private func enqueue(_ work: @escaping () async -> Void) async {
+    func enqueue(_ work: @escaping () async -> Void) async {
         let previous = lastAsked
         let task = Task {
             await previous?.value
@@ -224,36 +228,14 @@ final class CoachingScheduleViewModel {
         await task.value
     }
 
-    /// One write, in its turn. Landed, the kept answer already shows it; it is good for the version the write
-    /// moved the counter to only when nothing else moved the counter meanwhile, else it stays owed a read. Failed
-    /// (the store reported it), the writes waiting behind it are called off and the week is read again. Answers
-    /// whether it landed.
-    @discardableResult
-    private func write(in span: WeekSpan, _ send: @escaping () async -> Bool) async -> Bool {
-        let epoch = writeEpoch
-        var landed = false
-        await enqueue { [weak self] in
-            guard let self, epoch == self.writeEpoch else { return }
-            let before = self.changes.version
-            landed = await send()
-            if !landed {
-                self.writeEpoch += 1
-                self.answers[span.first]?.version = Self.staleVersion
-                await self.read(span, force: true)
-            } else if self.answers[span.first]?.version == before, self.changes.version == before + 1 {
-                self.answers[span.first]?.version = self.changes.version
-            }
-        }
-        return landed
-    }
-
     private func load(_ span: WeekSpan, force: Bool) async {
         await enqueue { [weak self] in await self?.read(span, force: force) }
     }
 
     /// One read of a week, in its turn: every write asked before it has been answered, so its answer is the
-    /// week as stored and takes the kept one's place whole.
-    private func read(_ span: WeekSpan, force: Bool) async {
+    /// week as stored and takes the kept one's place whole. The edits whose writes are still to go out stay
+    /// drawn over it, unless the hours they were computed over are no longer the stored ones.
+    func read(_ span: WeekSpan, force: Bool) async {
         let version = changes.version
         guard force || answers[span.first]?.version != version else { return }
         let zone = store.coach?.zone ?? span.zone
@@ -261,6 +243,7 @@ final class CoachingScheduleViewModel {
         do {
             let schedule = try await repository.schedule(from: query.from, days: query.days)
             answers[span.first] = Answer(schedule: schedule, version: version)
+            callOffEdits(of: span, notStandingOn: schedule)
             builtGrid = nil
             failed.remove(span.first)
             logger.info(.coaches, "Loaded the coach's schedule, week of \(span.first.wireText) "

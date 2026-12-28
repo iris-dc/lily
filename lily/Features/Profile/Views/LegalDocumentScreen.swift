@@ -14,8 +14,10 @@ struct LegalDocumentScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         LegalDocumentScreen(document: .terms, language: .english)
     }
 }
+#endif

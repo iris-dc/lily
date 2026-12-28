@@ -4,9 +4,6 @@ import UIKit
 /// from a window's root, wherever in the tree their modifier stands.
 struct WindowPresentationProbe: PresentationProbing {
     var isPresenting: Bool {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .contains { $0.rootViewController?.presentedViewController != nil }
+        UIApplication.shared.sceneWindows.contains { $0.rootViewController?.presentedViewController != nil }
     }
 }

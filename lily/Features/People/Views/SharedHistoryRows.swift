@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// A game two people both joined: the sport in the mark, the title, and when and where it was. A profile shows it as
-/// a row alone; Activity wraps it in a link to the detail and marks the caption "Ended", everything there being over.
+/// a row alone; Activity wraps it in a link to the detail and gives the moment its caption is led by "Ended" or
+/// "Started" for (`EventSummary.historyCaption(at:)`).
 struct SharedEventRow: View {
     let event: EventSummary
-    var marksEnded = false
+    /// The moment a history row is read at; `nil` for a row that is no history's.
+    var historyAt: Date?
 
     var body: some View {
         GroupRowContent(name: event.title,
                         visibility: nil,
-                        caption: marksEnded ? event.endedCaption : event.caption,
+                        caption: historyAt.map(event.historyCaption(at:)) ?? event.caption,
                         hasUnread: false,
                         avatarSymbol: event.type.symbolName,
                         markTint: .sport)

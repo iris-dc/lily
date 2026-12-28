@@ -1,7 +1,7 @@
 import XCTest
 
 /// A request taken back against the mock world: what the conversation with its coach tells of it, and the
-/// question its own page asks first. A test in an extension is discovered only when `@objc`.
+/// question its own page asks first.
 extension LilyCoachBookingTests {
     /// A session is asked of Daniel and taken back from its card, which asks first. The request then stands
     /// among the ones called off, and the circle on its card opens the conversation with him, which carries

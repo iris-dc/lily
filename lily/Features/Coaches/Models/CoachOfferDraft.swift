@@ -44,7 +44,7 @@ nonisolated struct CoachOfferDraft: Hashable, Sendable {
         packs = Self.packDrafts(of: offer, locale: locale)
     }
 
-    var trimmedName: String { name.trimmed }
+    var trimmedName: String { name.asName }
     /// The typed text as an amount; `nil` for an empty or unreadable text.
     var amount: Decimal? { Price.parseAmount(priceText, locale: locale) }
     var isFree: Bool { (amount ?? 0) <= 0 }

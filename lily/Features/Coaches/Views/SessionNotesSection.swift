@@ -166,6 +166,7 @@ private struct SessionNotesBlocks: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: true)
@@ -194,3 +195,4 @@ private struct SessionNotesBlocks: View {
         }
     }
 }
+#endif

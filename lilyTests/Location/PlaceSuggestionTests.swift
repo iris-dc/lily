@@ -15,12 +15,11 @@ struct PlaceSuggestionTests {
         #expect(first.id == PlaceSuggestion(title: "Decathlon", subtitle: nil, coordinate: first.coordinate).id)
     }
 
-    /// The demo cities a query starts, case-insensitively, each on the spot its name geocodes to.
+    /// The demo cities a query starts, case-insensitively, each on the fixed spot of its name.
     @Test func theMockSuggestsTheDemoCitiesTheQueryStarts() async {
         let suggestions = await mock.suggestions(for: " gd ", near: nil)
-        let geocoded = await mock.coordinate(for: "Gdansk", near: nil)
         #expect(suggestions.map(\.title) == ["Gdansk"])
-        #expect(geocoded != nil && suggestions.first?.coordinate == geocoded)
+        #expect(suggestions.first?.coordinate == MockGeocodingService.spot(named: "Gdansk"))
     }
 
     /// The geocoder's rows favour what is close: nearest the bias first, the given order without one.

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The rooms of the fixture tournaments as the group mock lists them, and the rosters behind them; a file of its own so
 /// the fixture enum stays under the type-body limit.
 nonisolated extension MockTournamentFixtures {
@@ -75,3 +76,4 @@ nonisolated extension MockTournamentFixtures {
         return members
     }
 }
+#endif

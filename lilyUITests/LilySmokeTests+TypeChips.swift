@@ -1,8 +1,7 @@
 import XCTest
 
 /// The sport chips a type picker draws at the accessibility text sizes, in Explore's filter form. Identifiers
-/// mirror `AccessibilityIdentifiers` (`filterTypeAny`, `filterType(_:)`). A test in an extension is discovered only
-/// when `@objc`.
+/// mirror `AccessibilityIdentifiers` (`filterTypeAny`, `filterType(_:)`).
 extension LilySmokeTests {
     private static let largestTypeForChips = ["-UIPreferredContentSizeCategoryName",
                                               "UICTContentSizeCategoryAccessibilityXXXL"]

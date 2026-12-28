@@ -82,7 +82,7 @@ struct BookingWriterNotesTests {
     }
 
     /// A session that has not ended after all is news of the booking: reported, logged as a state the sheet
-    /// expects, and read back. Words the filter refuses say nothing about the booking.
+    /// expects, and read back. One write too many says nothing about the booking.
     @Test func aRefusedSaveIsReportedAndOnlyNewsOfTheBookingIsReadBack() async {
         let session = seedCoached()
         repository.writeError = AppError.bookingNotEnded
@@ -91,9 +91,10 @@ struct BookingWriterNotesTests {
         #expect(presentedError == .bookingNotEnded && repository.lookedUpIDs == ["c1"] && harness.changes.version == 1)
         #expect(logger.count(in: .coaches, at: .warning, mentioning: "Saving the notes of booking c1 failed") == 1)
 
-        repository.writeError = AppError.contentRejected
+        repository.writeError = AppError.rateLimited(retryAfter: 60)
         #expect(await writer.saveNotes(session, Self.draft) == nil)
-        #expect(presentedError == .contentRejected && repository.lookedUpIDs == ["c1"] && harness.changes.version == 1)
+        #expect(presentedError == .rateLimited(retryAfter: 60) && repository.lookedUpIDs == ["c1"])
+        #expect(harness.changes.version == 1)
         #expect(logger.count(in: .coaches, at: .error) == 0)
         #expect(repository.stored["c1"]?.notes == nil)
     }

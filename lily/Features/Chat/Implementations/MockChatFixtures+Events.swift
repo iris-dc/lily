@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// The sunset event room's thread; a file of its own so the fixtures enum stays under the type-body limit. Every
 /// other event room starts empty (`rowCount`), like the just-announced badminton open's.
 nonisolated extension MockChatFixtures {
@@ -39,3 +40,4 @@ nonisolated extension MockChatFixtures {
         }
     }
 }
+#endif

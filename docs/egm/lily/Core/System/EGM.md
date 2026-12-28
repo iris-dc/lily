@@ -68,6 +68,10 @@ cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
   `.tomorrow`, and only a value inside the counted steps is converted to an integer
   [`lily/Core/System/RoundedWait.swift:RoundedWait.init`]. `holding(_:)` answers the range itself for a value
   inside it and moves the nearer end to a value outside [`lily/Core/System/ClosedRange+Holding.swift:ClosedRange.holding`].
+- **2026-12-26 (part 11).** `LRUFiles.touch` and the eviction's "is it still there" ask the file system by
+  `url.path(percentEncoded: false)` (read through `URL.diskPath` since the two steps were merged, 2026-12-26), so a
+  folder whose path needs encoding as a URL is served like any other
+  [`lily/Core/System/LRUFiles.swift:touch(_:usedAt:)`].
 
 ## Side Effects
 
@@ -91,3 +95,18 @@ cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
 - **2026-12-24.** `lilyTests/System/RoundedWaitTests`.
 
 - **2026-12-24, the last polish.** `RoundedWaitTests.everyNumberAnswersAStep`, `.aMomentIsNotAMinuteInUkrainian`; `ClosedRangeHoldingTests`.
+- 2026-12-26 (part 11): `DiskAttachmentCachePathTests.aHitInSuchAFolderCountsAsAUse`.
+- **2026-12-26, the low bucket (T3).** `URL.diskPath` is `path(percentEncoded: false)`, what `FileManager`'s path calls take;
+  `removeItemIfPresent(at:)`, `LRUFiles.touch(_:usedAt:)` and `LRUFiles.evict(_:limitBytes:)` read it
+  [`lily/Core/System/URL+DiskPath.swift:URL.diskPath`]. Tests (unrun):
+  `FileManagerRemoveIfPresentTests.aPathWithASpaceAndAnUmlautIsRemoved`, `LRUFilesTests` (2).
+
+### The follow-up after the merge, 2026-12-26 (part 11)
+
+- `LRUFileStore` (`final class`, `init(directory:limitBytes:name:logger:now:)`): the files of one cache
+  directory over `LRUFiles`. `hit(_:)` answers the address when a file lies there and notes the use;
+  `write(_:to:)` and `copy(_:to:)` store on a detached task and are followed by `evict()`, which logs
+  "<name> evicted N files (B B)" at info and "<name> could not evict N files" at warning
+  [`lily/Core/System/LRUFileStore.swift:LRUFileStore.evict`]. Held by `DiskPhotoCache` and `DiskAttachmentCache`;
+  no suite of its own, it is pinned through the two caches' suites.
+- `Pasteboard.copy(secret:for:)`: see `Interfaces` and `Implementations`.

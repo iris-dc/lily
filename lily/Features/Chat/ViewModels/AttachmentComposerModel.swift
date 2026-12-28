@@ -19,6 +19,8 @@ final class AttachmentComposerModel {
     let repository: any ChatRepository
     let uploader: any AttachmentUploader
     let slots: SlotGate
+    /// How many items are prepared at once: an export or a decode each, which ten at a time would be too many of.
+    let preparations: SlotGate
     private let maxPerMessage: Int
     private var tasks: [String: Task<Void, Never>] = [:]
     private let cache: any AttachmentCache
@@ -36,7 +38,8 @@ final class AttachmentComposerModel {
          errorCenter: ErrorCenter,
          logger: any Logging,
          maxPerMessage: Int = AppConfig.Chat.Attachments.maxPerMessage,
-         maxConcurrentUploads: Int = AppConfig.Chat.Attachments.maxConcurrentUploads) {
+         maxConcurrentUploads: Int = AppConfig.Chat.Attachments.maxConcurrentUploads,
+         maxConcurrentPreparations: Int = AppConfig.Chat.Attachments.maxConcurrentPreparations) {
         self.groupID = groupID
         self.caps = caps
         self.repository = repository
@@ -47,6 +50,7 @@ final class AttachmentComposerModel {
         self.logger = logger
         self.maxPerMessage = maxPerMessage
         slots = SlotGate(limit: maxConcurrentUploads)
+        preparations = SlotGate(limit: maxConcurrentPreparations)
     }
 
     /// A room left with items in the strip: nothing will send them, so the PUTs stop and the files go. The pipeline
@@ -65,11 +69,13 @@ final class AttachmentComposerModel {
     var isBusy: Bool { drafts.contains(where: \.isInFlight) }
 
     /// Takes a picked item in: a slot of its kind shows at once (a file's with its name), the preparer and the upload
-    /// follow on a task of their own, which holds this model weakly. `nil` when the message is full.
+    /// follow on a task of their own, which holds this model weakly. `nil` when the message is full: the copy made
+    /// for the composer (a picked movie's) then goes at once, since no pipeline will ever remove it.
     @discardableResult
     func add(_ source: MediaSource) -> AttachmentDraft? {
         guard !isFull else {
             logger.debug(.chat, "Attachment dropped: the message holds \(maxPerMessage) already")
+            if let owned = source.ownedFile { try? FileManager.default.removeItem(at: owned) }
             return nil
         }
         let draft = AttachmentDraft.preparing(id: UUID().uuidString.lowercased(), kind: source.kind, fileName: source.fileName)
@@ -88,11 +94,14 @@ final class AttachmentComposerModel {
         current.deleteLocalFiles()
     }
 
-    /// A failed upload again, from a new ticket; the prepared files are still on the device.
+    /// A failed upload again, from a new ticket; the prepared files are still on the device. The slot is judged
+    /// as the strip holds it now, never by the copy the tap carries: a second tap that lands before the tile
+    /// re-rendered finds the slot uploading and starts nothing.
     func retry(_ draft: AttachmentDraft) {
-        guard draft.hasFailed, holds(draft.id) else { return }
-        setState(of: draft.id, to: .uploading(0))
-        tasks[draft.id] = Task { [work = makeWork(for: draft.id)] in await work.upload(draft) }
+        guard let current = drafts.first(where: { $0.id == draft.id }), current.hasFailed else { return }
+        setState(of: current.id, to: .uploading(0))
+        tasks[current.id]?.cancel()
+        tasks[current.id] = Task { [work = makeWork(for: current.id)] in await work.upload(current) }
     }
 
     /// The items went with a message: nothing to show here any more.

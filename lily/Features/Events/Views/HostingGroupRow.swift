@@ -4,7 +4,7 @@ import SwiftUI
 /// read-only when the sheet opened from that group or on an edit, or "No group" read-only when none of the caller's
 /// groups lets them host. The one group row of the event and tournament forms, which share its copy and identifier.
 /// The choice is a `Menu` whose label is the whole row, not a bare menu picker, so a tap anywhere across the row
-/// opens it (the owner's fourth design round; a menu picker answers only on its value side).
+/// opens it (a menu picker answers only on its value side).
 struct HostingGroupRow: View {
     let lockedGroup: EventGroupRef?
     let showsNoEligibleGroups: Bool

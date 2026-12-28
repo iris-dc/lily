@@ -1,10 +1,15 @@
 import Foundation
 
+#if DEBUG
 /// The people a mock invite may go to, sifted the way the backend sifts them: the live members of the caller's groups
-/// and rooms (each with the first group they share) and the hosts of the mock games (under the ids the rosters use for
-/// the same names, so one person is one candidate). Shared by the group and the tournament invite mocks.
+/// and rooms (each with the first group they share) and the people in the caller's own games (under the ids the
+/// rosters use for the same names, so one person is one candidate). It is also the backend's rule of whom a request
+/// may name at all (`knows`): somebody the caller shares a group, a tournament's room, a group chat or a game with.
+/// Shared by the group, event and tournament invite mocks and the group chats.
 struct MockInviteCandidatePool {
     let groups: MockGroupRepository
+    /// The games whose people the caller knows; a world built without them knows people through its rosters alone.
+    let events: MockEventRepository?
     let now: () -> Date
 
     /// Everyone not in `seen`, by name; `seen` grows with every candidate taken, and `isInvited` answers per target.
@@ -13,8 +18,15 @@ struct MockInviteCandidatePool {
                     seen: inout Set<String>,
                     isInvited: (String) -> Bool) async throws -> [InviteCandidate] {
         var candidates = try await groupCandidates(excludingGroup: groupID, seen: &seen, isInvited: isInvited)
-        candidates += eventCandidates(seen: &seen, isInvited: isInvited)
+        candidates += try await eventCandidates(seen: &seen, isInvited: isInvited)
         return candidates.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
+
+    /// Whether a request of the caller's may name the person: they are on a live roster of one of the caller's
+    /// groups, chats or tournament rooms, or in one of the caller's games. Anybody else is answered as no account.
+    func knows(_ userID: String) async throws -> Bool {
+        var seen: Set<String> = []
+        return try await candidates(excludingGroup: nil, seen: &seen) { _ in false }.contains { $0.userId == userID }
     }
 
     /// Every live member of the caller's groups and tournament rooms but the one invited into, each with the first
@@ -39,19 +51,33 @@ struct MockInviteCandidatePool {
         return candidates
     }
 
-    private func eventCandidates(seen: inout Set<String>, isInvited: (String) -> Bool) -> [InviteCandidate] {
+    /// Everybody in the games the caller is in (hosting counts), each with the first such game, upcoming before
+    /// past; never the caller, and nobody from a game the caller only sees listed.
+    private func eventCandidates(seen: inout Set<String>, isInvited: (String) -> Bool) async throws -> [InviteCandidate] {
+        guard let events else { return [] }
         var candidates: [InviteCandidate] = []
-        for event in MockEventFixtures.feed(now: now()) {
-            let hostID = MockGroupFixtures.memberID(for: event.hostName)
-            guard !seen.contains(hostID) else { continue }
-            seen.insert(hostID)
-            candidates.append(InviteCandidate(userId: hostID,
-                                              displayName: event.hostName,
-                                              via: .event,
-                                              viaName: event.title,
-                                              isInvited: isInvited(hostID)))
+        for event in events.gamesOfCaller() {
+            for person in try await events.participants(eventId: event.id)
+            where person.userId != groups.identity.currentUserID && !seen.contains(person.userId) {
+                seen.insert(person.userId)
+                candidates.append(InviteCandidate(userId: person.userId,
+                                                  displayName: person.displayName,
+                                                  via: .event,
+                                                  viaName: event.title,
+                                                  isInvited: isInvited(person.userId)))
+            }
         }
         return candidates
+    }
+}
+
+extension [InviteCandidate] {
+    /// The pool's choice with the assured people among it, by name, as the backend lists them: the people a
+    /// host or an organiser took out, whom the pool may not name. Somebody both name keeps the pool's word.
+    func withAssured(_ assured: [InviteCandidate]) -> [InviteCandidate] {
+        let pooled = Set(map(\.userId))
+        return (assured.filter { !pooled.contains($0.userId) } + self)
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 }
 
@@ -67,15 +93,10 @@ final class MockInviteLedger {
         existing(for: userID, into: targetID) != nil
     }
 
-    /// The one send behind both invite mocks, after their own refusals: `userID` must be among `candidates` (else
-    /// `.userNotFound`, the backend's answer for someone the caller does not know), a pending invite into `target` is
-    /// replayed, otherwise a new one is recorded; the log lines carry ids only.
-    func send(to userID: String,
-              among candidates: [InviteCandidate],
-              into target: InviteTarget,
-              now: Date,
-              logger: any Logging) throws -> SentInvite {
-        guard let candidate = candidates.first(where: { $0.userId == userID }) else { throw AppError.userNotFound }
+    /// The one send behind the invite mocks, after their own refusals: a pending invite into `target` is replayed,
+    /// otherwise a new one is recorded; the log lines carry ids only.
+    func send(to candidate: InviteCandidate, into target: InviteTarget, now: Date, logger: any Logging) -> SentInvite {
+        let userID = candidate.userId
         if let existing = existing(for: userID, into: target.id) {
             logger.info(target.logCategory, "Mock invite \(existing.id) replayed for \(userID) in \(target.logName)")
             return existing
@@ -87,6 +108,17 @@ final class MockInviteLedger {
 
     private func existing(for userID: String, into targetID: String) -> SentInvite? {
         sent[targetID]?[userID]
+    }
+
+    /// The invites into `targetID` nobody answered and that still stand, newest first.
+    func pending(into targetID: String, now: Date) -> [SentInvite] {
+        (sent[targetID] ?? [:]).values.filter { $0.status == .pending && $0.expiresAt > now }.sorted { $0.id > $1.id }
+    }
+
+    /// Withdrawn, the invite is gone from the run: the person can be invited again. Answers whether one was there.
+    @discardableResult
+    func withdraw(_ userID: String, from targetID: String) -> Bool {
+        sent[targetID]?.removeValue(forKey: userID) != nil
     }
 
     /// A new invite into `target` for the candidate, dated `now` and expiring a mock week later.
@@ -108,3 +140,4 @@ final class MockInviteLedger {
         return invite
     }
 }
+#endif

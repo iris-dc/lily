@@ -26,7 +26,6 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case notAMember = "NOT_A_MEMBER"
     case banned = "BANNED"
     case accountSuspended = "ACCOUNT_SUSPENDED"
-    case termsRequired = "TERMS_REQUIRED"
     case groupNotFound = "GROUP_NOT_FOUND"
     case messageNotFound = "MESSAGE_NOT_FOUND"
     case userNotFound = "USER_NOT_FOUND"
@@ -54,7 +53,7 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     /// invite never answers it, and the event invite repository remaps it to the event's own copy.
     case inviteLimit = "INVITE_LIMIT"
     case blockLimit = "BLOCK_LIMIT"
-    /// The caller holds the maximum number of direct conversations.
+    /// The caller started the most direct conversations an account may start; the ones others opened never count.
     case conversationLimit = "CONVERSATION_LIMIT"
     /// The caller owns the maximum number of group chats; answered by a group chat's create alone.
     case groupChatLimit = "GROUP_CHAT_LIMIT"
@@ -96,6 +95,8 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case notInMatch = "NOT_IN_MATCH"
     case matchNotReady = "MATCH_NOT_READY"
     case drawNotAllowed = "DRAW_NOT_ALLOWED"
+    /// A correction that would change a match's winner after the next match was played on it.
+    case laterMatchPlayed = "LATER_MATCH_PLAYED"
     /// An invite into an event that already started; a join stays allowed, so only the invites close.
     case eventStarted = "EVENT_STARTED"
     /// Also a paused coach on a booking request, and `GET /api/me/coach` for someone who is no coach.
@@ -172,7 +173,6 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .notAMember: .notAMember
         case .banned: .bannedFromGroup
         case .accountSuspended: .accountSuspended
-        case .termsRequired: .termsRequired
         case .groupNotFound: .groupNotFound
         case .messageNotFound: .messageNotFound
         case .userNotFound: .userNotFound
@@ -218,6 +218,7 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .notInMatch: .notInMatch
         case .matchNotReady: .matchNotReady
         case .drawNotAllowed: .drawNotAllowed
+        case .laterMatchPlayed: .overtaken(.laterMatchPlayed)
         case .eventStarted: .eventStarted
         case .coachNotFound: .coachNotFound
         case .offerNotFound: .offerNotFound
@@ -270,10 +271,30 @@ extension APIError {
         return code.appError
     }
 
-    /// A 404 whose body names no code the app knows: the backend does not serve the path at all, as one that
-    /// has not got the feature yet. A thing a route looked for and did not find carries a code of its own.
+    /// How long to wait before a read the backend asked to be made again (`TRY_AGAIN`): the wait it names when the
+    /// app sits it out, the usual pause where it names none; `nil` for every other answer and for a longer wait.
+    var pauseBeforeReadingAgain: Duration? {
+        guard case .http(_, let body, let retryAfter) = self, body?.code == BackendErrorCode.tryAgain.rawValue else {
+            return nil
+        }
+        guard let retryAfter, retryAfter > 0 else { return AppConfig.API.tryAgainDelay }
+        return retryAfter <= AppConfig.API.tryAgainLaterMaxWait ? .seconds(retryAfter) : nil
+    }
+
+    /// A 401 the backend wrote itself. The app never sends a signed-in caller's request without a token the
+    /// security chain takes, so on the account's own routes this is the caller gate refusing a deleted account;
+    /// the chain's 401 for a token it does not take has no body, and neither has the client's own.
+    var saysTheAccountIsDeleted: Bool {
+        guard case .http(let status, let body, _) = self, status == AppConfig.API.unauthorizedStatus else { return false }
+        return body?.code == AppConfig.API.unauthenticatedCode
+    }
+
+    /// The backend does not serve the route, as one that has not got the feature yet: a 404 whose body names no
+    /// code the app knows (a thing a route looked for and did not find carries a code of its own), or a 405,
+    /// which a path answers that is there for another method alone.
     var saysTheRouteIsMissing: Bool {
-        guard case .http(let status, let body, _) = self, status == AppConfig.API.notFoundStatus else { return false }
-        return body.flatMap { BackendErrorCode(rawValue: $0.code) } == nil
+        guard case .http(let status, let body, _) = self else { return false }
+        if status == AppConfig.API.methodNotAllowedStatus { return true }
+        return status == AppConfig.API.notFoundStatus && body.flatMap { BackendErrorCode(rawValue: $0.code) } == nil
     }
 }

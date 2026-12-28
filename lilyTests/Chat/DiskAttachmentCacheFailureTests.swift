@@ -15,6 +15,7 @@ struct DiskAttachmentCacheFailureTests {
     private func makeCache(limitBytes: Int = 100) -> DiskAttachmentCache {
         DiskAttachmentCache(directory: directory,
                             previewDirectory: previewDirectory,
+                            responseCache: URLCache(memoryCapacity: 0, diskCapacity: 0, directory: nil),
                             limitBytes: limitBytes,
                             logger: logger) { [clock] in clock.now }
     }

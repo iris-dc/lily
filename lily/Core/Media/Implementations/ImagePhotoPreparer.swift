@@ -2,10 +2,12 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// Photos for upload: `CGImageSource` downsamples without decoding the full bitmap (a 48 MP HEIC never lands in
-/// memory whole), the part to keep is cut out, and the result and its small copy are written as JPEGs (so every
-/// photo leaves the device as `image/jpeg`, whatever the camera shot). The work runs off the main actor and dies
-/// with the caller (`DetachedWork`).
+/// Photos for upload: `CGImageSource` decodes the picture no larger than the kept part needs (`workingSide`), the
+/// part to keep is cut out, and the result and its small copy are written as JPEGs (so every photo leaves the
+/// device as `image/jpeg`, whatever the camera shot). A whole picture, or a frame that keeps more than the
+/// photo's side, never lands in memory at the camera's size; a tight frame that keeps less than that side does,
+/// since nothing smaller holds its pixels. The work runs off the main actor and dies with the caller
+/// (`DetachedWork`).
 final class ImagePhotoPreparer: PhotoPreparing {
     private let directory: URL
     private let logger: any Logging

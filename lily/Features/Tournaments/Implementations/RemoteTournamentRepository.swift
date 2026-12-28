@@ -34,24 +34,36 @@ final class RemoteTournamentRepository: TournamentRepository {
     func join(id: String, teamName: String?) async throws -> TournamentEntry {
         let request = APIRequest<TournamentEntry>.post(AppConfig.API.Paths.tournamentEntries(id: id),
                                                        body: CreateEntryPayload(name: teamName))
-        return try await send(request, failingWith: .tournamentActionFailed)
+        do {
+            return try await send(request, failingWith: .tournamentActionFailed)
+        } catch AppError.bannedFromGroup {
+            // An entry of one's own is refused under a group's code only for whom the organiser took out.
+            throw AppError.tournamentRemoval(.byOrganizer)
+        }
     }
 
     func joinTeam(id: String, entryID: String) async throws -> TournamentEntry {
         let path = AppConfig.API.Paths.tournamentEntryMembers(id: id, entryID: entryID)
-        return try await send(.post(path), failingWith: .tournamentActionFailed)
+        do {
+            return try await send(.post(path), failingWith: .tournamentActionFailed)
+        } catch AppError.bannedFromGroup {
+            // The team's captain or the organiser: the code is the same for both.
+            throw AppError.tournamentRemoval(.fromTeam)
+        }
     }
 
-    func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry {
+    func addMember(id: String, entryID: String, name: String, clientMemberID: String) async throws -> TournamentEntry {
         let path = AppConfig.API.Paths.tournamentEntryManualMembers(id: id, entryID: entryID)
-        let request = APIRequest<TournamentEntry>.post(path, body: ManualMemberPayload(name: name))
-        return try await send(request, failingWith: .tournamentActionFailed)
+        let payload = ManualMemberPayload(name: name, clientMemberId: clientMemberID)
+        return try await managingTeam { try await send(.post(path, body: payload), failingWith: .tournamentActionFailed) }
     }
 
     /// A `204` (the entry emptied) decodes as no entry.
     func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry? {
         let path = AppConfig.API.Paths.tournamentEntryMember(id: id, entryID: entryID, userID: userID)
-        let answer: OptionalBody<TournamentEntry> = try await send(.delete(path), failingWith: .tournamentActionFailed)
+        let answer: OptionalBody<TournamentEntry> = try await managingTeam {
+            try await send(.delete(path), failingWith: .tournamentActionFailed)
+        }
         return answer.value
     }
 
@@ -70,9 +82,16 @@ final class RemoteTournamentRepository: TournamentRepository {
         return try await send(request, failingWith: .tournamentActionFailed)
     }
 
-    func confirm(id: String, matchID: String) async throws -> TournamentDetail {
-        let path = AppConfig.API.Paths.matchConfirm(id: id, matchID: matchID)
-        return try await send(.post(path), failingWith: .tournamentActionFailed)
+    /// A confirmation that names its score is refused with `TRY_AGAIN` when the report standing says something
+    /// else: restated, so no caller repeats it as the race that code means elsewhere.
+    func confirm(id: String, matchID: String, scoreA: Int, scoreB: Int) async throws -> TournamentDetail {
+        let request = APIRequest<TournamentDetail>.post(AppConfig.API.Paths.matchConfirm(id: id, matchID: matchID),
+                                                        body: MatchResultPayload(scoreA: scoreA, scoreB: scoreB))
+        do {
+            return try await send(request, failingWith: .tournamentActionFailed)
+        } catch AppError.tryAgain {
+            throw AppError.overtaken(.reportChanged)
+        }
     }
 
     func dispute(id: String, matchID: String) async throws -> TournamentDetail {
@@ -86,6 +105,12 @@ final class RemoteTournamentRepository: TournamentRepository {
         return try await send(request, failingWith: .tournamentActionFailed)
     }
 
+    func correct(id: String, matchID: String, _ correction: MatchCorrection) async throws -> TournamentDetail {
+        let request = APIRequest<TournamentDetail>.put(AppConfig.API.Paths.matchCorrection(id: id, matchID: matchID),
+                                                       body: MatchCorrectionPayload(correction))
+        return try await send(request, failingWith: .tournamentActionFailed)
+    }
+
     func schedule(id: String, matchID: String, _ schedule: MatchSchedule) async throws -> TournamentMatch {
         let request = APIRequest<TournamentMatch>.put(AppConfig.API.Paths.matchSchedule(id: id, matchID: matchID),
                                                       body: MatchSchedulePayload(schedule: schedule))
@@ -94,6 +119,37 @@ final class RemoteTournamentRepository: TournamentRepository {
 
     func cancel(id: String) async throws -> TournamentDetail {
         try await send(.post(AppConfig.API.Paths.tournamentCancel(id: id)), failingWith: .tournamentActionFailed)
+    }
+
+    func leaveRoom(id: String, userID: String) async throws {
+        try await writeRoom(.delete(AppConfig.API.Paths.tournamentRoomMember(id: id, userID: userID)), absentAs: .notInChat)
+    }
+
+    /// The same route as a player's own leave; who is named decides what a missing place means.
+    func removeFromRoom(id: String, userID: String) async throws {
+        let path = AppConfig.API.Paths.tournamentRoomMember(id: id, userID: userID)
+        try await writeRoom(.delete(path), absentAs: .personNotInChat)
+    }
+
+    func rejoinRoom(id: String, userID: String) async throws {
+        try await writeRoom(.post(AppConfig.API.Paths.tournamentRoomMember(id: id, userID: userID)), absentAs: .notInChat)
+    }
+
+    /// Whole, never paged: a room holds no more people than its bracket. Read row by row like every list.
+    func roomRemovals(id: String) async throws -> [RoomRemoval] {
+        let request = APIRequest<Page<RoomRemoval>>.get(AppConfig.API.Paths.tournamentRoomRemovals(id: id))
+        return try await send(request, failingWith: .tournamentsUnavailable).items
+    }
+
+    /// `FORBIDDEN` on this route is the removal itself, which is not the organiser's to take back; the other
+    /// routes' reading of it (the registration window) would send the organiser to an entry that is not theirs.
+    func allowBackIntoRoom(id: String, userID: String) async throws {
+        let path = AppConfig.API.Paths.tournamentRoomRemoval(id: id, userID: userID)
+        do {
+            try await writeRoom(.delete(path), absentAs: .personNotInChat)
+        } catch AppError.tournamentRoom(.followsEntry) {
+            throw AppError.tournamentRoom(.removalNotOrganizers)
+        }
     }
 }
 
@@ -105,6 +161,26 @@ private extension RemoteTournamentRepository {
             return try await client.send(request, failingWith: fallback)
         } catch AppError.membershipLimitReached {
             throw AppError.tournamentMembershipLimit
+        }
+    }
+
+    /// The backend refuses a team's management by anyone but its captain and the organiser under the code a
+    /// group uses for a role; on these routes it is the team's rule, said in its own words.
+    func managingTeam<Response>(_ write: () async throws -> Response) async throws -> Response {
+        do {
+            return try await write()
+        } catch AppError.insufficientRole {
+            throw AppError.tournamentRemoval(.notTheirTeam)
+        }
+    }
+
+    /// The room's routes answer `204` and refuse under the codes a group uses; on them each is the room's own
+    /// rule, said of the tournament's chat. `absent` is what `NOT_A_MEMBER` says of whoever the route named.
+    func writeRoom(_ request: APIRequest<NoContent>, absentAs absent: TournamentRoomFailure) async throws {
+        do {
+            _ = try await send(request, failingWith: .tournamentActionFailed)
+        } catch let error as AppError {
+            throw error.restatedForRoom(absentAs: absent)
         }
     }
 
@@ -125,5 +201,18 @@ private extension RemoteTournamentRepository {
     private static func scopeItems(for scope: TournamentScope) -> [URLQueryItem] {
         guard let name = scope.wireName else { return [] }
         return [URLQueryItem(name: AppConfig.API.Query.scope, value: name)]
+    }
+}
+
+private extension AppError {
+    /// A group's refusal as the room of a tournament past registration means it; anything else stays what it is.
+    func restatedForRoom(absentAs absent: TournamentRoomFailure) -> AppError {
+        switch self {
+        case .bannedFromGroup: .tournamentRoom(.removedFromChat)
+        case .notAMember: .tournamentRoom(absent)
+        case .insufficientRole: .tournamentRoom(.followsEntry)
+        case .ownerCannotLeave: .tournamentRoom(.organizerStays)
+        default: self
+        }
     }
 }

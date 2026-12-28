@@ -12,8 +12,16 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     /// caller, and every change is kept as the next one (Home, Chats and the event form draw it on their first frame).
     /// No default value: with one, the seeding in `init` would count as a change and write the snapshot back.
     private(set) var groups: [SportGroup] {
-        didSet { saveSnapshot() }
+        didSet { if writesSnapshotAtOnce { saveSnapshot() } }
     }
+    /// False only while a chat line moves a room (`noteMessage`), whose snapshot waits for the lines to pause.
+    @ObservationIgnored private var writesSnapshotAtOnce = true
+    @ObservationIgnored private var pendingSnapshot: Task<Void, Never>?
+    /// Rooms an answer stopped listing while the list held them. The answer says what Mine lists (a game's room
+    /// past the backend's window drops out, an index may lag behind a join), not that the caller left: only
+    /// `remove(id:)` says that. They have no row, no dot and no subscription; the one reader is a room open beside
+    /// the list, which stays open (`heldRoom(id:)`).
+    private(set) var unlisted: [SportGroup] = []
     /// Counts the loads that answered. The unread set follows this, not `groups`: a local `add` or `replace` carries
     /// membership flags read before the rooms were, and would bring a read room's dot back; a snapshot is no load either.
     private(set) var loadVersion = 0
@@ -28,6 +36,10 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     var changesVersion: Int { changes.version }
     private let logger: any Logging
     private let snapshots: any ListSnapshotStore
+    private let sleep: Sleep
+    /// Told of a group the caller is no longer in, as Mine held it: what goes with a membership (a private group's
+    /// games, the caller's place in a game) is other stores' to drop. Handed over by the root.
+    @ObservationIgnored var onLeft: ((SportGroup) -> Void)?
 
     init(repository: any GroupRepository,
          identity: any IdentityProvider,
@@ -35,7 +47,9 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
          errorCenter: ErrorCenter,
          logger: any Logging,
          now: @escaping () -> Date = { .now },
-         snapshots: any ListSnapshotStore = NoOpListSnapshotStore()) {
+         snapshots: any ListSnapshotStore = NoOpListSnapshotStore(),
+         sleep: @escaping Sleep = systemSleep) {
+        self.sleep = sleep
         self.repository = repository
         self.identity = identity
         self.changes = changes
@@ -55,10 +69,23 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     }
 
     /// Mine is the caller's, so the snapshot is kept under the caller it shows to; a guest has none, so the clearing
-    /// of a signed-out run writes nothing.
+    /// of a signed-out run writes nothing. A write that was waiting for the lines to pause is made by this one.
     private func saveSnapshot() {
+        pendingSnapshot?.cancel()
+        pendingSnapshot = nil
         guard let userID = identity.currentUserID else { return }
         snapshots.save(groups, for: Self.snapshotKey(for: userID))
+    }
+
+    /// The snapshot of a room a chat line moved: written once no further line has come for
+    /// `AppConfig.Lists.snapshotQuiet`, or by the next change that is not a line, whichever is first.
+    private func saveSnapshotOnceQuiet() {
+        pendingSnapshot?.cancel()
+        pendingSnapshot = Task { [weak self, sleep] in
+            do { try await sleep(AppConfig.Lists.snapshotQuiet) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.saveSnapshot()
+        }
     }
 
     private static func snapshotKey(for userID: String?) -> ListSnapshotKey {
@@ -131,6 +158,8 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
             let kept = next[index].keepingLaterLastMessage(of: stored)
             if kept != next[index] { Self.place(kept, in: &next) }
         }
+        let listed = Set(loaded.map(\.id))
+        unlisted = (unlisted + groups).filter { !listed.contains($0.id) }
         groups = next
         loadVersion += 1
         logger.info(.groups, "Loaded \(groups.count) groups")
@@ -142,6 +171,7 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     func add(_ group: SportGroup) {
         var next = groups
         Self.place(group, in: &next)
+        unlisted.removeAll { $0.id == group.id }
         groups = next
         recordChange("Group \(group.id) added to Mine")
     }
@@ -169,12 +199,16 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     }
 
     /// A message landed in a room: a later one than the room knows moves it to where Mine's order puts it, at the top
-    /// for the newest line. Nothing else learns of it, since only the order changed.
+    /// for the newest line. Nothing else learns of it, since only the order changed, and the snapshot follows once
+    /// the lines pause: a busy chat brings many a second.
     func noteMessage(_ message: ChatMessage, in groupID: String) {
         guard let moved = groups.first(where: { $0.id == groupID })?.noting(message) else { return }
         var next = groups
         Self.place(moved, in: &next)
+        writesSnapshotAtOnce = false
         groups = next
+        writesSnapshotAtOnce = true
+        saveSnapshotOnceQuiet()
         logger.debug(.groups, "Group \(groupID) moved by message \(message.id)")
     }
 
@@ -185,9 +219,21 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
         groups.insert(group, at: groups.firstIndex { SportGroup.mineOrder(group, $0) } ?? groups.endIndex)
     }
 
+    /// Every room the caller is in as far as this device knows: what Mine lists, then what an answer stopped
+    /// listing. For a screen that already shows a room, never for a list.
+    var heldRooms: [SportGroup] { groups + unlisted }
+
+    /// The room under `id` among them; `nil` once the caller is out of it.
+    func heldRoom(id: String) -> SportGroup? {
+        heldRooms.first { $0.id == id }
+    }
+
     func remove(id: String) {
+        let left = groups.first { $0.id == id }
         groups.removeAll { $0.id == id }
+        unlisted.removeAll { $0.id == id }
         recordChange("Group \(id) removed from Mine")
+        if let left { onLeft?(left) }
     }
 
     func sessionDidEnd() {
@@ -204,6 +250,7 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
 
     private func clear() {
         groups = []
+        unlisted = []
         startedFromSnapshot = false
         loader.reset()
     }

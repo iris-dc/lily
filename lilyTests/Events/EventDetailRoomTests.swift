@@ -104,6 +104,52 @@ struct EventDetailRoomTests {
         #expect(!harness.groups.groups.contains { $0.id == "e" }, "the room left Chats with the participation")
     }
 
+    /// A join that landed behind a lost answer is refused as "already joined" on the next tap. The popup stands,
+    /// and the room still follows the game into Mine: Chats must not wait for Mine's next reload to list it.
+    @Test func aJoinRefusedAsAlreadyInStillPlacesTheRoom() async {
+        let stale = SportEvent.fixture(id: "e", capacity: 4, participants: 1, startsAt: upcoming)
+        let harness = EventDetailHarness(event: stale)
+        harness.repository.result = .success([stale.updatingParticipation(count: 2, isJoined: true)])
+        harness.repository.participationError = AppError.alreadyJoined
+        harness.groupRepository.result = .success([room])
+
+        await harness.viewModel.join()
+
+        #expect(harness.viewModel.event.participates)
+        #expect(harness.errorCenter.current?.error == .alreadyJoined, "the refusal is still told")
+        #expect(harness.groupRepository.fetchedGroupIDs == ["e"])
+        #expect(harness.groups.groups.map(\.id) == ["e"])
+    }
+
+    /// The mirror: a leave that landed behind a lost answer is refused as "not a participant", and the room
+    /// leaves Chats all the same.
+    @Test func aLeaveRefusedAsAlreadyOutStillDropsTheRoom() async {
+        let stale = SportEvent.fixture(id: "e", capacity: 4, participants: 2, startsAt: upcoming, isJoined: true)
+        let harness = EventDetailHarness(event: stale)
+        harness.groups.add(room)
+        harness.repository.result = .success([stale.updatingParticipation(count: 1, isJoined: false)])
+        harness.repository.participationError = AppError.notAParticipant
+        harness.groupRepository.result = .success([room])
+
+        await harness.viewModel.leave()
+
+        #expect(!harness.viewModel.event.participates)
+        #expect(harness.errorCenter.current?.error == .notAParticipant)
+        #expect(!harness.groups.groups.contains { $0.id == "e" })
+    }
+
+    /// A refusal that changes nothing about the caller's place (the host cannot leave) moves no room.
+    @Test func aRefusalThatLeavesTheCallerInKeepsTheRoom() async {
+        let hosted = SportEvent.fixture(id: "e", startsAt: upcoming, hostUserId: TestFixtures.user.id, isJoined: true)
+        let harness = EventDetailHarness(event: hosted)
+        harness.groups.add(room)
+        harness.repository.participationError = AppError.hostCannotLeave
+
+        await harness.viewModel.leave()
+
+        #expect(harness.groups.groups.map(\.id) == ["e"] && harness.groupRepository.requestedScopes.isEmpty)
+    }
+
     /// Opening a chat is a read: a room Mine already holds is not replaced (a stale fetch could regress its last
     /// message) and no change is recorded (Discover must not re-search for a mere open).
     @Test func openChatLeavesAHeldRoomUntouchedAndRecordsNoChange() async {
@@ -127,7 +173,7 @@ struct EventDetailRoomTests {
         harness.groupRepository.result = .success([room])
         harness.groupRepository.holdsFetches = true
         async let join: Void = harness.viewModel.join()
-        while harness.groupRepository.fetchedGroupIDs.isEmpty { await Task.yield() }
+        await settle(until: { !harness.groupRepository.fetchedGroupIDs.isEmpty })
 
         await harness.viewModel.leave()
         harness.groupRepository.releaseFetches()
@@ -146,7 +192,7 @@ struct EventDetailRoomTests {
         harness.groupRepository.result = .success([room])
         harness.groupRepository.holdsRequests = true
         async let leave: Void = harness.viewModel.leave()
-        while !harness.groupRepository.requestedScopes.contains(.mine) { await Task.yield() }
+        await settle(until: { harness.groupRepository.requestedScopes.contains(.mine) })
 
         harness.viewModel.accept(.fixture(id: "e", capacity: 4, participants: 2, startsAt: upcoming, isJoined: true))
         harness.groupRepository.releaseRequests()

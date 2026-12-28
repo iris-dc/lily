@@ -24,6 +24,11 @@ event detail knows. All five are main-actor isolated by the target's default.
 - `WelcomeOffering` (`lily/Features/Premium/Interfaces/WelcomeOffering.swift:WelcomeOffering`): `var isDue: Bool {
   get }`; `func dropIfMember()`.
 
+- **2026-12-25** (LF-03). `SubscriptionBillingReading: AnyObject` with `billing: SubscriptionBilling { get }`,
+  `readBilling() async`, `manage() async throws`
+  (`lily/Features/Premium/Interfaces/SubscriptionBillingReading.swift:SubscriptionBillingReading`); met by
+  `PremiumStore`.
+
 ## Invariants
 
 - `claim` is idempotent: the same transaction again answers the same state.

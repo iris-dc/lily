@@ -44,10 +44,6 @@ nonisolated extension ErrorMessageMapper {
             ErrorMessage(title: localized("Person not found"), body: localized("This account is no longer available."))
         case .accountSuspended:
             accountSuspendedMessage
-        case .termsRequired:
-            // A tolerant decode of a refusal laurel retired (2026-11-08): agreement is by use, nothing to accept.
-            ErrorMessage(title: localized("The terms of use changed"),
-                         body: localized("Please try again in a moment."))
         case .feedbackFailed:
             ErrorMessage(title: localized("Couldn't send your message"), body: localized("Please try again in a moment."))
         default:
@@ -77,8 +73,9 @@ nonisolated extension ErrorMessageMapper {
         case .groupActionFailed:
             ErrorMessage(title: localized("Couldn't update the group"), body: localized("Please try again in a moment."))
         case .contentRejected:
-            ErrorMessage(title: localized("Please rephrase"),
-                         body: localized("That text contains words or links we don't allow."))
+            // Says the two rules that are left; no text is judged by its words.
+            ErrorMessage(title: localized("That can't be used here"),
+                         body: localized("Names and descriptions can't contain links, and a few names are reserved for iskra."))
         default:
             inviteMessage(for: error)
         }

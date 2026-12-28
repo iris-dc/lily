@@ -3,14 +3,19 @@ import Foundation
 /// `AuthService` over the Cognito user pool. Amplify holds the tokens; this keeps the signed-in user (id and email) in
 /// the `SessionStore` so a relaunch starts signed in, with no round trip before the first frame. What the pool's
 /// refusals mean on each call is in `CognitoClientError+AppError.swift`; the ending of earlier sessions a password
-/// reset owes, and its repeats, in `CognitoAuthService+OwedSignOut.swift`.
-final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryReporter {
-    /// Fired by the first token fetch the pool refuses as expired, once until a token comes back.
+/// reset owes, and its repeats, in `CognitoAuthService+OwedSignOut.swift`; the token read and the report of a
+/// session that lost its token in `CognitoAuthService+Token.swift`.
+final class CognitoAuthService: AuthService, SessionExpiryReporter {
+    /// Fired by the first token read that finds the session gone (the pool holds none, or refuses to refresh it)
+    /// and by a refreshed token the backend refused, once until a token comes back.
     var onSessionExpired: () -> Void = {}
-    private var hasReportedExpiry = false
-    /// Internal, with the store, the logger and the clock, for the owed sign-out's file.
+    /// Internal for the token's file, which sets it with each report and clears it with each token.
+    var hasReportedExpiry = false
+    /// Internal, with the store, the logger and the clock, for the owed sign-out's file and the token's.
     let client: any CognitoClient
     let store: any SessionStore
+    /// Whether this install has run before: a pool session found by one that has not is the last install's.
+    let install: any InstallRecord
     private let languageCode: () -> String
     let logger: any Logging
     let now: () -> Date
@@ -18,21 +23,31 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
     /// `languageCode` is the app's language at the time of a sign-up, resend or reset, for the pool's mail.
     init(client: any CognitoClient,
          store: any SessionStore,
+         install: any InstallRecord,
          languageCode: @escaping () -> String,
          logger: any Logging,
          now: @escaping () -> Date = Date.init) {
         self.client = client
         self.store = store
+        self.install = install
         self.languageCode = languageCode
         self.logger = logger
         self.now = now
     }
 
+    /// Whether the install is a fresh one is judged before the pool is asked, from what the device held when
+    /// the app started: a choice made while the pool answers (a guest's, a sign-in) is this install's own. The
+    /// run is noted only once the pool has answered and a session left by an earlier install is marked for its
+    /// end, so a launch cut short before that judges again.
     func restoreSession() async throws -> AuthSession? {
+        let isFreshInstall = install.isFirstRun && store.load() == nil
         guard try await mapped({ try await client.isSignedIn() }) else {
             dropStoreLeftWithoutAPoolSession()
+            install.noteRun()
             return nil
         }
+        if isFreshInstall { markSessionOfAnEarlierInstall() }
+        install.noteRun()
         if await endsLeftoverPoolSession() { return nil }
         guard await refreshTokenIsAlive() else { return nil }
         switch store.load() {
@@ -130,32 +145,6 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
         if store.load() == .signingOut { store.clear() }
     }
 
-    /// Never throws: the request goes out bare. A refresh token the pool refuses is reported once through
-    /// `onSessionExpired`; every other failure leaves the backend's 401 to refuse the call.
-    func accessToken() async -> String? {
-        await token("access token") { try await client.accessToken() }
-    }
-
-    func freshAccessToken() async -> String? {
-        await token("fresh access token") { try await client.freshAccessToken() }
-    }
-
-    /// A token that comes back arms the report again, so a second expiry later in the same process is reported too.
-    private func token(_ kind: String, _ fetch: () async throws -> String?) async -> String? {
-        do {
-            let token = try await fetch()
-            hasReportedExpiry = false
-            return token
-        } catch {
-            logger.warning(.auth, "No \(kind): \(error)")
-            if case CognitoClientError.sessionExpired = error, !hasReportedExpiry {
-                hasReportedExpiry = true
-                onSessionExpired()
-            }
-            return nil
-        }
-    }
-
     /// No pool session: a cached user is stale and a pending sign-out is complete, so both go; a guest choice stands.
     private func dropStoreLeftWithoutAPoolSession() {
         switch store.load() {
@@ -168,6 +157,16 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
         case .guest, nil:
             break
         }
+    }
+
+    /// The keychain outlives the app, so a pool session met by an install that has never run is the last
+    /// install's, and whoever removed the app believes they left. It is ended as a sign-out the pool was never
+    /// told of, through the marker: a pool that cannot be reached now is asked again at the next launch, and
+    /// nobody is signed in meanwhile. A choice stored while the pool was asked stands.
+    private func markSessionOfAnEarlierInstall() {
+        guard store.load() == nil else { return }
+        logger.info(.auth, "Ending a pool session an earlier install left in the keychain: a fresh install starts signed out")
+        store.save(.signingOut)
     }
 
     /// A sign-out marker or a guest choice next to a pool session means a sign-out never reached Amplify's keychain, or
@@ -243,7 +242,7 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
             let failure = reading(error)
             // An unnamed failure says nothing about why; these two lines are what does. A refused parameter that
             // the call reads as an account confirmed already is an answer, not a failure.
-            if case .other(let description) = error { logger.warning(.auth, "Cognito call failed: \(description)") }
+            if case .other(let kind) = error { logger.warning(.auth, "Cognito call failed: \(kind)") }
             if error == .invalidParameter, failure != .recovery(.alreadyConfirmed) {
                 logger.warning(.auth, "Cognito call failed: the pool refused a parameter")
             }

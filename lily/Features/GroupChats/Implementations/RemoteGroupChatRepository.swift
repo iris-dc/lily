@@ -4,7 +4,8 @@ import Foundation
 /// wire, so three of the group table's codes are restated here in a chat's words: an id someone else owns is the
 /// chat's creation failure, a chat that cannot take the people (an add, a join by link) is `groupChatFull`, and a
 /// `FORBIDDEN` (a rename or a link reset by someone who is not the owner, a room that is no chat) is the route's own
-/// failure rather than a line about admins.
+/// failure rather than a line about admins. `USER_NOT_FOUND` (a create or an add naming somebody the caller shares
+/// nothing with any more, or an account that is gone) is the person out of reach.
 final class RemoteGroupChatRepository: GroupChatRepository {
     private let client: any APIClient
 
@@ -75,7 +76,7 @@ nonisolated extension AppError {
         switch self {
         case .groupCreationFailed, .insufficientRole: fallback
         case .groupFull: .groupChatFull
-        default: self
+        default: asInviteRefusal
         }
     }
 }

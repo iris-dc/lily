@@ -5,9 +5,9 @@ nonisolated extension AppConfig {
     /// `media` block, so a photo that passes here is never refused for its size), and how the device keeps what it
     /// has shown. A stored photo's address never changes its content, so the caches key by address.
     enum Media {
-        static let jpegQuality = 0.85
-        /// A small copy over its cap is encoded again at this quality.
-        static let thumbnailFallbackJPEGQuality = 0.6
+        /// A photo is encoded as the chat's pictures are: one quality, and one for a small copy over its cap.
+        static let jpegQuality = Chat.Attachments.imageJPEGQuality
+        static let thumbnailFallbackJPEGQuality = Chat.Attachments.thumbnailFallbackJPEGQuality
         /// A profile photo is a square: its side, its small copy's side, and Laurel's `avatar-max-bytes` and
         /// `avatar-thumbnail-max-bytes`.
         static let avatarDimension = 1024
@@ -23,7 +23,7 @@ nonisolated extension AppConfig {
         /// Photos a coach may hold; Laurel's `coach-photos-max`.
         static let coachPhotosMax = 10
         /// The files a prepared photo waits in until it is uploaded: its extension, and the small copy's suffix.
-        static let fileExtension = "jpg"
+        static let fileExtension = Chat.Attachments.preparedFileExtension
         static let thumbnailFileSuffix = "_t"
         /// The side a picked picture is decoded at for the page it is framed on.
         static let cropPreviewDimension = 2048
@@ -46,19 +46,24 @@ nonisolated extension AppConfig {
         /// How long one upload may take (a coach's photo may be five megabytes on a slow uplink), and how long
         /// no byte may move before it is given up: its page stands locked meanwhile.
         static let uploadTimeout: TimeInterval = 120
-        static let uploadStallTimeout: TimeInterval = 30
+        static let uploadStallTimeout = Chat.Attachments.uploadStallTimeout
         /// How long one download may take.
         static let downloadTimeout: TimeInterval = 30
+        /// What a photo's host answers for an address that holds nothing (any more): the photo was changed or
+        /// removed, and asking again earns the same.
+        static let finalRefusalStatuses: Set<Int> = [403, 404, 410]
+        /// How long such an address is left alone before it is asked for again.
+        static let refusedAddressPause: TimeInterval = 10 * .minute
         /// A decode is asked for at the pixels the view shows, rounded up to one of these sides, so one photo is
         /// decoded for a handful of sizes and not for every row height.
         static let decodeSides = [96, 192, 320, 512, 1024, 2048]
         /// The mock's photo addresses; `MockPhotoFetcher` answers them from the mock store.
-        static let mockURLScheme = "mock"
+        static let mockURLScheme = Chat.Attachments.mockURLScheme
         static let mockURLHost = "photos"
-        /// The mock uploader spreads its progress over this long, in `mockUploadSteps` steps.
-        static let mockUploadDelay: Duration = .milliseconds(600)
-        static let mockUploadSteps = 4
-        static let mockUploadTicketTTL: TimeInterval = 900
+        /// The mock uploader keeps the pace and the ticket's life of the chat's mock uploader.
+        static let mockUploadDelay = Chat.Attachments.mockUploadDelay
+        static let mockUploadSteps = Chat.Attachments.mockUploadSteps
+        static let mockUploadTicketTTL = Chat.Attachments.mockUploadTicketTTL
         /// One in this many of the mock world's people has no photo, so the initials are seen beside the photos.
         static let mockPortraitGap = 3
     }

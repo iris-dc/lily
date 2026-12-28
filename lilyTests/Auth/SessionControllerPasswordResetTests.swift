@@ -117,6 +117,7 @@ struct SessionControllerPasswordResetTests {
         await settle(until: { harness.auth.isHolding })
         request.cancel()
         harness.auth.releaseRequests()
+        await harness.theRequestsEnd()
 
         #expect(await request.value == false)
         #expect(harness.errorCenter.current == nil)

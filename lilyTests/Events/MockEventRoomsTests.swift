@@ -38,6 +38,46 @@ struct MockEventRoomsTests {
         #expect(groups.groups.first { $0.id == "mock-event-4" }?.lastMessageId == nil, "the silent rooms start empty")
     }
 
+    /// Like the backend's Mine: a game's room is listed until the game is thirty days over. The room of an older
+    /// game is no longer among the caller's rooms, yet it still answers by id, which is how its chat opens from
+    /// the game.
+    @Test func theRoomOfAGameLongOverLeavesMineAndStillAnswersById() async throws {
+        let clock = DateClock(now)
+        let groups = MockGroupRepository(identity: identity, logger: logger) { clock.now }
+        let events = MockEventRepository(now: now, clock: { clock.now }, identity: identity, logger: logger)
+        events.rooms = groups
+        let monthOld = "mock-event-past-2", lastWeek = "mock-event-past-1"
+
+        let atLaunch = try await groups.groups(in: .mine, cursor: nil, near: nil).items.map(\.id)
+        #expect(atLaunch.contains(monthOld) && atLaunch.contains(lastWeek), "thirty days to the second is still listed")
+
+        clock.advance(by: .hour)
+        let later = try await groups.groups(in: .mine, cursor: nil, near: nil).items.map(\.id)
+        #expect(!later.contains(monthOld) && later.contains(lastWeek))
+        let room = try await groups.group(id: monthOld)
+        #expect(room.isMember && room.isEventRoom, "read by id, the caller's room as before")
+    }
+
+    /// A game made here keeps its room on Chats while it is ahead and for thirty days after; an edit that moves
+    /// the start moves that day with it.
+    @Test func aCreatedGamesRoomFollowsItsStart() async throws {
+        let clock = DateClock(now)
+        let groups = MockGroupRepository(identity: identity, logger: logger) { clock.now }
+        let events = MockEventRepository(now: now, clock: { clock.now }, identity: identity, logger: logger)
+        events.rooms = groups
+        var draft = EventDraft.fixture(now: now, clientId: "made-here")
+        draft.startsAt = now.addingTimeInterval(.day)
+        let game = try await events.create(draft)
+        var moved = EventDraft(editing: game)
+        moved.startsAt = now.addingTimeInterval(3 * .day)
+        _ = try await events.update(id: game.id, moved)
+
+        clock.advance(by: 32 * .day)
+        #expect(try await groups.groups(in: .mine, cursor: nil, near: nil).items.contains { $0.id == game.id })
+        clock.advance(by: 2 * .day)
+        #expect(try await !groups.groups(in: .mine, cursor: nil, near: nil).items.contains { $0.id == game.id })
+    }
+
     /// The roster behind an event's room: the host as owner, then the deterministic participant names.
     @Test func theRosterNamesTheHostFirst() {
         let roster = MockGroupFixtures.roster(for: MockEventFixtures.sunsetEventID, now: now)

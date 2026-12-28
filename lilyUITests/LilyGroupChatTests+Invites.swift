@@ -15,10 +15,8 @@ extension LilyGroupChatTests {
     /// Launches again as if the link had opened the app: with the session the last launch left, or fresh with `extra`.
     @MainActor
     private func relaunch(opening link: String, keepingSession: Bool, extra: [String] = []) {
-        app.terminate()
         let arguments = Self.launchArguments.filter { !keepingSession || $0 != "-reset-session" }
-        app.launchArguments = arguments + extra + ["-open-url", link]
-        app.launch()
+        relaunch(withArguments: arguments + extra + ["-open-url", link])
     }
 
     /// Signs in, so the session is stored, and launches again with the link.

@@ -39,6 +39,7 @@ struct TournamentCarousel: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let viewModel = dependencies.makeTournamentListViewModel(scope: .upcoming)
@@ -49,3 +50,4 @@ struct TournamentCarousel: View {
     }
     .task { await viewModel.loadIfStale() }
 }
+#endif
