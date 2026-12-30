@@ -7,7 +7,7 @@ Source: `scripts/`
 Four standalone scripts and the unittests of two of them, with no package manifest. `ci.sh` (bash) is the one entry point for local runs and GitHub
 Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into ten
 shards that CI runs from archived build-for-testing products, an unsigned Release build for the simulator platform
-(`release-build`, inside `all` and CI's first job, so a `#if DEBUG`-only symbol used from release code fails the gate
+(`release-build`, inside `all` and a CI job of its own, so a `#if DEBUG`-only symbol used from release code fails the gate
 instead of an archive) and the Release archive for a device
 (`release-archive`). Every xcodebuild run logs under `build/results/`, and a test stage fails unless the log proves a
 test ran. `l10n-check.py` (Python, read-only) validates the two string

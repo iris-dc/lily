@@ -25,12 +25,14 @@ concurrency:
 # each UI job restores them and runs its shard through the .xctestrun without rebuilding (scripts/ci.sh ui-shard).
 # Lint fails when a UI test class is in no shard or the matrix below misses a shard, so neither can slip past CI. The
 # build job hands the Xcode it selected to the UI jobs as a job output (DEVELOPER_DIR), so every shard runs the
-# products under the Xcode that built them.
+# products under the Xcode that built them. The Release build is a job of its own beside the build job: the two in
+# one job outgrew its limit, and nothing downstream waits for it.
 jobs:
   build-and-unit:
     name: Lint, build for testing, unit tests
     runs-on: macos-26
-    timeout-minutes: 45
+    # About 30 minutes on the runner; the margin is for a constrained one, as for the UI jobs.
+    timeout-minutes: 60
     outputs:
       developer_dir: ${{ steps.xcode.outputs.developer_dir }}
     steps:
@@ -38,12 +40,7 @@ jobs:
 
       - name: Select newest Xcode 26
         id: xcode
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-          echo "developer_dir=$XCODE/Contents/Developer" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/select-xcode
 
       # ci.sh lints --strict with opt_in_rules, so a release turning a rule on by default would fail the gate with no
       # code change (redundant_sendable in 0.58.0 did); the zip is checked against the SHA-256 recorded when the
@@ -57,10 +54,6 @@ jobs:
 
       - name: Lint, build for testing, unit tests
         run: ./scripts/ci.sh build-and-unit
-
-      # Release paths must compile too: a `#if DEBUG`-only symbol used from release code fails here, not in an archive.
-      - name: Release build
-        run: ./scripts/ci.sh release-build
 
       - name: Archive the build products for the UI shards
         run: ./scripts/ci.sh archive-products
@@ -81,6 +74,29 @@ jobs:
           path: |
             build/results/*.xcresult
             build/results/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Release paths must compile too: a `#if DEBUG`-only symbol used from release code fails here, not in an archive.
+  release-build:
+    name: Release build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select newest Xcode 26
+        uses: ./.github/actions/select-xcode
+
+      - name: Release build
+        run: ./scripts/ci.sh release-build
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-release
+          path: build/results/*.log
           retention-days: 7
           if-no-files-found: ignore
 

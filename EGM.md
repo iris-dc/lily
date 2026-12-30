@@ -38,8 +38,9 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
    '- Features: Landing, SignIn, Shell -> Events, Create, Groups, GroupChats, Chat, Inbox, People, Tournaments,
                 Coaches, Profile, Interests, Feedback, Premium   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
  scripts/ci.sh: lint, build, unit, release-build, ui, ui-ipad, all, build-and-unit, archive-products,
-                restore-products, ui-shard N|ipad, release-archive N   (GitHub Actions: build-and-unit,
-                release-build, archive-products, then restore-products and ui-shard in every shard job)
+                restore-products, ui-shard N|ipad, release-archive N   (GitHub Actions: build-and-unit and
+                archive-products in one job, release-build in a job beside it, then restore-products and
+                ui-shard in every shard job)
 ```
 
 ## Subdirectories & System Boundaries

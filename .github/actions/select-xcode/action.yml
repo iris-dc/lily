@@ -1,0 +1,19 @@
+name: Select the newest Xcode 26
+description: Selects the newest Xcode 26 on the runner and reports its developer directory.
+
+outputs:
+  developer_dir:
+    description: The developer directory of the Xcode that was selected.
+    value: ${{ steps.select.outputs.developer_dir }}
+
+runs:
+  using: composite
+  steps:
+    - id: select
+      shell: bash
+      run: |
+        XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+        echo "Using $XCODE"
+        sudo xcode-select -s "$XCODE"
+        xcodebuild -version
+        echo "developer_dir=$XCODE/Contents/Developer" >> "$GITHUB_OUTPUT"
