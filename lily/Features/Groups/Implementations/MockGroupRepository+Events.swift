@@ -20,16 +20,19 @@ extension MockGroupRepository {
     }
 
     /// The room follows the event: its name and size after an edit, its count and epoch after every join and leave;
-    /// the caller's membership and the chat's bookkeeping stay as they were.
+    /// the caller's membership and the chat's bookkeeping stay as they were. A room the caller was taken out of
+    /// while the roster kept them counts one fewer than the game.
     func syncEventRoom(for event: SportEvent) {
         guard let index = groups.firstIndex(where: { $0.id == event.id }) else { return }
         if gameStarts[event.id] != nil { gameStarts[event.id] = event.startsAt }
         let stored = groups[index]
-        groups[index] = MockEventFixtures.room(for: event,
-                                               membership: stored.membership,
-                                               lastMessageId: stored.lastMessageId,
-                                               lastMessageAt: stored.lastMessageAt,
-                                               createdAt: stored.createdAt)
+        let room = MockEventFixtures.room(for: event,
+                                          membership: stored.membership,
+                                          lastMessageId: stored.lastMessageId,
+                                          lastMessageAt: stored.lastMessageAt,
+                                          createdAt: stored.createdAt)
+        let rowsGone = roomsLeftOnRoster.contains(event.id) ? 1 : 0
+        groups[index] = room.updatingMembership(stored.membership, memberCount: room.memberCount - rowsGone)
     }
 
     /// The caller joined the event: a member of its room, with the count and epoch the event now carries.
@@ -42,13 +45,30 @@ extension MockGroupRepository {
     }
 
     /// The caller left the event: their membership goes, and the room takes the event's bumped epoch, so the realtime
-    /// channel rotates like the backend's.
+    /// channel rotates like the backend's. The roster no longer names them, so the room counts what the game does.
     func leaveEventRoom(for event: SportEvent) {
         if let room = find(event.id), room.isMember {
             store(room.updatingMembership(nil, memberCount: room.memberCount))
             logger.info(.groups, "Left room \(event.id) (event leave)")
         }
+        roomsLeftOnRoster.remove(event.id)
         syncEventRoom(for: event)
+    }
+
+    /// Whether the caller holds a row in the event's room: a departure moves the room only when it takes one.
+    func holdsRow(inEventRoom id: String) -> Bool {
+        find(id)?.isMember == true
+    }
+
+    /// The caller is out of the private group a begun game belongs to, as the backend's departure pass settles
+    /// its room: the game keeps its roster, which is history, and their row in the room goes, a host's included,
+    /// so the room counts one member fewer than the game has players and takes the epoch the event moved to.
+    func leaveBegunEventRoom(for event: SportEvent) {
+        guard let room = find(event.id), room.isMember else { return }
+        store(room.updatingMembership(nil, memberCount: room.memberCount))
+        roomsLeftOnRoster.insert(event.id)
+        syncEventRoom(for: event)
+        logger.info(.groups, "Left room \(event.id) (its begun game's group was left)")
     }
 
     /// Like the backend's Mine: the room of a game long over is not listed any more. It still answers by id, so

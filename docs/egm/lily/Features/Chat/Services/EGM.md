@@ -104,7 +104,8 @@ The read marker of one room: the badge hears at once, the backend at a pace. Bui
 ### `RoomMessageSender`
 
 The one `RoomMessageSending`: sends a message into a room for a screen that has no transcript of it, by the rules a
-chat on screen sends by. Built per use by `lily/App/AppDependencies+Sessions.swift:makeRoomMessageSender`.
+chat on screen sends by. Built per use by `lily/App/AppDependencies+Sessions.swift:makeRoomMessageSender`, with
+the `IdentityProvider` that says who sends (the first argument after the repository).
 
 - `send(_:to:)`: `.sent`, `.failed` with the reported error, or `.dropped` for a cancellation
   [`lily/Features/Chat/Services/RoomMessageSender.swift:RoomMessageSender.send(_:to:)`].
@@ -287,8 +288,10 @@ side of a booking the caller reads one of its rows from, for the tap that opens 
   anything is reported: `loadNewest` for a room the cache lacks, else `catchUp(reviewing: false)`
   [`lily/Features/Chat/Services/RoomMessageSender.swift:RoomMessageSender.read(_:)`;
   `lily/Core/Networking/LostAnswer.swift:LostAnswer`].
-- A message in the read room under the draft's `clientMessageID` is the one this send stored: the outcome is `.sent`
-  and nothing is reported [`lily/Features/Chat/Services/RoomMessageSender.swift:RoomMessageSender.landed(_:in:what:despite:)`].
+- The sender's own message in the read room under the draft's `clientMessageID` is the one this send stored: the
+  outcome is `.sent` and nothing is reported. Another member's row under the same id is theirs (a client id is
+  deduplicated per sender) and settles nothing: the failure stands and is reported
+  [`lily/Features/Chat/Services/RoomMessageSender.swift:RoomMessageSender.landed(_:from:in:what:despite:)`].
 - Every failure that stands reaches `ErrorCenter`; one with `endsRoomAccess` drops the room everywhere first
   (`removeGroupLocally`) [`lily/Features/Chat/Services/RoomMessageSender.swift:RoomMessageSender.report(_:in:)`].
 - A refusal a room expects (`isChatRefusal`) logs at warning, any other failure at error
@@ -386,7 +389,11 @@ Unit tests (`lilyTests/`):
   the reads, following, named deletes, polls, warm-ups and one read of a room at a time.
 - `Chat/ChatHistoryClearerTests.swift`, `Concurrency/ReleaseAfterCancelTests.swift`: clearing a chat.
 - `Chat/ReadMarkerFlusherTests.swift`, `Chat/ChatViewModelReadMarkerTests.swift`: the read marker.
-- `Chat/RoomMessageSenderTests.swift`, `Chat/RoomMessageSenderReadMarkerTests.swift`: sending without a transcript.
+- `Chat/RoomMessageSenderTests.swift`, `Chat/RoomMessageSenderReadMarkerTests.swift`: sending without a transcript
+  (another member's row under the draft's id settles nothing:
+  `anotherMembersRowUnderTheDraftsIDIsNotThisSendsMessage`).
+- `Chat/AttachmentHandOverTests.swift`: the loader and the disk cache, shut by a session's last word, are open
+  for the session that follows, over a real `SessionController`.
 - `Navigation/AwaitedAnswerCallerTests.swift`, `Events/EventDetailRoomTests.swift`,
   `Tournaments/TournamentDetailRoomTests.swift`: the room opener, through the detail view models that call it.
 - `Chat/MessageLinkOpenerTests.swift`, `Navigation/LinkHostsRoutingTests.swift`: links in messages.

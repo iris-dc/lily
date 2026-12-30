@@ -47,6 +47,7 @@ extension AppDependencies {
     func makeGroupChatInviteLinkViewModel(for chat: SportGroup) -> GroupChatInviteLinkViewModel {
         GroupChatInviteLinkViewModel(chat: chat,
                                      repository: groupChatRepository,
+                                     links: groups.heldInviteLinks,
                                      pasteboard: groups.pasteboard,
                                      errorCenter: errorCenter,
                                      logger: logger)

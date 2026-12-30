@@ -77,6 +77,10 @@ Each extends `AppBranding` or one of its nested enums with one feature's copy.
   technical logs); "Deleting your account" has four, the fourth saying what a deletion does to coaching and to
   a Premium subscription (`lily/Config/AppBranding+PrivacyDetails.swift:storage`,
   `lily/Config/AppBranding+PrivacyDetails.swift:deletion`).
+- Both documents say who reads a chat, in the served pages' words: a moderator can, to keep the service safe, to
+  help with a problem the person asks about or to meet a legal duty; each such read is on the audit log with the
+  moderator and the reason; a chat message cannot be reported and no moderator removes one
+  (`lily/Config/AppBranding+PrivacyDetails.swift:storage`, `lily/Config/AppBranding+Terms.swift:moderation`).
 - The languages are en, ru, es, fr, uk, pl and pt; every key has a value in each.
 
 ## Side Effects
@@ -93,7 +97,8 @@ None beyond `localized(_:)` reading the string catalog in the app's current lang
   `lilyTests/Localization/LocalizedCatalogTests.swift`, `lilyTests/Localization/PackPluralCatalogTests.swift` and
   `lilyTests/Localization/SessionAwaitedCatalogTests.swift` (catalog values and plurals in every language),
   `lilyTests/Profile/PrivacyConfigTests.swift`, `lilyTests/Profile/TermsConfigTests.swift` and
-  `lilyTests/Profile/SettingsConfigTests.swift` (the legal texts' and Settings' keys resolve),
+  `lilyTests/Profile/SettingsConfigTests.swift` (the legal texts' and Settings' keys resolve; the two documents'
+  sentences on a moderator's read of a chat are pinned whole),
   `lilyTests/Errors/ErrorPopupDelayTests.swift` (every message in every language).
 - `./scripts/ci.sh ui`: `lilyUITests/LilyLanguageTests.swift` (a language picked on Profile relabels the app at
   once). A native read of a new string in each language is a person's.

@@ -41,7 +41,8 @@ nonisolated enum ChatTimeline {
     static func rows(_ input: Input) -> [ChatRow] {
         let visible = input.messages.filter { isShown($0, input) }
         // A catch-up may hold the stored message before the send's answer confirms the bubble: one row, not two.
-        let landed = Set(visible.compactMap(\.clientMessageId))
+        // The caller's own alone: a client id is its sender's, and another member's row may carry the same one.
+        let landed = Set(visible.filter { $0.isSent(by: input.currentUserID) }.compactMap(\.clientMessageId))
         let unsent = input.pending.filter { !landed.contains($0.clientMessageID) }
         let names = Dictionary(input.members.map { ($0.userId, $0.displayName) }, uniquingKeysWith: { first, _ in first })
         let photos = Dictionary(input.members.compactMap { member in member.avatar.map { (member.userId, $0) } },

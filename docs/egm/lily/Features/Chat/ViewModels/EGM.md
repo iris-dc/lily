@@ -112,9 +112,11 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   `ChatViewModel.stopUploadingAgain(_:)` [`lily/Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift:ChatViewModel.stopUploadingAgain`].
 
 - **2026-12-24, the last polish.** `ChatViewModel.sleep: Sleep` (the init's `sleep`); `var landedBubbleIDs: [String]`;
-  `func retireLandedBubbles() async`
+  `func retireLandedBubbles() async`; `func landedMessage(for clientMessageID: String) -> ChatMessage?` (internal
+  for the send's file)
   [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.sleep`,
-  `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
+  `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`,
+  `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.landedMessage`].
 - Since 2026-12-26: `ChatViewModel.isInBackground`, `isOnScreen`, `sceneDidBecomeActive()`
   [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel`].
 
@@ -164,7 +166,9 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   `clientMessageID`, requires `hasFailed` and no cooldown.
 - `[ChatViewModel+Send.swift:ChatViewModel.perform]` Writes repeat one `TRY_AGAIN` through
   `LostRace.attemptTwice(delay: tryAgainDelay)` (send, pins, vote). An unknown outcome (`.network`,
-  `.messageSendFailed`) catches up before the bubble is marked failed; a 429 sets `cooldownUntil` from `retryAfter`
+  `.messageSendFailed`) catches up before the bubble is marked failed, and only the caller's own row under the
+  bubble's client id (`landedMessage(for:)`) settles it: another member's row under that id is theirs, since a
+  client id is deduplicated per sender; a 429 sets `cooldownUntil` from `retryAfter`
   or `AppConfig.Chat.rateLimitCooldownFallback`; `.replyTargetNotFound` drops the quote from the failed bubble.
 - `[ChatViewModel+Send.swift:ChatViewModel.delete]` The tombstone is written first; a failure restores the message
   unless the backend answered `.messageNotFound`.
@@ -347,7 +351,8 @@ caller who had gone back, and onto the stack for whoever signed in next when the
 - Run: `./scripts/ci.sh unit` (from the repository root). The matching suites live under `lilyTests/Chat`: the
   sixteen `ChatViewModel*Tests` files, `AttachmentComposerModelTests` and `AttachmentComposerModelKindTests`; what
   the transcript waits for is pinned in `ChatViewModelLifecycleTests` (`aCachedRoomThatHoldsNothingIsNotAwaited`,
-  `theHistoryIsAwaitedUntilALoadBringsItIn`). The
+  `theHistoryIsAwaitedUntilALoadBringsItIn`); that only the caller's own row under a bubble's client id
+  settles a send whose answer was lost is in `ChatRowIdentityTests`. The
   resume is pinned under `lilyTests/GroupChats/GroupChatRoomTests`
   (`aCoveredChatWhoseRoomWasEndedClosesOnTheWayBackWithoutARequest`, `aCoveredChatAdoptsWhatItsInfoScreenChanged`,
   `aCoveredChatKeepsItsOwnCountWhenMineOnlyMovedWithAMessage`).

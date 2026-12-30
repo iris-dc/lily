@@ -63,6 +63,8 @@ extension LilyGroupChatTests {
         XCTAssertTrue(reset.waitForExistence(timeout: 5), "the owner may reset the link")
         reset.tap()
         XCTAssertTrue(labelled("Reset the invite link?").waitForExistence(timeout: 5))
+        let whatEnds = "Every link to this chat stops working."
+        XCTAssertTrue(app.alerts.firstMatch.staticTexts[whatEnds].exists, "the question says a reset ends every link")
         confirm("Reset link")
         XCTAssertTrue(waitUntil(link, holds: "label != %@", first, timeout: 10), "the reset shows another link")
         XCTAssertTrue(link.label.hasPrefix(Self.linkPrefix))
@@ -74,7 +76,9 @@ extension LilyGroupChatTests {
         app.navigationBars.buttons.firstMatch.tap()
         openRoom(MockIDs.fridayPadelRow, titled: "Friday padel")
         openInfo()
-        XCTAssertEqual(openInviteLinkSheet().label, Self.fridayPadelLink, "a member reads the chat's link")
+        let asked = openInviteLinkSheet().label
+        XCTAssertTrue(asked.hasPrefix(Self.linkPrefix) && asked.count == Self.linkPrefix.count + 22, "a member reads a link")
+        XCTAssertNotEqual(asked, Self.fridayPadelLink, "one made for this ask, never a link somebody else was answered")
         XCTAssertTrue(app.buttons["invite-link-copy"].exists)
         XCTAssertFalse(app.buttons["invite-link-reset"].exists, "resetting is the owner's")
     }

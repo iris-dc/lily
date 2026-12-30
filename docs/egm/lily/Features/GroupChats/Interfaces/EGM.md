@@ -5,8 +5,9 @@ Source: `lily/Features/GroupChats/Interfaces/`
 ## Overview
 
 The group chats boundary: `GroupChatRepository` names what only a chat has, creating one, listing the people the
-caller may pick, adding people, renaming, and (2026-12-02) the chat's invite link: reading it, resetting it,
-previewing what a link leads to and joining by one. Reading a chat, leaving it, removing a member and deleting it go through
+caller may pick, adding people, renaming, and (2026-12-02) the chat's invite links: asking for one, resetting
+them, previewing what a link leads to and joining by one. `InviteLinkKeeping` is where the link a session was
+answered is kept in memory, since the backend answers a new one at every ask. Reading a chat, leaving it, removing a member and deleting it go through
 `GroupRepository` ([Groups Interfaces](../../Groups/Interfaces/EGM.md)), since a chat is a group on the wire. The
 sheet view models depend on this protocol; the remote and mock types live in
 [Implementations](../Implementations/EGM.md), the values in [Models](../Models/EGM.md).
@@ -25,15 +26,30 @@ sheet view models depend on this protocol; the remote and mock types live in
   - `func add(userIDs: [String], to chatID: String) async throws -> SportGroup`: puts people into a chat the caller
     is in; ids already in it are skipped, so a repeat answers the same chat (doc comment).
   - `func rename(id: String, to name: String) async throws -> SportGroup`: owner only (doc comment).
-  - `func inviteLink(chatID: String) async throws -> URL` (2026-12-02): the chat's one invite link, made the first
-    time a member asks; whoever holds it may join while the chat has room, so it is never logged (doc comment).
-  - `func resetInviteLink(chatID: String) async throws -> URL` (2026-12-02): owner only; the old link stops working
-    with this answer, which is the new one (doc comment).
+  - `func inviteLink(chatID: String) async throws -> URL`: a new invite link of the chat, made by this ask. The
+    backend keeps no link it could answer again (it stores digests only), so two asks are answered two links
+    and both join. A chat holds `AppConfig.InviteLinks.maxLivePerChat` (20) at a time; one more ends the
+    asker's own oldest, else the chat's oldest. Whoever holds a link may join while the chat has room, so it is
+    never logged (doc comment). The route has an allowance of its own: over it the call throws
+    `AppError.rateLimited`; a race for the chat's links is `AppError.tryAgain`.
+  - `func resetInviteLink(chatID: String) async throws -> URL`: owner only; every link of the chat stops
+    working with this answer, which is the only one that joins from then on. An answer that was lost is
+    settled by resetting again, never by asking for a link (doc comment).
   - `func previewInvite(token: String) async throws -> GroupChatInvitePreview` (2026-12-02): what the holder of a
-    link sees before joining; a link that was reset or whose chat is gone throws `AppError.inviteLinkNotFound`.
+    link sees before joining; a link that was reset or dropped, or whose chat is gone, throws
+    `AppError.inviteLinkNotFound`.
   - `func join(token: String) async throws -> SportGroup` (2026-12-02): puts the caller into the link's chat as a
     member; one already in it gets the chat as it is, so a repeat is no error; throws `AppError.inviteLinkNotFound`
     for a dead link and `AppError.groupChatFull` when there is no room.
+- `protocol InviteLinkKeeping: AnyObject`
+  `[lily/Features/GroupChats/Interfaces/InviteLinkKeeping.swift:InviteLinkKeeping]` (main-actor isolated by the
+  target's default): `link(of chatID: String) -> URL?`, `keep(_ link: URL, of chatID: String)`,
+  `forget(chatID: String)`, `owesReset(of chatID: String) -> Bool`, `noteResetOwed(of chatID: String)`,
+  `settleReset(of chatID: String)`. One link a chat, in memory alone: a link lets its holder into the chat and
+  is written nowhere. A reset the person asked for that went unanswered is owed: `noteResetOwed` holds no link
+  for the chat, and the debt ends with a link that is kept (`keep`) or with the backend's word that the person
+  resets nothing there (`settleReset`). Its conformer is `InviteLinkMemory`
+  ([Implementations](../Implementations/EGM.md)).
 
 ## Invariants
 

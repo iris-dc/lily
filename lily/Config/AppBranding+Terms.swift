@@ -42,12 +42,12 @@ nonisolated extension AppBranding {
             Section(title: localized("Reporting and moderation"), paragraphs: [
                 Paragraph(body: localized("""
                     Every group and profile can be reported from within the app, and you can block any \
-                    user so their messages no longer reach you. A chat message cannot be reported, and no \
-                    moderator reads or removes one: a message is removed by its author or by an admin of its \
-                    chat. Reports are reviewed and acted on within 24 hours; a moderator may delete groups, \
-                    events, tournaments and reviews, remove photos, remove or ban members, and suspend \
-                    accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as \
-                    the privacy policy describes.
+                    user so their messages no longer reach you. A chat message cannot be reported, and a \
+                    moderator may read a chat for safety, support or legal reasons and never removes a message: a \
+                    message is removed by its author or by an admin of its chat. Reports are reviewed and acted on \
+                    within 24 hours; a moderator may delete groups, events, tournaments and reviews, remove photos, \
+                    remove or ban members, and suspend accounts. Moderator actions, and event and account \
+                    deletions, are recorded in an audit log, as the privacy policy describes.
                     """))
             ])
         }

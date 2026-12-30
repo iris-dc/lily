@@ -32,19 +32,63 @@ struct MockGroupChatInviteLinkTests {
         return try await chats.create(GroupChatDraft(name: "Sunday five", memberIDs: people))
     }
 
-    /// The fixture chats hold fixed tokens; a chat made in the run gets one the first time a member asks, and the
-    /// same one after that. Every link is one the app opens.
-    @Test func aChatHasOneLinkMadeTheFirstTimeItIsAskedFor() async throws {
-        let fixtureToken = try token(of: try await chats.inviteLink(chatID: friday))
-        #expect(fixtureToken == MockGroupChatFixtures.fridayPadelToken)
+    /// Every ask is answered a link of its own, one the app opens, and each of them joins. No answer is the link
+    /// a fixture chat started with, which goes on joining beside them.
+    @Test func everyAskMakesALinkOfItsOwnAndEachOfThemJoins() async throws {
+        let fixtureToken = MockGroupChatFixtures.fridayPadelToken
+        let asked = try token(of: try await chats.inviteLink(chatID: friday))
+        #expect(asked != fixtureToken && GroupChatInviteLink.isToken(asked))
         let own = try await ownChat()
 
         let first = try await chats.inviteLink(chatID: own.id)
         let again = try await chats.inviteLink(chatID: own.id)
 
-        #expect(first == again && first.absoluteString.hasPrefix("https://iskra.red/join#"))
-        let issued = try token(of: first)
-        #expect(issued != fixtureToken && GroupChatInviteLink.isToken(issued))
+        #expect(first != again && first.absoluteString.hasPrefix("https://iskra.red/join#"))
+        for token in [try token(of: first), try token(of: again)] {
+            #expect(try await chats.previewInvite(token: token).chatId == own.id)
+        }
+        for token in [asked, fixtureToken] {
+            #expect(try await chats.join(token: token).id == friday)
+        }
+        #expect(!logger.entries.contains { $0.message.contains(asked) || $0.message.contains(fixtureToken) })
+    }
+
+    /// A chat holds as many live links as the backend lets it. One more ends the asker's own oldest, so nobody
+    /// ends another member's links by asking; the fixture's link, its owner's, joins all along.
+    @Test func oneLinkMoreThanAChatHoldsEndsTheAskersOwnOldest() async throws {
+        let cap = AppConfig.InviteLinks.maxLivePerChat
+        var mine: [String] = []
+        for _ in 0..<(cap - 1) { mine.append(try token(of: try await chats.inviteLink(chatID: friday))) }
+        #expect(Set(mine).count == cap - 1 && chats.inviteLinks[friday]?.count == cap)
+
+        let oneMore = try token(of: try await chats.inviteLink(chatID: friday))
+
+        #expect(chats.inviteLinks[friday]?.count == cap)
+        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.previewInvite(token: mine[0]) }
+        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.join(token: mine[0]) }
+        for token in mine.dropFirst() + [oneMore, MockGroupChatFixtures.fridayPadelToken] {
+            #expect(try await chats.previewInvite(token: token).chatId == friday)
+        }
+    }
+
+    /// An asker who holds none of a chat's links ends the chat's oldest; with one of their own among them, the
+    /// next ask over the cap ends that one and leaves everybody else's.
+    @Test func anAskerWhoHoldsNoneEndsTheChatsOldest() async throws {
+        let cap = AppConfig.InviteLinks.maxLivePerChat
+        let noor = MockGroupFixtures.memberID(for: "Noor")
+        let others = (1..<cap).map { MockInviteLink(token: "MockNoorsInviteLink\(100 + $0)", askedBy: noor) }
+        chats.inviteLinks[friday]?.append(contentsOf: others)
+
+        let first = try token(of: try await chats.inviteLink(chatID: friday))
+
+        let oldest = MockGroupChatFixtures.fridayPadelToken
+        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.previewInvite(token: oldest) }
+        #expect(chats.inviteLinks[friday]?.map(\.token) == others.map(\.token) + [first])
+
+        let second = try token(of: try await chats.inviteLink(chatID: friday))
+
+        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.previewInvite(token: first) }
+        #expect(chats.inviteLinks[friday]?.map(\.token) == others.map(\.token) + [second])
     }
 
     @Test func theLinkIsItsMembersAlone() async throws {
@@ -57,20 +101,45 @@ struct MockGroupChatInviteLinkTests {
         await #expect(throws: AppError.sessionExpired) { try await chats.join(token: runnersToken) }
     }
 
-    /// Only the owner resets; the old link is dead from that answer on, for the preview and the join alike.
-    @Test func aResetIssuesANewLinkAndEndsTheOldOne() async throws {
+    /// A list over the cap gives up the asker's own first, oldest first, and the chat's oldest only for what
+    /// those do not cover: the backend's rule for a list a lowered cap left too long.
+    @Test func aListOverTheCapGivesUpTheAskersOwnFirst() async throws {
+        let cap = AppConfig.InviteLinks.maxLivePerChat
+        let noor = MockGroupFixtures.memberID(for: "Noor")
+        var listed = (0..<(cap + 2)).map { MockInviteLink(token: "MockNoorsInviteLink\(100 + $0)", askedBy: noor) }
+        listed[7] = MockInviteLink(token: "MockCallersInviteLink7", askedBy: TestFixtures.user.id)
+        listed[cap + 1] = MockInviteLink(token: "MockCallersInviteLink9", askedBy: TestFixtures.user.id)
+        chats.inviteLinks[friday] = listed
+
+        let asked = try token(of: try await chats.inviteLink(chatID: friday))
+
+        let kept = listed.enumerated().filter { ![0, 7, cap + 1].contains($0.offset) }.map(\.element.token)
+        #expect(chats.inviteLinks[friday]?.map(\.token) == kept + [asked] && kept.count == cap - 1)
+    }
+
+    /// Only the owner resets; every link of the chat, whoever asked for it, is dead from that answer on, for
+    /// the preview and the join alike, and the answer is the only one that joins until somebody asks again.
+    @Test func aResetEndsEveryLinkAndAnswersTheOnlyOneThatJoins() async throws {
         await #expect(throws: AppError.inviteLinkUnavailable) { try await chats.resetInviteLink(chatID: friday) }
         let own = try await ownChat()
-        let old = try token(of: try await chats.inviteLink(chatID: own.id))
+        let martas = MockInviteLink(token: "MockMartasInviteLink01", askedBy: MockGroupFixtures.memberID(for: "Marta"))
+        chats.inviteLinks[own.id, default: []].append(martas)
+        #expect(try await chats.previewInvite(token: martas.token).chatId == own.id, "a member's link joins")
+        let old = [try token(of: try await chats.inviteLink(chatID: own.id)),
+                   try token(of: try await chats.inviteLink(chatID: own.id)),
+                   martas.token]
 
         let fresh = try token(of: try await chats.resetInviteLink(chatID: own.id))
 
-        let held = try token(of: try await chats.inviteLink(chatID: own.id))
-        #expect(fresh != old && GroupChatInviteLink.isToken(fresh) && held == fresh)
-        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.previewInvite(token: old) }
-        await #expect(throws: AppError.inviteLinkNotFound) { try await chats.join(token: old) }
+        #expect(!old.contains(fresh) && GroupChatInviteLink.isToken(fresh) && chats.inviteLinks[own.id]?.count == 1)
+        for token in old {
+            await #expect(throws: AppError.inviteLinkNotFound) { try await chats.previewInvite(token: token) }
+            await #expect(throws: AppError.inviteLinkNotFound) { try await chats.join(token: token) }
+        }
         let preview = try await chats.previewInvite(token: fresh)
         #expect(preview.chatId == own.id && preview.isMember)
+        let asked = try token(of: try await chats.inviteLink(chatID: own.id))
+        #expect(asked != fresh && chats.inviteLinks[own.id]?.map(\.token) == [fresh, asked], "an ask after it is one more")
     }
 
     /// The preview names the chat and its size, nobody in it; Mine does not list a chat the caller is not in.

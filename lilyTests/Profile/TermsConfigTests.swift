@@ -45,6 +45,15 @@ struct TermsConfigTests {
         }
     }
 
+    /// A moderator's read of a chat is said in the served page's words, beside who removes a message.
+    @Test func theTermsSayWhenAModeratorReadsAChat() throws {
+        let moderation = try #require(Terms.moderation.paragraphs.first).body
+        #expect(moderation.contains("""
+            A chat message cannot be reported, and a moderator may read a chat for safety, support or legal \
+            reasons and never removes a message: a message is removed by its author or by an admin of its chat.
+            """))
+    }
+
     /// Every key the screen shows, in English (the keys themselves): each section's texts.
     private static var copyTexts: [String] {
         Terms.sections.flatMap { section in

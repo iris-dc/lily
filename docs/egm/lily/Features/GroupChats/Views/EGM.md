@@ -155,7 +155,8 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   `viewModel.accept` alone `[lily/Features/GroupChats/Views/GroupChatInfoView.swift:accept]`.
 - No file branches on `LayoutMode`.
 - `GroupChatInviteLinkSheet` is a `lilyFormSheet(errorCenter:lockedWhile:)` (popup mounted, swipe locked while a
-  reset runs) that loads the link in `.task`. Three states, crossing under `arrivalFade(on: viewModel.phase)`
+  reset runs) that calls `load()` in `.task`: a link the session holds is on the first frame (and gives way to
+  a new one when the backend says it joins no longer), else one is asked for. Three states, crossing under `arrivalFade(on: viewModel.phase)`
   (2026-12-10; `lily/Core/UI/Layout/ArrivalFade.swift`), so a reset swaps the link in place: a `LoadingSpace`
   filling the sheet until the link or a failure (invisible, "Loading" to VoiceOver; a `ProgressView` until then;
   the title and Done are all the sheet knows before the read, since the note and the actions stand under a card
@@ -176,8 +177,12 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
 - Done is `.disabled(viewModel.isResetting)`, like the swipe: while a reset is out the link on screen may be dead
   already `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:body]`.
 - Reset never runs directly: the text button sets `resetRequest`, and the reset runs from the destructive button of
-  the shared centered `.alert(item:)` titled `resetConfirmation` over `resetMessage`, with Cancel
-  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:body]`.
+  the shared centered `.alert(item:)` titled `resetConfirmation` over `resetMessage` ("Every link to this chat
+  stops working.", one short sentence so that the system's alert shows it whole at the largest type size), with
+  Cancel
+  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:body]`. The failed state's action calls
+  `viewModel.retry()`, which makes an owed reset or asks
+  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:content]`.
 - `JoinGroupChatSheet` is a `lilyFormSheet(errorCenter:lockedWhile:)` at `[.medium, .large]` (`[.large]` at the
   accessibility type sizes) that loads in `.task` and dismisses once `viewModel.joinedChat` is set. `.ready` draws
   the `DetailHeader` (the bubbles in the `.secondary` tint, the name, `preview.caption`, and `chatFull` as its status

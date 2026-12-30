@@ -64,4 +64,6 @@ nonisolated struct AuthFlight: Sendable {
     let id: UUID
     let request: AuthRequest
     let work: Task<any Sendable, Never>
+    /// Whether it was made behind a sign-out or an earlier request, whose end it waits for before it is sent.
+    let waitsItsTurn: Bool
 }

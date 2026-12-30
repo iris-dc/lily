@@ -11,10 +11,12 @@ extension SessionController {
     /// again. Past the step's deadline (`AppConfig.Auth.stepDeadline(for:)`) the slot is given back, the popup
     /// says the answer is taking long and the caller hears `busy`; the request stays out, and what it answers
     /// still counts (a sign-in signs in, a refusal is shown) unless the user leaves its step meanwhile
-    /// (`dropUnansweredAttempt()`, a different request). A caller that went away (a dismissed form, a step
-    /// that was switched) hears nothing and gives the slot back at once: its request's answer is dropped, and
-    /// the next request waits its turn behind it. An answer that lands in the deadline's own turn is the
-    /// caller's all the same.
+    /// (`dropUnansweredAttempt()`, a different request). Whatever the provider, a request that waits its turn
+    /// behind a sign-out or an earlier request is held to `AppConfig.Auth.stepDeadline` until it is sent: past
+    /// it the slot is given back the same way, and the request is never sent. A caller that went away (a
+    /// dismissed form, a step that was switched) hears nothing and gives the slot back at once: its request's
+    /// answer is dropped, and the next request waits its turn behind it. An answer that lands in the deadline's
+    /// own turn is the caller's all the same.
     func authenticating<Outcome: Sendable>(_ request: AuthRequest,
                                            busy: Outcome,
                                            _ attempt: @escaping () async -> Outcome) async -> Outcome {
@@ -27,7 +29,7 @@ extension SessionController {
         let flight = flightToJoin(for: request) ?? launch(request, busy: busy, attempt)
         let work = flight.work
         let answered = await withTaskCancellationHandler {
-            await answers(work, within: AppConfig.Auth.stepDeadline(for: request.provider))
+            await answers(flight)
         } onCancel: {
             work.cancel()
         }
@@ -46,6 +48,14 @@ extension SessionController {
         flight.work.cancel()
     }
 
+    /// A session is being ended: a request still out signs nobody in when it answers, whether or not a caller
+    /// waits for it, and one still waiting its turn is never sent.
+    func giveUpAttemptStillOut() {
+        guard let flight, !flight.work.isCancelled else { return }
+        logger.info(.auth, "The \(flight.request) request still out is given up: a session is ending")
+        flight.work.cancel()
+    }
+
     /// Whether the pool's answer still has someone to hear it: a caller waiting on the request, which was not
     /// dropped. For an attempt to ask of itself, from inside its run.
     var answerIsHeard: Bool {
@@ -59,9 +69,10 @@ extension SessionController {
         return flight
     }
 
-    /// Starts `request` behind whatever has not ended yet, so the pool is never asked two things at once. What
-    /// is still out is no longer what the user asked for: its answer is dropped. The new request is sent only
-    /// if nobody gave it up while it waited its turn.
+    /// Starts `request` behind whatever has not ended yet, a sign-out in flight included, so the pool is never
+    /// asked two things at once and nobody signs in while a session is being ended. What is still out is no
+    /// longer what the user asked for: its answer is dropped. The new request is sent only if nobody gave it
+    /// up while it waited its turn.
     private func launch<Outcome: Sendable>(_ request: AuthRequest,
                                            busy: Outcome,
                                            _ attempt: @escaping () async -> Outcome) -> AuthFlight {
@@ -70,6 +81,7 @@ extension SessionController {
         let id = UUID()
         let work = Task<any Sendable, Never> {
             _ = await earlier?.value
+            await self.signOutInFlightEnds()
             defer { self.endFlight(id) }
             guard !Task.isCancelled else {
                 self.logger.info(.auth, "The \(request) request was given up while it waited its turn: never sent")
@@ -78,7 +90,7 @@ extension SessionController {
             self.sentFlight = id
             return await attempt()
         }
-        let launched = AuthFlight(id: id, request: request, work: work)
+        let launched = AuthFlight(id: id, request: request, work: work, waitsItsTurn: earlier != nil || isSigningOut)
         flight = launched
         return launched
     }
@@ -94,10 +106,15 @@ extension SessionController {
         self.flight?.id != flight.id
     }
 
-    /// Whether `work` ended while its caller waited: within `deadline` (a step without one is waited for to
-    /// its end) and before the caller went away. The request hears no cancellation and goes on either way;
-    /// the wait for it must not, or a form that was closed would hold the slot until its deadline.
-    private func answers(_ work: Task<any Sendable, Never>, within deadline: Duration?) async -> Bool {
+    /// Whether `flight` ended while its caller waited: within its deadline and before the caller went away. A
+    /// step with a deadline of its own is held to it from the start. One without is waited for to its end once
+    /// it is sent, and held to the same deadline for its turn alone when it was made behind something. The
+    /// request hears no cancellation and goes on either way; the wait for it must not, or a form that was
+    /// closed would hold the slot until its deadline.
+    private func answers(_ flight: AuthFlight) async -> Bool {
+        let ownDeadline = AppConfig.Auth.stepDeadline(for: flight.request.provider)
+        let deadline = ownDeadline ?? (flight.waitsItsTurn ? AppConfig.Auth.stepDeadline : nil)
+        let work = flight.work
         let (outcomes, outcome) = AsyncStream.makeStream(of: Bool.self)
         let answer = Task {
             _ = await work.value
@@ -105,6 +122,7 @@ extension SessionController {
         }
         let timer = Task { [sleep] in
             guard let deadline, (try? await sleep(deadline)) != nil else { return }
+            guard ownDeadline != nil || self.sentFlight != flight.id else { return }
             outcome.yield(false)
         }
         defer {

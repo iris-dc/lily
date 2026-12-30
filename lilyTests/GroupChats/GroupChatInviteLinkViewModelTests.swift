@@ -2,18 +2,22 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The invite link sheet of a chat's info screen: the link read once, copied, and reset by the owner.
+/// The invite link sheet of a chat's info screen: a link asked for once a session, copied, and reset by the owner.
+/// Every ask makes a new link, so nothing here takes two answers for one link. What is kept for the session and
+/// how a reset whose answer was lost is settled are in `+Kept`.
 @MainActor
 struct GroupChatInviteLinkViewModelTests {
-    private let harness = GroupHarness()
-    private let chats = FakeGroupChatRepository()
+    let harness = GroupHarness()
+    let chats = FakeGroupChatRepository()
+    let links = InviteLinkMemory()
     private let sleep = HeldSleep()
-    private let first = FakeGroupChatRepository.link("first")
-    private let second = FakeGroupChatRepository.link("second")
+    let first = FakeGroupChatRepository.link("first")
+    let second = FakeGroupChatRepository.link("second")
 
-    private func makeViewModel(role: MemberRole = .owner) -> GroupChatInviteLinkViewModel {
-        GroupChatInviteLinkViewModel(chat: .groupChatFixture(id: "c", role: role),
+    func makeViewModel(role: MemberRole = .owner, chatID: String = "c") -> GroupChatInviteLinkViewModel {
+        GroupChatInviteLinkViewModel(chat: .groupChatFixture(id: chatID, role: role),
                                      repository: chats,
+                                     links: links,
                                      pasteboard: harness.pasteboard,
                                      errorCenter: harness.errorCenter,
                                      logger: harness.logger,
@@ -21,13 +25,13 @@ struct GroupChatInviteLinkViewModelTests {
                                      sleep: { [sleep] in try await sleep.sleep(for: $0) })
     }
 
-    private func loaded(role: MemberRole = .owner) async -> GroupChatInviteLinkViewModel {
+    func loaded(role: MemberRole = .owner) async -> GroupChatInviteLinkViewModel {
         let viewModel = makeViewModel(role: role)
         await viewModel.load()
         return viewModel
     }
 
-    @Test func theLinkIsReadOnceForTheChat() async {
+    @Test func theLinkIsAskedForOnceForTheChat() async {
         let viewModel = makeViewModel()
         #expect(viewModel.link == nil && !viewModel.loadFailed && !viewModel.isLoading)
 
@@ -51,8 +55,8 @@ struct GroupChatInviteLinkViewModelTests {
         #expect(chats.linkRequests.count == 1 && viewModel.link == first)
     }
 
-    /// The read makes the link when the chat has none, so a lost race is repeated once like any write.
-    @Test func aLostRaceOnTheReadIsRepeatedOnce() async {
+    /// The ask makes a link, so a lost race is repeated once like any write.
+    @Test func aLostRaceOnTheAskIsRepeatedOnce() async {
         chats.linkResults = [.failure(.tryAgain), .success(first)]
 
         let viewModel = await loaded()
@@ -115,7 +119,7 @@ struct GroupChatInviteLinkViewModelTests {
         await viewModel.reset()
 
         #expect(viewModel.link == second && chats.resetRequests == ["c"] && !viewModel.isResetting)
-        #expect(harness.presentedError == nil)
+        #expect(harness.presentedError == nil && links.link(of: "c") == second)
         let line = try #require(harness.logs(.info).last)
         #expect(line.contains("group chat c") && line.contains("reset"))
     }
@@ -141,7 +145,7 @@ struct GroupChatInviteLinkViewModelTests {
         #expect(chats.resetRequests.count == 1 && viewModel.link == second)
     }
 
-    /// A refusal says the old link stands: it stays on screen under the popup.
+    /// A refusal says the links stand: the one on screen stays under the popup, and nothing is asked again.
     @Test(arguments: [AppError.rateLimited(retryAfter: nil), .accountSuspended, .groupNotFound])
     func aRefusedResetReachesThePopupAndKeepsTheLink(error: AppError) async {
         let viewModel = await loaded()
@@ -149,32 +153,8 @@ struct GroupChatInviteLinkViewModelTests {
 
         await viewModel.reset()
 
-        #expect(viewModel.link == first && harness.presentedError == error && chats.linkRequests.count == 1)
-    }
-
-    /// The backend commits before it answers: the link is read back, and another one means the reset landed.
-    @Test(arguments: [AppError.network, .inviteLinkUnavailable])
-    func aLostAnswerWhoseResetLandedShowsTheNewLinkWithoutAPopup(error: AppError) async {
-        let viewModel = await loaded()
-        chats.resetResult = .failure(error)
-        chats.linkResults = [.success(second)]
-
-        await viewModel.reset()
-
-        #expect(viewModel.link == second && harness.presentedError == nil && chats.linkRequests.count == 2)
-        #expect(harness.logs(.info).contains { $0.contains("landed despite") })
-    }
-
-    @Test func aLostAnswerWhoseResetDidNotLandKeepsThePopupAndTheLink() async {
-        let viewModel = await loaded()
-        chats.resetResult = .failure(.network)
-
-        await viewModel.reset()
-        #expect(viewModel.link == first && harness.presentedError == .network && chats.linkRequests.count == 2)
-
-        chats.linkResults = [.failure(.network)]
-        await viewModel.reset()
-        #expect(viewModel.link == first, "a read-back that fails learns nothing and keeps what is shown")
+        #expect(viewModel.link == first && harness.presentedError == error && links.link(of: "c") == first)
+        #expect(chats.linkRequests.count == 1 && chats.resetRequests.count == 1)
     }
 
     /// Copy puts the whole link on the pasteboard and says so on the button until the timer runs out; a second copy

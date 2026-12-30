@@ -39,12 +39,15 @@ backend.
   `[lily/Features/GroupChats/Implementations/RemoteGroupChatRepository.swift:RemoteGroupChatRepository]`; the same
   four in `extension MockGroupChatRepository`
   `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:MockGroupChatRepository]` with
-  private `chat(holding:)`, `issueToken(for:)` and `link(carrying:)`. For that extension the mock's `groups`,
+  private `chat(holding:)`, `newToken()` and `link(carrying:)`. For that extension the mock's `groups`,
   `logger`, `restating(_:_:)`, `requireCaller()` (now `@discardableResult`) and `chat(_:)` are internal, and it
-  stores `var inviteTokens: [String: String]` (chat id to token), seeded from `MockGroupChatFixtures.inviteTokens`.
+  stores `var inviteLinks: [String: [MockInviteLink]]` (chat id to its live links, oldest first), seeded from
+  `MockGroupChatFixtures.inviteLinks`; `nonisolated struct MockInviteLink` (`token`, `askedBy`) stands beside
+  the fixtures.
 - `MockGroupChatFixtures` (2026-12-02): `morningRunnersID = "mock-chat-runners"`, `cityLeagueID =
   "mock-chat-league"`, `fridayPadelToken`, `morningRunnersToken`, `cityLeagueToken` (22 characters each),
-  `inviteTokens`, `inviteTokenBytes = 16`, `chats(now:) -> [SportGroup]` (the three fixture chats),
+  `inviteLinks` (each fixture chat's one starting link, as its owner asked for it), `inviteTokenBytes = 16`,
+  `chats(now:) -> [SportGroup]` (the three fixture chats),
   `roster(for:now:) -> [GroupMember]?`; private `Outsider` and `outsiders`
   `[lily/Features/GroupChats/Implementations/MockGroupChatFixtures.swift:MockGroupChatFixtures]`.
 
@@ -131,13 +134,18 @@ backend.
   `[lily/Features/GroupChats/Implementations/RemoteGroupChatRepository.swift:previewInvite]`,
   `[lily/Features/GroupChats/Implementations/RemoteGroupChatRepository.swift:join]`.
 - Mock invite links, by the backend's rules: `inviteLink` requires the caller and the read gate `chat(_:)` (an
-  outsider `.groupNotFound`, a room that is no chat the fallback) and answers the chat's token, issuing one the
-  first time; `resetInviteLink` adds the owner check (`.insufficientRole`, restated as `.inviteLinkUnavailable`) and
-  issues a new token, so the old one is dead from that answer on
+  outsider `.groupNotFound`, a room that is no chat the fallback), makes a new token at every ask and answers
+  it, never one it answered before. A chat's live links are kept oldest first with who asked for each
+  (`MockInviteLink`); at `AppConfig.InviteLinks.maxLivePerChat` (20) an ask makes room by ending the asker's
+  own links, oldest first, and the chat's oldest only for what the asker's own do not cover. `resetInviteLink` adds the owner check (`.insufficientRole`,
+  restated as `.inviteLinkUnavailable`), ends every link of the chat and answers the only one that joins from
+  then on. The mock keeps no allowance for the ask (the backend's is a `429`, which the remote repository
+  reads as `.rateLimited`)
   `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:inviteLink]`,
   `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:resetInviteLink]`.
 - Mock `chat(holding:)`: a token of another shape throws `.inviteLinkUnavailable` (the backend's 400); a well-formed
-  one that no live chat holds (unknown, reset, the chat deleted) throws `.inviteLinkNotFound`. `previewInvite`
+  one that no live chat holds (unknown, reset, dropped at the cap, the chat deleted) throws
+  `.inviteLinkNotFound`; a fixture chat's link and every link asked for since join alike while they are live. `previewInvite`
   answers the chat's id, name, count, size and whether the caller is in, and joins nothing. `join` answers a member
   the chat as it is, refuses a full chat with `.groupFull` (restated `.groupChatFull`), and otherwise stores the
   chat with `groups.membershipOnJoin(of:)` and one more member, so the roster gains the caller's row and Mine lists
@@ -146,7 +154,14 @@ backend.
   `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:join]`.
 - A token the mock issues is `MockGroupChatFixtures.inviteTokenBytes` (16) random bytes as base64url without
   padding (22 characters); every link is `GroupChatInviteLink.url(carrying:)`, so it parses back
-  `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:issueToken]`.
+  `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:newToken]`.
+- `final class InviteLinkMemory: InviteLinkKeeping, SessionObserver`
+  `[lily/Features/GroupChats/Implementations/InviteLinkMemory.swift:InviteLinkMemory]`: the links a session was
+  answered, by chat id, in a dictionary in memory and nowhere else, and beside them the ids of the chats whose
+  reset is owed. `sessionDidEnd()`,
+  `sessionDidSignIn(overShell:isNewAccount:)` and `sessionDidRestore()` each empty both, so no link answered to
+  one person is shown to the next, also where a guest signs in inside the app with no end between. One instance for the app's
+  lifetime (`GroupDependencies.heldInviteLinks`), among the root's session observers.
 - The outsider fixtures: "Morning runners" (`mock-chat-runners`, Aiko's, with Sam and Noor, 3 members, 12 days old)
   and "City league" (`mock-chat-league`, Dev's, 50 of 50, 40 days old) carry no membership, so Mine, Discover and
   the candidate pool never show them; `chats(now:)` shapes them through `chat(...)` and drops the caller's row
@@ -194,10 +209,10 @@ backend.
   body `GroupChatInviteTokenPayload { token }`, decoding `GroupChatInvitePreview` and `SportGroup`
   `[lily/Config/AppConfig+GroupChats.swift:AppConfig.API.Paths.groupChatInviteLink(id:)]`,
   `[lily/Config/AppConfig+GroupChats.swift:AppConfig.API.Paths.groupChatInvitePreview]`.
-- Mock invite links mutate `inviteTokens` and, on a join, the group mock through `groups.store(_:)`; they log under
-  `.groups` with chat and user ids and never a token: debug "Mock invite link of group chat <id> served" and "Mock
-  invite preview served for group chat <id>", info "Mock invite link of group chat <id> reset" and "Mock group chat
-  <id> joined by link by <user id>"
+- Mock invite links mutate `inviteLinks` and, on a join, the group mock through `groups.store(_:)`; they log under
+  `.groups` with chat and user ids and never a token: debug "Mock invite link of group chat <id> made for <user
+  id>: <n> live" and "Mock invite preview served for group chat <id>", info "Mock invite links of group chat <id>
+  reset" and "Mock group chat <id> joined by link by <user id>"
   `[lily/Features/GroupChats/Implementations/MockGroupChatRepository+InviteLinks.swift:MockGroupChatRepository]`.
 
 ## Verification
@@ -208,7 +223,10 @@ backend.
   `MockGroupChatRepositoryTests.createRefusesWhatTheBackendRefusesInItsOrder` and
   `theCapRefusesANewChatAndNeverARepeat`.
 - Invite links: `lilyTests/GroupChats/RemoteGroupChatInviteLinkTests.swift`, `MockGroupChatInviteLinkTests.swift`
-  (`aResetIssuesANewLinkAndEndsTheOldOne`, `joiningPutsTheCallerInOnce`, `aFullChatRefusesANewcomer`,
+  (`everyAskMakesALinkOfItsOwnAndEachOfThemJoins`, `oneLinkMoreThanAChatHoldsEndsTheAskersOwnOldest`,
+  `anAskerWhoHoldsNoneEndsTheChatsOldest`, `aListOverTheCapGivesUpTheAskersOwnFirst`,
+  `aResetEndsEveryLinkAndAnswersTheOnlyOneThatJoins`,
+  `joiningPutsTheCallerInOnce`, `aFullChatRefusesANewcomer`,
   `someoneWhoLeftComesBackByTheLink`, `theChatsTheCallerIsNotInStayOutOfSight`) and `InviteLinkSecrecyTests.swift`
   (the real `URLSessionAPIClient` over a stub backend: the token in the body alone, no log line with it).
 - **2026-12-13.** `lilyTests/GroupChats/RemoteGroupChatInviteLinkTests.swift`:

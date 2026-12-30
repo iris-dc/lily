@@ -13,6 +13,7 @@ struct RoomMessageSenderTests {
 
     init() {
         sender = RoomMessageSender(repository: harness.chat,
+                                   identity: harness.identity,
                                    cache: harness.cache,
                                    activity: harness.store,
                                    catchUp: harness.catchUp,
@@ -90,7 +91,7 @@ struct RoomMessageSenderTests {
         #expect(await sender.send(draft(), to: conversation).isSent)
 
         #expect(harness.chat.newestGroupIDs == ["c"] && harness.chat.sentDrafts.count == 1 && presentedError == nil)
-        #expect(harness.cache.room(for: "c")?.message(clientMessageID: "c-1")?.id == "m9")
+        #expect(harness.cache.room(for: "c")?.message(clientMessageID: "c-1", from: TestFixtures.user.id)?.id == "m9")
         #expect(harness.chatLogs(.info).mentioning("c-1", "landed despite").count == 1)
     }
 
@@ -115,6 +116,18 @@ struct RoomMessageSenderTests {
 
         #expect(harness.chat.newestGroupIDs == ["c"] && presentedError == .network)
         #expect(harness.chatLogs(.error).mentioning("Sending message c-1 in group c failed").count == 1)
+    }
+
+    /// A client id is deduplicated per sender, so the other side's row under the draft's id is theirs: it
+    /// settles nothing, and the send that never answered is reported.
+    @Test func anotherMembersRowUnderTheDraftsIDIsNotThisSendsMessage() async {
+        harness.chat.sendErrors = [AppError.network]
+        harness.chat.newestPages = [.fixture([.fixture(id: "m9", groupID: "c", senderUserID: "u-2", clientMessageID: "c-1")])]
+
+        #expect(await sender.send(draft(), to: conversation).isSent == false)
+
+        #expect(harness.chat.newestGroupIDs == ["c"] && presentedError == .network)
+        #expect(harness.chatLogs(.info).mentioning("landed despite").isEmpty)
     }
 
     /// A refusal is an answer: nothing is read back, the popup tells it, the line is a warning, as in a chat,

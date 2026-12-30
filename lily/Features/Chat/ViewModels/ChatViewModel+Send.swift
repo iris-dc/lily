@@ -159,7 +159,7 @@ extension ChatViewModel {
         } catch {
             logger.warning(.chat, "Catch-up after an unknown send outcome failed in group \(group.id): \(error)")
         }
-        guard let message = room.message(clientMessageID: clientMessageID) else { return false }
+        guard let message = landedMessage(for: clientMessageID) else { return false }
         await confirmPending(clientMessageID: clientMessageID, with: message)
         await readMarker.ownMessageStored(message.id, onScreen: isOnScreen)
         return true

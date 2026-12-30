@@ -53,13 +53,13 @@ nonisolated extension AccessibilityIdentifiers {
         "group-row-\(id)"
     }
 
-    /// A bubble whose message carries a client id: the caller's always (stable across the optimistic -> stored swap)
-    /// and, from the backend, every member's, since Laurel sends clientMessageId on every member message.
+    /// The caller's own bubble, unsent or stored, by its client id: stable across the optimistic -> stored swap.
     static func message(clientID: String) -> String {
         "message-client-\(clientID)"
     }
 
-    /// A bubble whose message carries no client id (the mock's other senders).
+    /// Anybody else's bubble, and one of the caller's own whose message carries no client id: a client id is its
+    /// sender's alone, so two members' bubbles may carry the same one.
     static func message(id: String) -> String {
         "message-\(id)"
     }

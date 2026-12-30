@@ -75,9 +75,9 @@ while its write is out.
 ### Links and codes
 
 - `lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`: a link to hand out: the link on a card, Share as
-  the call to action and Copy as its quiet sibling (`request`, `note`, `labels`, `identifiers`, `isCopied`,
-  `onCopy`); `lily/Core/UI/Components/LinkShareCard.swift:LinkShareLabels` and
-  `lily/Core/UI/Components/LinkShareCard.swift:LinkShareIdentifiers` are the sheet's words and names.
+  the call to action and Copy as its quiet sibling, one above the other at every size (`request`, `note`,
+  `labels`, `identifiers`, `isCopied`, `onCopy`); `lily/Core/UI/Components/LinkShareCard.swift:LinkShareLabels`
+  and `lily/Core/UI/Components/LinkShareCard.swift:LinkShareIdentifiers` are the sheet's words and names.
 - `lily/Core/UI/Components/QRCodeView.swift:QRCodeImage.make(encoding:)`: a QR code made on the device.
 - `lily/Core/UI/Components/QRCodeView.swift:QRCodeView`: the code on a light tile of its own (`image`, `label`).
 
@@ -172,6 +172,11 @@ while its write is out.
 
 - Share on the link card is a `ShareButton`; Copy says "Copied" in place while `isCopied` is true, so a copy
   raises no popup (`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`).
+- Neither label of the link card takes a second line or breaks inside a word: each is a
+  `DetailBarPrimaryLabel`, the glyph with the word while both fit the capsule, the word alone, then the glyph
+  alone where the capsule cannot hold the word (Russian at the largest type size on a 402 pt phone); both
+  buttons carry their word as the accessibility label in every form
+  (`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`).
 - A QR code is made by CoreImage on the device, at `AppConfig.QRCodes.correctionLevel` and
   `AppConfig.QRCodes.pixelsPerModule`; `nil` when the generator cannot hold the text
   (`lily/Core/UI/Components/QRCodeView.swift:QRCodeImage.make(encoding:)`).
@@ -209,7 +214,8 @@ while its write is out.
   `lilyTests/Errors/ErrorHandlingTests.swift` (which mount draws), `lilyTests/UI/AuroraGeometryTests.swift`,
   `lilyTests/UI/AuroraRevealTests.swift` and `lilyTests/UI/FilmGrainTests.swift` (the clocks the aurora follows),
   `lilyTests/UI/PullUpPanelDragTests.swift`, `lilyTests/Coaches/CoachShareViewModelTests.swift` (the QR code of a
-  share link), `lilyTests/Changes/ListStateTests.swift` (the state a segment fades on).
+  share link), `lilyTests/UI/LinkShareCardLabelTests.swift` (the link card's labels at the largest type size),
+  `lilyTests/Changes/ListStateTests.swift` (the state a segment fades on).
 - `./scripts/ci.sh ui`: `lilyUITests/LilyStateTests.swift` (the popup after a failed load),
   `lilyUITests/LilySmokeTests+Map.swift` and `lilyUITests/LilySmokeTests+MapPages.swift` (the panel and its pages),
   `lilyUITests/LilyCoachSetupTests+Share.swift` (the link card and the code), `lilyUITests/LilyEventEditTests.swift`

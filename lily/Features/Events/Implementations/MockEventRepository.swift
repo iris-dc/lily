@@ -137,10 +137,12 @@ final class MockEventRepository: EventRepository {
         let event = try find(eventId)
         guard !event.isHosted(by: identity.currentUserID) else { throw AppError.hostCannotLeave }
         guard event.participates else { throw AppError.notAParticipant }
-        // A leave bumps the epoch mirror, as the backend's room transaction does; the room follows it.
+        // A leave that takes the caller's row out of the room bumps the epoch mirror, as the backend's room
+        // transaction does, and the room follows it; one by somebody who holds no row there moves nothing.
+        let rowGoes = rooms.map { $0.holdsRow(inEventRoom: eventId) } ?? true
         let left = store(event.updatingParticipation(count: event.participantCount - 1,
                                                      isJoined: false,
-                                                     channelEpoch: event.channelEpoch + 1))
+                                                     channelEpoch: event.channelEpoch + (rowGoes ? 1 : 0)))
         rooms?.leaveEventRoom(for: left)
         return left
     }

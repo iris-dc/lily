@@ -216,8 +216,9 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
 ### The mock mirrors the backend: a send and a delete
 
 - A send is judged in this order: membership; a text starting with `mockFailingPrefix` fails as `.network` and is
-  never stored; a client id already stored answers the stored message to its sender and `.messageSendFailed` to
-  anyone else; a payload with no text, attachment or poll is `.messageSendFailed`; a poll in a direct conversation is
+  never stored; a client id the caller already stored a message under answers that message again, and one
+  another sender used is the caller's to use and stores a row of their own (a client id is deduplicated per
+  sender); a payload with no text, attachment or poll is `.messageSendFailed`; a poll in a direct conversation is
   `.pollsNotAllowed`; then the reply's target; then the attachments
   [`lily/Features/Chat/Implementations/MockChatRepository.swift:MockChatRepository.send(groupID:_:)`].
 - A reply's target must be a row above the caller's floor that is not deleted (`.replyTargetNotFound`); a system row
@@ -362,7 +363,8 @@ Unit tests (`lilyTests/Chat/` unless a folder is named):
   `ChatHistoryCacheActivityTests.swift`, `ChatHistoryCacheSessionTests.swift`.
 - Preparers: `ImagePreparerTests.swift`, `ImagePreparerPrivacyTests.swift`, `VideoPreparerTests.swift`,
   `FilePreparerTests.swift`, `MockMediaPreparerTests.swift`, `UnsentFilesTests.swift`.
-- The mock repository: `MockChatRepositoryTests.swift`, `MockChatRepositoryRoomTests.swift`,
+- The mock repository: `MockChatRepositoryTests.swift`, `MockChatRepositoryRoomTests.swift` (a client id per
+  sender: `aClientIDAnotherSenderUsedStoresTheCallersOwnRow`),
   `MockChatRepositoryCatchUpTests.swift`, `MockChatRepositoryReplyTests.swift`, `MockChatRepositoryPollTests.swift`,
   `MockChatRepositoryPinExpiryTests.swift`, `MockChatRepositoryAttachmentTests.swift`,
   `MockChatRepositoryUploadExpiryTests.swift`, `ChatViewModelOverMockTests.swift`.

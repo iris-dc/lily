@@ -111,9 +111,14 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
     var addResult: Result<SportGroup, AppError> = .success(.groupChatFixture(memberCount: 5))
     /// Answered instead of the fixture under the new name when set.
     var renameResult: Result<SportGroup, AppError>?
-    /// The link reads' answers, one per call, the last one repeated; a reset answers `resetResult`.
+    /// The asks' answers, one per call, the last one repeated; the resets' likewise.
     var linkResults: [Result<URL, AppError>] = [.success(FakeGroupChatRepository.link("first"))]
-    var resetResult: Result<URL, AppError> = .success(FakeGroupChatRepository.link("second"))
+    var resetResults: [Result<URL, AppError>] = [.success(FakeGroupChatRepository.link("second"))]
+    /// Every reset's answer from now on.
+    var resetResult: Result<URL, AppError> {
+        get { resetResults[0] }
+        set { resetResults = [newValue] }
+    }
     /// The previews' answers, one per call, the last one repeated.
     var previewResults: [Result<GroupChatInvitePreview, AppError>] = [.success(.fixture())]
     var joinResult: Result<SportGroup, AppError> = .success(.groupChatFixture(memberCount: 4))
@@ -179,7 +184,7 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
         resetRequests.append(chatID)
         try await hold.waitOrThrow()
         if let thrownError { throw thrownError }
-        return try resetResult.get()
+        return try Self.next(of: &resetResults).get()
     }
 
     func previewInvite(token: String) async throws -> GroupChatInvitePreview {
@@ -213,5 +218,45 @@ final class SpyRoomEnding: RoomEnding {
 
     func hasEndedLocally(_ groupID: String) -> Bool {
         endedRoomIDs.contains(groupID)
+    }
+}
+
+/// A group chat backend reached over a connection that can be gone: while `isOffline`, an ask for a link and a
+/// reset fail with `.network` before they reach `backend`, as a request that never left the phone does.
+@MainActor
+final class UnsteadyGroupChats: GroupChatRepository {
+    var isOffline = false
+    /// The asks and resets that never left.
+    private(set) var refused = 0
+    private let backend: any GroupChatRepository
+
+    init(over backend: any GroupChatRepository) {
+        self.backend = backend
+    }
+
+    func create(_ draft: GroupChatDraft) async throws -> SportGroup { try await backend.create(draft) }
+    func candidates(chatID: String?) async throws -> [InviteCandidate] { try await backend.candidates(chatID: chatID) }
+    func add(userIDs: [String], to chatID: String) async throws -> SportGroup {
+        try await backend.add(userIDs: userIDs, to: chatID)
+    }
+
+    func rename(id: String, to name: String) async throws -> SportGroup { try await backend.rename(id: id, to: name) }
+    func previewInvite(token: String) async throws -> GroupChatInvitePreview { try await backend.previewInvite(token: token) }
+    func join(token: String) async throws -> SportGroup { try await backend.join(token: token) }
+
+    func inviteLink(chatID: String) async throws -> URL {
+        try requireConnection()
+        return try await backend.inviteLink(chatID: chatID)
+    }
+
+    func resetInviteLink(chatID: String) async throws -> URL {
+        try requireConnection()
+        return try await backend.resetInviteLink(chatID: chatID)
+    }
+
+    private func requireConnection() throws {
+        guard isOffline else { return }
+        refused += 1
+        throw AppError.network
     }
 }

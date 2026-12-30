@@ -58,9 +58,8 @@ nonisolated extension AppBranding {
             static var note: String { localized("Anyone with the link can join this chat.") }
             static var reset: String { localized("Reset link") }
             static var resetConfirmation: String { localized("Reset the invite link?") }
-            static var resetMessage: String {
-                localized("The current link stops working, also for people who were removed from the chat.")
-            }
+            /// A reset ends every link of the chat, whoever asked for it.
+            static var resetMessage: String { localized("Every link to this chat stops working.") }
             static var join: String { localized("Join chat") }
             static var open: String { AppBranding.Groups.openChat }
             /// A link that was reset, or whose chat is gone: the join sheet's state and the popup's copy.

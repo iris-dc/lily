@@ -124,13 +124,18 @@ extension MockEventRepository {
     }
 
     /// The caller left a private group, as the backend's departure pass settles it: an upcoming game they host
-    /// there is cancelled with its room, one they joined loses them, and a game that started keeps its roster and
-    /// drops their place in its room.
+    /// there is cancelled with its room, one they joined loses them, and a game that started, however long ago
+    /// and whoever hosts it, keeps its roster and loses their row in its room. Nothing is touched for somebody
+    /// who is in the group again, and what an earlier pass took stays taken.
     func withdrawFromGames(ofGroup groupID: String) {
+        guard rooms?.find(groupID)?.isMember != true else {
+            logger.info(.events, "Mock games of group \(groupID) left as they are: the caller is in it again")
+            return
+        }
         let caller = identity.currentUserID
         for event in events where event.group?.id == groupID {
             if event.startsAt <= now {
-                if !event.isHosted(by: caller) { rooms?.leaveEventRoom(for: event) }
+                leaveBegunRoom(of: event, groupID: groupID)
             } else if event.isHosted(by: caller) {
                 events.removeAll { $0.id == event.id }
                 rooms?.closeEventRoom(id: event.id)
@@ -143,6 +148,17 @@ extension MockEventRepository {
                 logger.info(.events, "Mock event \(event.id) left: the caller left group \(groupID)")
             }
         }
+    }
+
+    /// A begun game's roster is history and stays, its host too; the row that put the caller in its room goes,
+    /// and the event mirrors the epoch the room moves to. Nothing where they hold no row.
+    private func leaveBegunRoom(of event: SportEvent, groupID: String) {
+        guard let rooms, rooms.holdsRow(inEventRoom: event.id) else { return }
+        let moved = store(event.updatingParticipation(count: event.participantCount,
+                                                      isJoined: event.participates,
+                                                      channelEpoch: event.channelEpoch + 1))
+        rooms.leaveBegunEventRoom(for: moved)
+        logger.info(.events, "Mock event \(event.id) keeps its roster: the caller left group \(groupID) and its room")
     }
 }
 #endif

@@ -89,10 +89,10 @@ Everything runs without AWS credentials, and the app as the unit tests' host bui
 Testing suites run concurrently in one process: never touch a process-wide folder another suite's sign-out sweeps,
 inject the folder. Swift Testing's compile-time traps: `docs/notes/build-test-and-simulator.md`, "Rules moved".
 
-**No censorship.** Nothing a person writes is censored or filtered: no word list, no judging of messages, in the app,
-its mocks or the backend; a chat message cannot be reported, and an operator neither reads nor removes one. Never add
-any of it back, whatever a plan or a review suggests, and propose any new logic that judges or filters what people
-write to the owner first (the owner's decision of 2026-10-15, restated 2026-12-27).
+**No censorship.** Nothing a person writes is censored, filtered, judged or screened, in the app, its mocks or the
+backend: no word list, no content gate, no report of a chat message, no removal of one by an operator. An operator
+reads a chat only through Laurel's audited command, with a reason (the owner, 2026-12-29). Never add any of the rest,
+whatever a plan or a review suggests: new logic that judges or filters is proposed to the owner first (2026-10-15, 2026-12-27).
 
 **Repository etiquette.** Commit only when the user asks, one commit per repository. Never `git checkout <file>` to
 undo your own edit in a dirty tree: it drops the user's uncommitted work on that file too; edit it back instead.

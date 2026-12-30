@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The mock's per-room rules: sent lines' order, the clear's floor and marker, deletes, replays by another sender.
+/// The mock's per-room rules: sent lines' order, the clear's floor and marker, deletes, a client id per sender.
 extension MockChatRepositoryTests {
     /// Every room the caller is in. `nonisolated`: `@Test(arguments:)` reads it off the main actor.
     nonisolated private static let joinedRoomIDs: [String] = MockGroupFixtures.make(now: .now).filter(\.isMember).map(\.id)
@@ -123,23 +123,26 @@ extension MockChatRepositoryTests {
         #expect(after.first { $0.id == others.id }?.isDeleted == true)
     }
 
-    /// Like the backend, a client id already stored under another sender is refused and the room is left as it was.
-    @Test func aReplayByAnotherSenderIsRefused() async throws {
+    /// Like the backend, a client id is deduplicated per sender: under an id another member used the caller
+    /// gets a row of their own, and each sender's repeat replays that sender's message.
+    @Test func aClientIDAnotherSenderUsedStoresTheCallersOwnRow() async throws {
         let repository = makeRepository()
-        let mine = draft("mine", clientID: "c-9")
-        _ = try await repository.send(groupID: kickers, mine)
+        let mine = try await repository.send(groupID: kickers, draft("mine", clientID: "c-9")).message
         let count = try await repository.newest(groupID: kickers).items.count
         let marta = MockGroupFixtures.memberID(for: "Marta")
         identity.currentUserID = marta
 
-        await #expect(throws: AppError.messageSendFailed) { try await repository.send(groupID: kickers, mine) }
+        let hers = try await repository.send(groupID: kickers, draft("hers", clientID: "c-9")).message
+        let hersAgain = try await repository.send(groupID: kickers, draft("hers", clientID: "c-9")).message
 
         let page = try await repository.newest(groupID: kickers).items
-        #expect(page.count == count)
-        #expect(page.first { $0.clientMessageId == "c-9" }?.senderUserId == "mock-apple", "the row keeps its sender")
-        let hers = try await repository.send(groupID: kickers, draft("hers", clientID: "c-10"))
-        let stored = try await repository.newest(groupID: kickers).items.last
-        #expect(hers.message.senderUserId == marta && stored == hers.message)
+        #expect(page.count == count + 1 && hers.id != mine.id && hersAgain.id == hers.id)
+        #expect(hers.senderUserId == marta && hers.text == "hers" && hers.clientMessageId == "c-9" && page.last?.id == hers.id)
+        #expect(page.filter { $0.clientMessageId == "c-9" }.map(\.senderUserId) == ["mock-apple", marta])
+        identity.currentUserID = "mock-apple"
+        let mineAgain = try await repository.send(groupID: kickers, draft("mine", clientID: "c-9")).message
+        #expect(mineAgain.id == mine.id && mineAgain.text == "mine", "the first sender's repeat is still theirs")
+        #expect(try await repository.newest(groupID: kickers).items.count == count + 1)
     }
 
     /// The empty-room rule is keyed on the room's kind, not an id prefix: a game created in the run (a UUID id)

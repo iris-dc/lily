@@ -17,7 +17,10 @@ struct ChatRoomStateTests {
 
         #expect(room.messages.map(\.id) == ["m1", "m2", "m3"])
         #expect(room.displayMaxID == "m3" && room.oldestID == "m1")
-        #expect(room.message(clientMessageID: "c-2")?.id == "m2" && room.message(clientMessageID: "c-9") == nil)
+        #expect(room.message(clientMessageID: "c-2", from: "u-2")?.id == "m2")
+        #expect(room.message(clientMessageID: "c-9", from: "u-2") == nil)
+        let ofAnother = [room.message(clientMessageID: "c-2", from: "u-9"), room.message(clientMessageID: "c-2", from: nil)]
+        #expect(ofAnother == [nil, nil], "another sender's row under the id, or nobody's, is no row of this send")
     }
 
     /// The watermark is the REST anchor: a live message never moves it, so a lost publish behind it is still fetched.

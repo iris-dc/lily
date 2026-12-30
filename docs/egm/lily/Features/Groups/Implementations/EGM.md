@@ -41,7 +41,10 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   `registerEventRoom(for:role: MemberRole? = .owner)`, `syncEventRoom(for:)`, `admitToEventRoom(for:)`,
   `leaveEventRoom(for:)` — the event mock's mirror of a create (the creator owner), an appended fixture's
   registration (`role` `.member` or nil), an edit, a join and a leave (the leave following the event's bumped
-  `channelEpoch`),
+  `channelEpoch`); `holdsRow(inEventRoom:) -> Bool` (the caller is a member of the room) and
+  `leaveBegunEventRoom(for:)`, the departure from a begun game's room whose roster stays: the caller's
+  membership goes, an owner's too, the room id joins `roomsLeftOnRoster: Set<String>`, and `syncEventRoom`
+  counts such a room one below its game's `participantCount` until `leaveEventRoom(for:)` takes the id out,
   2026-11-15 [`lily/Features/Groups/Implementations/MockGroupRepository+Events.swift`:`MockGroupRepository.registerEventRoom`].
 - `nonisolated enum MockGroupFixtures`: ids `kickersID`, `runnersID`, `padelID`, `basketballID`, `volleyID`,
   `climbingID` (`"mock-group-<name>"`), `conversationCounterpart` (Marta) and `martaConversationID`;
@@ -258,9 +261,13 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   what the group's read tells them, a non-member `.notAMember`, a member below an admin `.insufficientRole`
   [`lily/Features/Groups/Implementations/MockInviteRepository.swift:MockInviteRepository`].
 - A private group's departure (2026-12-25). `MockGroupRepository.leave` tells `onPrivateDeparture` the id of a private
-  community the caller left; `closeEventRoom(id:)` ends the room of a cancelled game
+  community the caller left; `closeEventRoom(id:)` ends the room of a cancelled game; `leaveBegunEventRoom(for:)`
+  takes the caller's row out of the room of a game that began, the game's host included, where they hold one: the
+  room keeps its name and owner, is one member fewer than its game's roster and takes the event's moved epoch, and
+  being private it answers the leaver `.groupNotFound` from then on, also after they are admitted to the group again
   [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.onPrivateDeparture`,
-  `lily/Features/Groups/Implementations/MockGroupRepository+Events.swift:MockGroupRepository.closeEventRoom`].
+  `lily/Features/Groups/Implementations/MockGroupRepository+Events.swift:MockGroupRepository.closeEventRoom`,
+  `lily/Features/Groups/Implementations/MockGroupRepository+Events.swift:MockGroupRepository.leaveBegunEventRoom`].
 
 - **2026-12-25** (LF-01, XB-01). `RemoteMeRepository.deleteAccount()` sends through the client's raw `send` and answers
   `.alreadyDeleted` only for `APIError.saysTheAccountIsDeleted`; every other `APIError` maps through
@@ -323,6 +330,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
 
 ## Verification
 
+- The room of a begun game after its private group was left (`leaveBegunEventRoom(for:)`, `roomsLeftOnRoster`,
+  the count `syncEventRoom` gives such a room): `lilyTests/Events/MockPrivateGroupGamesTests.swift`.
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Groups`, for
   example `RemoteGroupRepositoryTests`, `RemoteInviteRepositoryTests`, `RemoteMeRepositoryTests`,
   `RemoteModerationRepositoryTests`, `MockGroupRepositoryTests` (refusal cases in `MockGroupRepositoryRefusalTests.swift`),

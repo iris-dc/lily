@@ -23,6 +23,9 @@ nonisolated extension AppConfig {
         static let redacted = "<redacted>"
         /// How long a copied link stays on the clipboard: long enough to switch apps and paste it, not for hours.
         static let copyLifetime: TimeInterval = 600
+        /// The links of one chat that join at a time; Laurel's `invite-links.max-per-chat`. Every ask makes a
+        /// link, and one more than this ends one: the asker's own oldest, else the chat's oldest.
+        static let maxLivePerChat = 20
     }
 }
 

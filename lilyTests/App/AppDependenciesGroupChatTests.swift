@@ -187,6 +187,10 @@ struct AppDependenciesInviteLinkTests {
         await sheet.reset()
 
         #expect(sheet.link != first && sheet.link.flatMap(GroupChatInviteLink.init(url:)) != nil)
+        let reopened = dependencies.makeGroupChatInviteLinkViewModel(for: chat)
+        #expect(reopened.link == sheet.link, "the sheet that opens again shows the link the session holds")
+        await dependencies.sessionController.signOut()
+        #expect(dependencies.makeGroupChatInviteLinkViewModel(for: chat).link == nil, "and none after the session")
         let friday = MockGroupChatFixtures.fridayPadel(now: .now)
         #expect(!dependencies.makeGroupChatInviteLinkViewModel(for: friday).canReset, "a member reads it and resets nothing")
     }

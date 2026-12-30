@@ -57,7 +57,7 @@ outside its track.
 - `lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`: the pinned bar of a detail: quiet icon actions
   leading (`icons`), the primary control trailing (`primary`).
 - `lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`: the primary's label where icons may
-  crowd it (`title`, `systemImage`).
+  crowd it, and a capsule's wherever its word may be too long for it (`title`, `systemImage`).
 - `lily/Core/UI/Components/DetailActionBar.swift:detailMorph(on:)`: animates a detail's reshuffle after a write;
   `lily/Core/UI/Components/DetailActionBar.swift:detailBarIconTransition()` is a bar icon's arrival and leave.
 - `lily/Core/UI/Components/DetailBarPrimary.swift:DetailBarPrimary`: what stands in the primary slot:
@@ -179,7 +179,8 @@ outside its track.
 ## Verification
 
 - `./scripts/ci.sh unit`, under `lilyTests/UI/`: `InitialsTests.swift`, `CapacityFillTests.swift`,
-  `DetailBarPrimaryTests.swift`, `RatingStarFillTests.swift` (the fills and the spoken text),
+  `DetailBarPrimaryTests.swift`, `LinkShareCardLabelTests.swift` (the three forms of `DetailBarPrimaryLabel`
+  by the room it is given), `RatingStarFillTests.swift` (the fills and the spoken text),
   `RegularWidthLayoutTests.swift` (the grid a carousel becomes), `ListFoldTests.swift` (what a fold shows);
   `lilyTests/Coaches/FoldedSessionsSectionTests.swift` (a folded section as a feature uses it).
 - `./scripts/ci.sh ui`: `lilyUITests/lilyUITests.swift` (`LilySmokeTests`) and `lilyUITests/LilyGroupsTests.swift` (cards, tiles,

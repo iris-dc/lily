@@ -24,7 +24,7 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
   `messages`, `channelEpoch`, `restWatermark`, `tombstonedIDs`, `hasOlder`, `olderCursor`, `hasHistory`, `pins`,
   `pollRevision`, `isFollowing`, `deletesNamedSinceRead`, `historyFloor`
   [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState`].
-- Reads: `displayMaxID`, `oldestID`, `olderPageAnchor`, `message(clientMessageID:)`, `contains(id:)`,
+- Reads: `displayMaxID`, `oldestID`, `olderPageAnchor`, `message(clientMessageID:from:)`, `contains(id:)`,
   `isDeleted(id:)`, `pollIDs(limit:)`, `trimmed(toNewest:)`
   [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState.olderPageAnchor`].
 - Pages: `applyNewest(_:)`, `applyLatest(_:replacingRowsBefore:)`, `applyOlder(_:before:)`, `applyNewer(_:)`
@@ -84,6 +84,10 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
   form of a row held live [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState.insert(_:)`].
 - `insert` refuses a message of another group and one at or below the caller's history floor
   [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState.insert(_:)`].
+- `message(clientMessageID:from:)` answers the first row held under that client id whose sender is the one
+  named: the backend deduplicates a client id per sender, so another member's row under the same id is no row
+  of that send, and a `nil` sender finds none
+  [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState.message(clientMessageID:from:)`].
 - `displayMaxID` is the newest row held, moved by live rows and REST alike; `restWatermark` moves only through
   `applyNewest`, `applyLatest`, `applyNewer` and `applyCleared`, and only forward
   [`lily/Features/Chat/Models/ChatRoomState.swift:ChatRoomState.advanceWatermark(to:)`].
@@ -165,7 +169,9 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
 - A blocked sender's rows and rows of an unknown kind are hidden; a coaching note is hidden in a build without
   coaches and when it carries no booking or pack; dividers and runs are judged over what is shown
   [`lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.isShown(_:_:)`].
-- An unsent message whose client id a stored message carries is left out: one row, never two
+- An unsent message whose client id a stored message of the caller's own carries is left out: one row, never
+  two. Another member's row under the same client id hides no bubble: the backend deduplicates a client id per
+  sender, so two members' messages may carry the same one
   [`lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.rows(_:)`].
 - A day row stands before the first message shown and before the first of each new day, in the input's calendar
   [`lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.startsDay(after:_:_:)`].
@@ -181,8 +187,11 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
   [`lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.rows(_:)`].
 - `Memo` rebuilds only when its input changed; `builds` counts the rebuilds
   [`lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.Memo.rows(for:)`].
-- A sent message's row keeps the id of the unsent bubble it replaces (the client id), so the transcript sees one row
-  change [`lily/Features/Chat/Models/ChatRow.swift:ChatRow.id`].
+- A message's row is identified by `ChatMessage.rowID(isOwn:)`: the caller's own keeps the id of the unsent
+  bubble it replaces (the client id), so the transcript sees one row change when the echo lands; anybody
+  else's stands under its message id, so two senders' rows under one client id are two rows
+  [`lily/Features/Chat/Models/ChatRow.swift:ChatRow.id`;
+  `lily/Features/Chat/Models/ChatMessage.swift:ChatMessage.rowID(isOwn:)`].
 - A day row's id is `day-<seconds since 1970>`, the same in the chat and the inbox
   [`lily/Features/Chat/Models/ChatDayLabel.swift:ChatDayLabel.rowID(for:)`].
 
@@ -252,7 +261,9 @@ Unit tests (`lilyTests/Chat/`):
   `ChatCatchUpNamedDeletesTests.swift`, `ChatHistoryClearerTests.swift`.
 - Unsent messages: `ChatViewModelPendingTests.swift`, `ChatViewModelOutboxTests.swift`,
   `ChatViewModelDeadEndTests.swift`, `ChatViewModelLandedBubbleTests.swift`, `AttachmentUploadAgainTests.swift`.
-- Rows: `ChatTimelineTests.swift`, `ChatTimelineMemoTests.swift`, `ChatDayLabelTests.swift`.
+- Rows: `ChatTimelineTests.swift`, `ChatTimelineMemoTests.swift`, `ChatDayLabelTests.swift`; a client id as
+  its sender's alone (two senders' rows are two rows, a row's identity across its echo, whose row stands for an
+  unsent bubble): `ChatRowIdentityTests.swift`.
 - System rows: `SystemRowContentTests.swift`, `SystemRowSenderNameTests.swift`, `SystemRowTapPlaceTests.swift`,
   `TournamentSystemMessageTests.swift`.
 - Rules of the screen: `MessageLinksTests.swift`, `MessageMenuItemsTests.swift`, `PinnedBarPositionTests.swift`,

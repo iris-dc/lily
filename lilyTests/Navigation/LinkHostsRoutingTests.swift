@@ -131,7 +131,8 @@ struct LinkHostsRoutingTests {
         await page.load()
         let share = try #require(page.shareLink)
 
-        #expect(invite.absoluteString == "https://iskra.red/join#\(MockGroupChatFixtures.fridayPadelToken)")
+        #expect(invite.absoluteString.hasPrefix("https://iskra.red/join#") && invite.fragment?.count == 22)
+        #expect(invite.fragment != MockGroupChatFixtures.fridayPadelToken, "an ask is answered a link of its own")
         #expect(share.absoluteString == "https://iskra.red/coach/mock-coach-marta")
         #expect(GroupChatInviteLink(url: invite) != nil && CoachShareLink(url: share) != nil)
     }

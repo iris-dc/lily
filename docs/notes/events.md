@@ -1925,3 +1925,37 @@ win over them.
   .aGeocoderThatDoesNotAnswerIsNotWaitedFor` passed in two whole unit runs and failed in the third of that day
   ("Mauerpark" where the coordinates were expected); after the change it passes in the whole run and three
   times alone.
+
+## 2026-12-29: the mock settles a departure from a private group game by game, as Laurel's pass does
+
+Laurel's `GroupWithdrawals` (`../laurel`, branch `admin-read`) takes whoever is out of a private group out of
+the room of every game of it, begun long ago or not, the game's host included. The mock differed in three
+places, all for a game that began: it kept a host's place in the room; it dropped a participant's place but
+left the room's member count and epoch where they were; and it touched the room of a game the leaver held no
+row in.
+
+- **The rule in the mock** (`MockEventRepository.withdrawFromGames(ofGroup:)`, run by the group mock's leave of
+  a private community). A game ahead that the caller hosts is cancelled with its room. A game ahead that they
+  joined loses them: the count one lower, `isJoined` false, the epoch one on, the room's row gone. A game that
+  began keeps its roster, which is history (`participantCount`, `isJoined` and the host stay), and the
+  caller's row in its room goes, a host's too (`MockGroupRepository.leaveBegunEventRoom(for:)`): the room is
+  one member fewer than the game has players and one epoch on, which the game mirrors. Nothing happens where
+  they hold no row, so a second pass changes nothing. Nothing is touched for somebody the group holds as a
+  member again, and what a pass took is not given back by a later admission: the roster names them, the room
+  is not there for them.
+- **How the room counts.** A mock room's count is its game's `participantCount` on every sync. A room the
+  caller was taken out of while the roster kept them is remembered (`MockGroupRepository.roomsLeftOnRoster`)
+  and counts one fewer until the roster stops naming them (a leave).
+- **A leave's epoch.** Laurel moves the epoch with the room row that goes. The mock's `leave` moved it always;
+  it now moves it when the caller holds a row in the room, so the leave of a begun game by somebody the pass
+  took out of its room moves nothing.
+- **What the mock does not hold.** The pass is the caller's. The mock has one actor and holds nobody else's
+  place in a game (the other players are drawn names, not the group's members), so the caller removing or
+  banning another member runs no pass over that person's games, ahead or begun; and no fixture invites the
+  caller into a private group's game, so there is no pending invite for the pass to withdraw.
+- **No UI walk depended on the old behaviour.** One walk leaves a private group
+  (`LilyRosterTests/testLeavingAPrivateGroupSaysWhatGoesWithItAndClosesItsDetail`, Climbing Buddies, which has
+  no game in the mock world); the one fixture game of a private group is in Sunday Padel Crew, which the
+  caller owns and cannot leave.
+- **Evidence.** `MockPrivateGroupGamesTests` (six cases, the begun game at an hour and at five weeks),
+  `MockEventRosterTests` unchanged and green.

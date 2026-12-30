@@ -12,8 +12,10 @@ nonisolated extension AppConfig.Auth {
     /// out, since nothing on the device can end it (`Cognito.maxRetryCount`).
     static let stepDeadline: Duration = .seconds(20)
 
-    /// The deadline of a step through `provider`: the email form's steps are requests and have one; a provider
-    /// that opens a sheet of its own, where a person types, has none.
+    /// The deadline of a step's answer once the pool is asked through `provider`: the email form's steps are
+    /// requests and have one; a provider that opens a sheet of its own, where a person types, has none. The
+    /// wait before that, for a turn behind a sign-out or an earlier request, is held to `stepDeadline`
+    /// whatever the provider (`SessionController.authenticating`).
     static func stepDeadline(for provider: AuthProvider.Kind) -> Duration? {
         provider == .email ? stepDeadline : nil
     }

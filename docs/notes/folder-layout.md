@@ -2405,3 +2405,19 @@ ChoiceListPlacement.swift` (where a settings card's list of choices opens and ho
 `Features/Premium/State/PremiumStore+Restore.swift` ("Restore purchases", out of `PremiumStore.swift`, which stood
 at the type's limit). New in `lilyTests/`: `Profile/ChoiceListPlacementTests` and
 `Premium/PremiumStoreRefundedCopyTests` (a copy of a purchase the store took back, on each way it is posted).
+
+**2026-12-29, the four fixes carried over from the parked encryption work (the app's three).** New in `lily/`:
+`Features/GroupChats/Interfaces/InviteLinkKeeping.swift` (the invite links a session was answered) and
+`Features/GroupChats/Implementations/InviteLinkMemory.swift` (kept in memory, emptied when the session changes
+hands). New in `lilyTests/`: `Auth/SessionControllerSignOutSlotTests` (nobody signs in inside a sign-out, and
+every last word is followed by the end), `Auth/SessionControllerPoolSignOutTests` (what is asked for while the
+pool is still being told of a sign-out), `App/AppDependenciesHandOverTests` with `+Pool` (one account after
+another over the mock root and the app's own observers), `Chat/AttachmentHandOverTests` (the loader and the
+disk cache open again for the next session), `Chat/ChatRowIdentityTests` (two senders under one client id),
+`GroupChats/GroupChatInviteLinkViewModelTests+Kept` and `+HeldLink` (the link the session keeps, and the check
+of one it held) and `GroupChats/InviteLinkSheetOverMockTests` (the sheet over the mock backend's rules). No
+file moved.
+
+**2026-12-30, the invite sheet at the largest type size.** New in `lilyTests/`: `UI/LinkShareCardLabelTests` (the
+link card's Share and Copy never take a second line, and the three forms of `DetailBarPrimaryLabel` by the room
+it is given). No file moved; the why is in `design-and-ui.md`, this date.

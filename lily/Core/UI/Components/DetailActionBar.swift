@@ -49,9 +49,10 @@ extension View {
     }
 }
 
-/// The primary's label where icon actions may crowd it (a group's bar holds three): the title with its glyph while
-/// both fit on one line, then the title alone, then the glyph alone, so the capsule never wraps to two lines. The
-/// button carries the title as its accessibility label, whichever form is drawn.
+/// The primary's label where icon actions may crowd it (a group's bar holds three), and a capsule's wherever its
+/// word may be too long for it (the link card's Share and Copy at the largest type sizes): the title with its
+/// glyph while both fit on one line, then the title alone, then the glyph alone, so the capsule never wraps to
+/// two lines. The button carries the title as its accessibility label, whichever form is drawn.
 struct DetailBarPrimaryLabel: View {
     let title: String
     let systemImage: String

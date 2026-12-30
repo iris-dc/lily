@@ -1,9 +1,10 @@
 import Foundation
 @testable import lily
 
-/// Scripted auth service with call recording; `holdsRequests` parks every call until released, and a call cancelled
-/// while parked learns of it then. With `answersCancelledCalls` the confirmation's and the reset's calls answer all
-/// the same, as the pool does once a request has left: the caller then has to notice its own cancellation.
+/// Scripted auth service with call recording; `holdsRequests` parks every call but the sign-out until released, and
+/// a call cancelled while parked learns of it then. With `answersCancelledCalls` the confirmation's and the reset's
+/// calls answer all the same, as the pool does once a request has left: the caller then has to notice its own
+/// cancellation. The sign-out has a hold of its own (`holdsSignOut`), so a test can act while the pool is being told.
 @MainActor
 final class FakeAuthService: AuthService, HoldsRequests {
     let hold = RequestHold()
@@ -27,6 +28,17 @@ final class FakeAuthService: AuthService, HoldsRequests {
     /// Why each session was ended at the pool, in order.
     private(set) var signOutEndings: [SessionEnding] = []
     var signOutCount: Int { signOutEndings.count }
+    /// The sign-ins and the sign-outs in the order the pool was asked, for what must follow what.
+    private(set) var calls: [String] = []
+    /// While true, `signOut(_:)` parks after recording the call until `releaseSignOut()`, and answers (or throws
+    /// `signOutError`) only then, as a pool that takes its time to end a session does.
+    var holdsSignOut: Bool {
+        get { signOutHold.isEnabled }
+        set { signOutHold.isEnabled = newValue }
+    }
+    /// A sign-out parked right now.
+    var isHoldingSignOut: Bool { signOutHold.isHolding }
+    private let signOutHold = RequestHold()
 
     struct ConfirmationRequest: Equatable {
         let email: String
@@ -47,6 +59,7 @@ final class FakeAuthService: AuthService, HoldsRequests {
 
     func signIn(with provider: AuthProvider) async throws -> AuthSession {
         signInProviders.append(provider)
+        calls.append("signIn")
         try await held()
         return try signInResult.get()
     }
@@ -89,6 +102,13 @@ final class FakeAuthService: AuthService, HoldsRequests {
 
     func signOut(_ ending: SessionEnding) async throws {
         signOutEndings.append(ending)
+        calls.append("signOut")
+        await signOutHold.wait()
         if let signOutError { throw signOutError }
+    }
+
+    /// Lets every parked sign-out answer and stops holding new ones.
+    func releaseSignOut() {
+        signOutHold.release()
     }
 }

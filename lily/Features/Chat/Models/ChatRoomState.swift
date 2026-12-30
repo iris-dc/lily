@@ -238,9 +238,11 @@ nonisolated struct ChatRoomState: Hashable, Sendable {
         deletesNamedSinceRead = named
     }
 
-    /// The stored message a send from this device produced, found by the client id its bubble carried.
-    func message(clientMessageID: String) -> ChatMessage? {
-        messages.first { $0.clientMessageId == clientMessageID }
+    /// The stored message a send of `senderUserID` produced, found by the client id its bubble carried. A client
+    /// id is its sender's alone: the backend deduplicates it per sender, so another member's row may carry the
+    /// same one and is no row of that send.
+    func message(clientMessageID: String, from senderUserID: String?) -> ChatMessage? {
+        messages.first { $0.clientMessageId == clientMessageID && $0.isSent(by: senderUserID) }
     }
 
     func contains(id: String) -> Bool {

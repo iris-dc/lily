@@ -113,15 +113,15 @@ final class MockChatRepository: ChatRepository {
                            deletesTruncated: (deleted?.count ?? 0) > cap)
     }
 
-    /// Like the backend: the same client id from the same sender answers the stored message, a reply carries the
-    /// quote of its target as stored here, and every attachment named must have been uploaded by the caller into
-    /// this room (a blank text is fine with one, refused without). A text starting with
+    /// Like the backend: the same client id from the same sender answers the stored message, and one another
+    /// sender used is the caller's to use, storing a row of their own (a client id is deduplicated per sender); a
+    /// reply carries the quote of its target as stored here, and every attachment named must have been uploaded
+    /// by the caller into this room (a blank text is fine with one, refused without). A text starting with
     /// `AppConfig.Chat.mockFailingPrefix` is never stored and fails like a lost connection.
     func send(groupID: String, _ draft: MessageDraft) async throws -> SentMessage {
         let (group, messages) = try await room(groupID)
         guard !draft.trimmedText.hasPrefix(AppConfig.Chat.mockFailingPrefix) else { throw AppError.network }
-        if let stored = messages.first(where: { $0.clientMessageId == draft.clientMessageID }) {
-            guard stored.senderUserId == callerID else { throw AppError.messageSendFailed }
+        if let stored = messages.first(where: { $0.clientMessageId == draft.clientMessageID && $0.senderUserId == callerID }) {
             logger.debug(.chat, "Mock send replayed for message \(stored.id)")
             return SentMessage(message: stored, channelEpoch: group.channelEpoch)
         }

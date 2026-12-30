@@ -3703,42 +3703,42 @@
         }
       }
     },
-    "Every group and profile can be reported from within the app, and you can block any user so their messages no longer reach you. A chat message cannot be reported, and no moderator reads or removes one: a message is removed by its author or by an admin of its chat. Reports are reviewed and acted on within 24 hours; a moderator may delete groups, events, tournaments and reviews, remove photos, remove or ban members, and suspend accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as the privacy policy describes.": {
+    "Every group and profile can be reported from within the app, and you can block any user so their messages no longer reach you. A chat message cannot be reported, and a moderator may read a chat for safety, support or legal reasons and never removes a message: a message is removed by its author or by an admin of its chat. Reports are reviewed and acted on within 24 hours; a moderator may delete groups, events, tournaments and reviews, remove photos, remove or ban members, and suspend accounts. Moderator actions, and event and account deletions, are recorded in an audit log, as the privacy policy describes.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На любую группу или профиль можно пожаловаться прямо в приложении, а любого пользователя — заблокировать, чтобы его сообщения до вас больше не доходили. На сообщение в чате пожаловаться нельзя, и ни один модератор не читает и не удаляет такие сообщения: сообщение удаляет его автор или администратор этого чата. Жалобы рассматриваются, и меры принимаются в течение 24 часов; модератор может удалять группы, события, турниры и отзывы, убирать фото, исключать или блокировать участников и приостанавливать аккаунты. Действия модераторов, а также удаления событий и аккаунтов записываются в журнал аудита, как описано в политике конфиденциальности."
+            "value": "На любую группу или профиль можно пожаловаться прямо в приложении, а любого пользователя — заблокировать, чтобы его сообщения до вас больше не доходили. На сообщение в чате пожаловаться нельзя, а модератор может прочитать чат ради безопасности, для помощи пользователям или по требованию закона и никогда не удаляет сообщения: сообщение удаляет его автор или администратор этого чата. Жалобы рассматриваются, и меры принимаются в течение 24 часов; модератор может удалять группы, события, турниры и отзывы, убирать фото, исключать или блокировать участников и приостанавливать аккаунты. Действия модераторов, а также удаления событий и аккаунтов записываются в журнал аудита, как описано в политике конфиденциальности."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cualquier grupo o perfil puede denunciarse desde la propia app, y puedes bloquear a cualquier usuario para que sus mensajes dejen de llegarte. Un mensaje de chat no puede denunciarse, y ningún moderador lo lee ni lo elimina: un mensaje lo elimina su autor o un administrador de su chat. Las denuncias se revisan y se actúa sobre ellas en un plazo de 24 horas; un moderador puede eliminar grupos, eventos, torneos y reseñas, retirar fotos, expulsar o vetar miembros, y suspender cuentas. Las acciones de los moderadores, y las eliminaciones de eventos y cuentas, se registran en un registro de auditoría, como describe la política de privacidad."
+            "value": "Cualquier grupo o perfil puede denunciarse desde la propia app, y puedes bloquear a cualquier usuario para que sus mensajes dejen de llegarte. Un mensaje de chat no puede denunciarse, y un moderador puede leer un chat por motivos de seguridad, de asistencia o legales y nunca elimina un mensaje: un mensaje lo elimina su autor o un administrador de su chat. Las denuncias se revisan y se actúa sobre ellas en un plazo de 24 horas; un moderador puede eliminar grupos, eventos, torneos y reseñas, retirar fotos, expulsar o vetar miembros, y suspender cuentas. Las acciones de los moderadores, y las eliminaciones de eventos y cuentas, se registran en un registro de auditoría, como describe la política de privacidad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque groupe et profil peut être signalé depuis l’app, et vous pouvez bloquer n’importe quel utilisateur pour que ses messages ne vous parviennent plus. Un message d’une discussion ne peut pas être signalé, et aucun modérateur ne le lit ni ne le supprime : un message est supprimé par son auteur ou par un admin de sa discussion. Les signalements sont examinés et traités sous 24 heures ; un modérateur peut supprimer des groupes, des événements, des tournois et des avis, retirer des photos, exclure ou bannir des membres, et suspendre des comptes. Les actions des modérateurs, ainsi que les suppressions d’événements et de comptes, sont consignées dans un journal d’audit, comme le décrit la politique de confidentialité."
+            "value": "Chaque groupe et profil peut être signalé depuis l’app, et vous pouvez bloquer n’importe quel utilisateur pour que ses messages ne vous parviennent plus. Un message d’une discussion ne peut pas être signalé, et un modérateur peut lire une discussion pour des raisons de sécurité, d’assistance ou légales et ne supprime jamais de message : un message est supprimé par son auteur ou par un admin de sa discussion. Les signalements sont examinés et traités sous 24 heures ; un modérateur peut supprimer des groupes, des événements, des tournois et des avis, retirer des photos, exclure ou bannir des membres, et suspendre des comptes. Les actions des modérateurs, ainsi que les suppressions d’événements et de comptes, sont consignées dans un journal d’audit, comme le décrit la politique de confidentialité."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "На будь-яку групу чи профіль можна поскаржитися прямо в застосунку, а будь-якого користувача — заблокувати, щоб його повідомлення до вас більше не доходили. На повідомлення в чаті поскаржитися не можна, і жоден модератор не читає й не видаляє таких повідомлень: повідомлення видаляє його автор або адміністратор цього чату. Скарги розглядаються, і заходи вживаються протягом 24 годин; модератор може видаляти групи, події, турніри й відгуки, прибирати фото, виключати чи блокувати учасників та призупиняти акаунти. Дії модераторів, а також видалення подій і акаунтів записуються до журналу аудиту, як описано в політиці конфіденційності."
+            "value": "На будь-яку групу чи профіль можна поскаржитися прямо в застосунку, а будь-якого користувача — заблокувати, щоб його повідомлення до вас більше не доходили. На повідомлення в чаті поскаржитися не можна, а модератор може прочитати чат заради безпеки, для допомоги користувачам або на вимогу закону й ніколи не видаляє повідомлень: повідомлення видаляє його автор або адміністратор цього чату. Скарги розглядаються, і заходи вживаються протягом 24 годин; модератор може видаляти групи, події, турніри й відгуки, прибирати фото, виключати чи блокувати учасників та призупиняти акаунти. Дії модераторів, а також видалення подій і акаунтів записуються до журналу аудиту, як описано в політиці конфіденційності."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każdą grupę i profil można zgłosić bezpośrednio w aplikacji, a każdego użytkownika zablokować, by jego wiadomości już do Ciebie nie docierały. Wiadomości na czacie nie można zgłosić i żaden moderator jej nie czyta ani nie usuwa: wiadomość usuwa jej autor albo administrator tego czatu. Zgłoszenia są rozpatrywane, a działania podejmowane w ciągu 24 godzin; moderator może usuwać grupy, wydarzenia, turnieje i opinie, usuwać zdjęcia, usuwać lub blokować członków oraz zawieszać konta. Działania moderatorów oraz usunięcia wydarzeń i kont są zapisywane w dzienniku audytu, jak opisuje polityka prywatności."
+            "value": "Każdą grupę i profil można zgłosić bezpośrednio w aplikacji, a każdego użytkownika zablokować, by jego wiadomości już do Ciebie nie docierały. Wiadomości na czacie nie można zgłosić, a moderator może przeczytać czat ze względów bezpieczeństwa, w ramach pomocy użytkownikom lub ze względów prawnych i nigdy nie usuwa wiadomości: wiadomość usuwa jej autor albo administrator tego czatu. Zgłoszenia są rozpatrywane, a działania podejmowane w ciągu 24 godzin; moderator może usuwać grupy, wydarzenia, turnieje i opinie, usuwać zdjęcia, usuwać lub blokować członków oraz zawieszać konta. Działania moderatorów oraz usunięcia wydarzeń i kont są zapisywane w dzienniku audytu, jak opisuje polityka prywatności."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qualquer grupo ou perfil pode ser denunciado dentro da app, e pode bloquear qualquer utilizador para que as mensagens dele deixem de lhe chegar. Uma mensagem numa conversa não pode ser denunciada, e nenhum moderador a lê nem a remove: uma mensagem é removida pelo seu autor ou por um administrador dessa conversa. As denúncias são analisadas e tratadas num prazo de 24 horas; um moderador pode apagar grupos, eventos, torneios e avaliações, remover fotos, remover ou banir membros, e suspender contas. As ações dos moderadores, e as eliminações de eventos e contas, são registadas num registo de auditoria, como descreve a política de privacidade."
+            "value": "Qualquer grupo ou perfil pode ser denunciado dentro da app, e pode bloquear qualquer utilizador para que as mensagens dele deixem de lhe chegar. Uma mensagem numa conversa não pode ser denunciada, e um moderador pode ler uma conversa por motivos de segurança, de apoio ou legais e nunca remove uma mensagem: uma mensagem é removida pelo seu autor ou por um administrador dessa conversa. As denúncias são analisadas e tratadas num prazo de 24 horas; um moderador pode apagar grupos, eventos, torneios e avaliações, remover fotos, remover ou banir membros, e suspender contas. As ações dos moderadores, e as eliminações de eventos e contas, são registadas num registo de auditoria, como descreve a política de privacidade."
           }
         }
       }
@@ -33259,42 +33259,42 @@
         }
       }
     },
-    "An abuse report, including a copy of a reported review so it can be judged even after a deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one, and no moderator reads a chat. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
+    "An abuse report, including a copy of a reported review so it can be judged even after a deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one. A moderator can read the messages and files of a chat when that is needed to keep the service safe, to help with a problem you ask us about, or to meet a legal duty. Each such read is recorded in the audit log with the moderator and the reason. No moderator removes a chat message. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Жалоба на нарушение, включая копию отзыва, на который пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. На сообщение в чате пожаловаться нельзя, поэтому ни одна жалоба не содержит его копии, и ни один модератор не читает чаты. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
+            "value": "Жалоба на нарушение, включая копию отзыва, на который пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. На сообщение в чате пожаловаться нельзя, поэтому ни одна жалоба не содержит его копии. Модератор может прочитать сообщения и файлы чата, когда это нужно для безопасности сервиса, для помощи с проблемой, с которой вы к нам обратились, или для выполнения требований закона. Каждое такое чтение записывается в журнал аудита с указанием модератора и причины. Ни один модератор не удаляет сообщения в чатах. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una denuncia de abuso, incluida una copia de la reseña denunciada para poder revisarla incluso tras una eliminación, se conserva 180 días. Un mensaje de chat no puede denunciarse, así que ninguna denuncia guarda una copia de un mensaje, y ningún moderador lee un chat. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
+            "value": "Una denuncia de abuso, incluida una copia de la reseña denunciada para poder revisarla incluso tras una eliminación, se conserva 180 días. Un mensaje de chat no puede denunciarse, así que ninguna denuncia guarda una copia de un mensaje. Un moderador puede leer los mensajes y archivos de un chat cuando es necesario para mantener el servicio seguro, para ayudarte con un problema que nos plantees o para cumplir una obligación legal. Cada una de esas lecturas queda anotada en el registro de auditoría, con el moderador y el motivo. Ningún moderador elimina un mensaje de chat. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un signalement d’abus, y compris une copie de l’avis signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Un message d’une discussion ne peut pas être signalé, donc aucun signalement n’en contient de copie, et aucun modérateur ne lit une discussion. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
+            "value": "Un signalement d’abus, y compris une copie de l’avis signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Un message d’une discussion ne peut pas être signalé, donc aucun signalement n’en contient de copie. Un modérateur peut lire les messages et les fichiers d’une discussion lorsque c’est nécessaire pour garder le service sûr, pour vous aider à régler un problème que vous nous soumettez ou pour respecter une obligation légale. Chacune de ces lectures est consignée dans le journal d’audit, avec le modérateur et le motif. Aucun modérateur ne supprime un message d’une discussion. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скарга на порушення, включно з копією відгуку, на який поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. На повідомлення в чаті поскаржитися не можна, тому жодна скарга не містить його копії, і жоден модератор не читає чатів. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
+            "value": "Скарга на порушення, включно з копією відгуку, на який поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. На повідомлення в чаті поскаржитися не можна, тому жодна скарга не містить його копії. Модератор може прочитати повідомлення й файли чату, коли це потрібно для безпеки сервісу, для допомоги з проблемою, з якою ви до нас звернулися, або для виконання вимог закону. Кожне таке читання записується в журнал аудиту із зазначенням модератора та причини. Жоден модератор не видаляє повідомлень у чатах. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej opinii, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Wiadomości na czacie nie można zgłosić, więc żadne zgłoszenie nie zawiera jej kopii, a żaden moderator nie czyta czatów. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
+            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej opinii, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Wiadomości na czacie nie można zgłosić, więc żadne zgłoszenie nie zawiera jej kopii. Moderator może przeczytać wiadomości i pliki czatu, gdy jest to potrzebne, aby serwis pozostał bezpieczny, aby pomóc rozwiązać problem, z którym się do nas zwracasz, albo aby wypełnić obowiązek prawny. Każde takie odczytanie jest zapisywane w dzienniku audytu ze wskazaniem moderatora i powodu. Żaden moderator nie usuwa wiadomości na czacie. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma denúncia de abuso, incluindo uma cópia da avaliação denunciada para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. Uma mensagem numa conversa não pode ser denunciada, por isso nenhuma denúncia guarda uma cópia de uma mensagem, e nenhum moderador lê uma conversa. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
+            "value": "Uma denúncia de abuso, incluindo uma cópia da avaliação denunciada para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. Uma mensagem numa conversa não pode ser denunciada, por isso nenhuma denúncia guarda uma cópia de uma mensagem. Um moderador pode ler as mensagens e os ficheiros de uma conversa quando isso é necessário para manter o serviço seguro, para ajudar com um problema que nos apresente ou para cumprir um dever legal. Cada uma dessas leituras fica registada no registo de auditoria, com o moderador e o motivo. Nenhum moderador remove uma mensagem de uma conversa. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
           }
         }
       }
@@ -42304,31 +42304,31 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сбросить ссылку-приглашение?"
+            "value": "Сбросить ссылку?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Restablecer el enlace de invitación?"
+            "value": "¿Restablecer el enlace?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réinitialiser le lien d’invitation ?"
+            "value": "Réinitialiser le lien ?"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скинути посилання-запрошення?"
+            "value": "Скинути посилання?"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zresetować link z zaproszeniem?"
+            "value": "Zresetować link?"
           }
         },
         "pt": {
@@ -42339,42 +42339,42 @@
         }
       }
     },
-    "The current link stops working, also for people who were removed from the chat.": {
+    "Every link to this chat stops working.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Текущая ссылка перестанет работать, в том числе для тех, кого удалили из чата."
+            "value": "Все ссылки на этот чат перестанут работать."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El enlace actual dejará de funcionar, también para quienes fueron expulsados del chat."
+            "value": "Todos los enlaces a este chat dejarán de funcionar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le lien actuel ne fonctionnera plus, y compris pour les personnes retirées de la discussion."
+            "value": "Tous les liens vers cette discussion cesseront de fonctionner."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поточне посилання перестане працювати, зокрема й для тих, кого видалили з чату."
+            "value": "Усі посилання на цей чат перестануть працювати."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obecny link przestanie działać, także dla osób usuniętych z czatu."
+            "value": "Wszystkie linki do tego czatu przestaną działać."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O link atual deixa de funcionar, também para quem foi removido da conversa."
+            "value": "Todos os links para esta conversa deixam de funcionar."
           }
         }
       }

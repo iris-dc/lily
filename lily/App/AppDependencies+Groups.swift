@@ -85,6 +85,8 @@ struct GroupDependencies {
     /// The cache, loader, uploader and preparer of chat attachments (`AppDependencies+Chat.swift`).
     let attachments: AttachmentDependencies
     let pasteboard: any Pasteboard = SystemPasteboard()
+    /// The group chats' invite links this session was answered, in memory alone; every link sheet reads it.
+    let heldInviteLinks = InviteLinkMemory()
     /// Counts group changes made anywhere, as `AppDependencies.eventChanges` does for events.
     let groupChanges = ChangeTracker()
     /// Counts tournament changes made anywhere, the realtime controller's included; every tournament list reloads on it.
@@ -163,8 +165,8 @@ struct GroupDependencies {
     /// awaiting `sessionWillEnd` in this order: the loader ends its downloads before the cache sweeps. The outbox
     /// stops its uploads and drops its bubbles' files before the folder they lie in is swept.
     var sessionObservers: [any SessionObserver] {
-        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, attachments.unsentFiles, unreadCenter, attachments.loader,
-         attachments.cache, realtime, tournamentPreloader, tournamentDetails]
+        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, attachments.unsentFiles, unreadCenter, heldInviteLinks,
+         attachments.loader, attachments.cache, realtime, tournamentPreloader, tournamentDetails]
     }
 }
 

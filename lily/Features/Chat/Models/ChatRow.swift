@@ -11,11 +11,12 @@ nonisolated enum ChatRow: Identifiable, Hashable, Sendable {
     case pending(PendingMessage, isLastInRun: Bool = true)
 
     /// A sent message keeps the id of the unsent bubble it replaces (the client id), so the transcript sees one row
-    /// change rather than a row leave and another arrive.
+    /// change rather than a row leave and another arrive; anybody else's stands under its own id
+    /// (`ChatMessage.rowID(isOwn:)`), so two senders' rows under one client id are two rows.
     var id: String {
         switch self {
         case .day(let date): ChatDayLabel.rowID(for: date)
-        case .message(let row): row.message.clientMessageId ?? row.message.id
+        case .message(let row): row.message.rowID(isOwn: row.isOwn)
         case .system(let message): message.id
         case .pending(let pending, _): pending.id
         }

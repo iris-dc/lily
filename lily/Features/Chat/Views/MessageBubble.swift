@@ -115,11 +115,13 @@ struct MessageBubble: View {
         }
     }
 
-    /// The client id when the message has one (Laurel sends `clientMessageId` on every member's message, and the
-    /// caller's keeps a bubble's identity across the optimistic-to-stored swap), else the server id.
+    /// Named as the row is identified: the caller's own by its client id, which keeps a bubble's name across the
+    /// optimistic-to-stored swap, anybody else's by the server id, since two senders may use one client id.
     private var identifier: String {
-        row.message.clientMessageId.map(AccessibilityIdentifiers.message(clientID:))
-            ?? AccessibilityIdentifiers.message(id: row.message.id)
+        guard row.isOwn, let clientID = row.message.clientMessageId else {
+            return AccessibilityIdentifiers.message(id: row.message.id)
+        }
+        return AccessibilityIdentifiers.message(clientID: clientID)
     }
 }
 

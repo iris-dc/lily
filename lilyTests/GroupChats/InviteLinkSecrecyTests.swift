@@ -60,6 +60,7 @@ struct InviteLinkSecrecyTests {
     private func makeLinkViewModel(_ repository: any GroupChatRepository, chat: SportGroup) -> GroupChatInviteLinkViewModel {
         GroupChatInviteLinkViewModel(chat: chat,
                                      repository: repository,
+                                     links: InviteLinkMemory(),
                                      pasteboard: SpyPasteboard(),
                                      errorCenter: ErrorCenter(logger: logger),
                                      logger: logger,

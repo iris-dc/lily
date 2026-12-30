@@ -21,6 +21,7 @@ extension AppDependencies {
     /// unread set and the subscriptions a chat's own sends reach.
     func makeRoomMessageSender() -> any RoomMessageSending {
         RoomMessageSender(repository: chatRepository,
+                          identity: identity,
                           cache: chatHistory,
                           activity: myGroups,
                           catchUp: groups.catchUp,

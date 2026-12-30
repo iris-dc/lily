@@ -19,8 +19,8 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
 
 ### Messages and pages
 
-- `ChatMessage`: the backend's `Message`; `isSystem`, `isLiveMemberMessage`, `isSent(by:)`, `shownSenderName`,
-  `hasAttachments`, `media`, `replacingPoll(_:)`, `withholdingQuotedWords()`, `markingDeleted()`
+- `ChatMessage`: the backend's `Message`; `isSystem`, `isLiveMemberMessage`, `isSent(by:)`, `rowID(isOwn:)`,
+  `shownSenderName`, `hasAttachments`, `media`, `replacingPoll(_:)`, `withholdingQuotedWords()`, `markingDeleted()`
   [`lily/Features/Chat/Models/ChatMessage.swift:ChatMessage`].
 - `MessageKind`: what a row is, with `known`, `wireName`, `isWrittenByMember`, `isTournamentNote`, `isBookingNote`,
   `isPackNote`, `isCoachingNote` [`lily/Features/Chat/Models/MessageKind.swift:MessageKind`].
@@ -100,6 +100,10 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
 
 - `isSent(by:)` is false for a `nil` user id
   [`lily/Features/Chat/Models/ChatMessage.swift:ChatMessage.isSent(by:)`].
+- `rowID(isOwn:)` is what the transcript draws the message under: the caller's own under its client id (its
+  message id when it carries none), anybody else's under its message id, since a client id is its sender's
+  alone and two senders may use the same one
+  [`lily/Features/Chat/Models/ChatMessage.swift:ChatMessage.rowID(isOwn:)`].
 - `deleted` marks the sender's account as gone and `isDeleted` this message's own deletion; a row names its sender
   through `shownSenderName` (`Tombstone.displayName`), never the stored placeholder
   [`lily/Features/Chat/Models/ChatMessage.swift:ChatMessage.shownSenderName`].

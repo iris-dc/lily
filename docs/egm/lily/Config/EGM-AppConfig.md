@@ -47,7 +47,7 @@ Each is one or more `nonisolated extension`s; a file may add to `AppConfig.API.P
 | `AppConfig+Events.swift` | More of `Events`: the filter's slider and choices, the read radius, the own-games page, the start moves per day, the map's stacks and the place suggestions; the event paths; `-mock-shared-venue`, `-mock-hosted-game`, `-mock-begun-game`. |
 | `AppConfig+FeatureFlags.swift` | `FeatureFlags.groups` and `.chat`; `tournaments`, `coaches` and `premium` are added by their own files. |
 | `AppConfig+Feedback.swift` | `Feedback`: the contact form's limits; its path. |
-| `AppConfig+GroupChats.swift` | `GroupChats` and `InviteLinks`: sizes, the per-user cap, the link's path and token pattern; the paths; `-open-url`. |
+| `AppConfig+GroupChats.swift` | `GroupChats` and `InviteLinks`: sizes, the per-user cap, the link's path and token pattern, the links of one chat that join at a time (`maxLivePerChat`); the paths; `-open-url`. |
 | `AppConfig+Groups.swift` | `Groups`: the form's limits, memberships, paging, Mine's game-rooms window; the group paths and query names; `-mock-user-id`. |
 | `AppConfig+Inbox.swift` | `Inbox`: the page size and the mock's lifetimes; the inbox paths. |
 | `AppConfig+Interests.swift` | `Interests`: the sports offered, the entry check's deadline, the pending snapshot's name; `-mock-interests`. |
@@ -102,6 +102,7 @@ A change on either side changes both. Where the code's comment names Laurel's pr
 | `AppConfig.Statistics.maxBuffered` | `statistics.max-batch-size` |
 | `AppConfig.Push.deviceRowLifetime` | `push.devices.retention` |
 | `AppConfig.Premium.productIDs` | `premium.apple.product-ids` (and the App Store's products) |
+| `AppConfig.InviteLinks.maxLivePerChat` | `invite-links.max-per-chat` |
 
 Whole enums that mirror a backend block or request type, by their comments:
 

@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// A group chat's invite link, from its info screen: the link in full, Share and Copy, the line that says whom it
-/// lets in, and for the owner the reset behind a confirmation. Every member opens it; the link is read as the sheet
-/// comes up and fades in with all that stands under it, and a failed read leaves a retry in its place.
+/// lets in, and for the owner the reset behind a confirmation. Every member opens it; the link the session holds
+/// is there at once (and gives way to a new one if the backend says it joins no longer), else one is asked for
+/// as the sheet comes up and fades in with all that stands under it, and a failed ask leaves a retry in its place.
+/// A reset that went unanswered leaves the same retry, which makes the reset again, at this opening and the next.
 struct GroupChatInviteLinkSheet: View {
     @State private var viewModel: GroupChatInviteLinkViewModel
     @State private var resetRequest: ResetRequest?
@@ -56,7 +58,7 @@ struct GroupChatInviteLinkSheet: View {
         if let request = viewModel.shareRequest {
             loaded(request)
         } else if viewModel.loadFailed {
-            EmptyStateView.inviteLinkFailed { await viewModel.load() }
+            EmptyStateView.inviteLinkFailed { await viewModel.retry() }
         } else {
             LoadingSpace()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

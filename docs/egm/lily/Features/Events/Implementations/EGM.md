@@ -106,8 +106,9 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `update` throw their fallback before any request when `CreateEventPayload(draft:)` or `UpdateEventPayload(draft:)`
   is `nil` (no coordinate).
 - Room mirroring (2026-11-15): the mock's `join` runs `rooms?.admitToEventRoom(for:)` on the joined answer; `leave`
-  bumps the event's `channelEpoch` by one (`updatingParticipation(..., channelEpoch:)`, the backend's rule) and runs
-  `leaveEventRoom(for:)`; `create` runs `registerEventRoom(for:)`; `update` runs `syncEventRoom(for:)`; every fixture
+  bumps the event's `channelEpoch` by one (`updatingParticipation(..., channelEpoch:)`) when the caller's row in
+  the room goes with it (`MockGroupRepository.holdsRow(inEventRoom:)`; always when no `rooms` is wired) and by
+  nothing when they hold none, the backend's rule, and runs `leaveEventRoom(for:)`; `create` runs `registerEventRoom(for:)`; `update` runs `syncEventRoom(for:)`; every fixture
   event ships a room (`MockGroupFixtures.make` appends `MockEventFixtures.rooms(now:)`), and wiring `rooms` registers
   one for any held event the fixtures do not ship, so every event has a room, as on the backend.
 - `RemoteEventRepository.participants` decodes `Page<EventParticipant>` and returns `items`: the backend sends
@@ -209,8 +210,15 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `.eventRemoval(.removedByHost)`. `find` answers `.eventNotFound` for a private group's game whose group the
   caller is not in (`isThere`; the mock keeps no guests), and `joined` and `past` leave such games out.
   `withdrawFromGames(ofGroup:)`, called by the group mock's leave of a private community
-  (`MockGroupRepository.onPrivateDeparture`), cancels the upcoming games the caller hosts there with their
-  rooms, takes the caller out of the ones they joined and leaves a started game's roster alone.
+  (`MockGroupRepository.onPrivateDeparture`), settles each game of that group the way the backend's pass does
+  (`../laurel`, `GroupWithdrawals`): a game ahead that the caller hosts is cancelled with its room; one ahead
+  that they joined loses them (count down by one, `isJoined` false, `channelEpoch` up by one, the room's row
+  gone); one that began, however long ago and whether or not they host it, keeps its roster (`participantCount`,
+  `isJoined`, `hostUserId` unchanged), moves its `channelEpoch` by one and loses the caller's row in its room
+  (`MockGroupRepository.leaveBegunEventRoom(for:)`), only where they hold one (a second pass changes nothing).
+  It touches nothing, and logs so at info, when the group mock holds the caller as a member of the group again;
+  what a pass took is not given back by a later admission. The pass is the caller's alone: the mock holds
+  nobody else's place in a game, so removing or banning another member runs none.
   `noteRemovedByHost(_:from:)` is the seam for the one thing the mock's single actor cannot do
   [`lily/Features/Events/Implementations/MockEventRepository+Roster.swift:MockEventRepository`].
 - `-mock-hosted-game`: one game the caller hosts with three other people in it, added once for whoever is
@@ -290,6 +298,13 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 - **2026-12-24.** `MockEventRepositoryWindowTests` (`aStartNotAheadOfNowIsRefused`, `aFinishNotAfterTheStartIsRefused`,
   a fixed instant); `MockEventRepositoryCapTests` (five cases over a clock that moves).
 - 2026-12-25: `lilyTests/Events/MockEventRosterTests.swift`, two cases in `RemoteEventRepositoryTests`.
+- The mock's departure pass, game by game as Laurel's `GroupWithdrawals` settles them:
+  `lilyTests/Events/MockPrivateGroupGamesTests.swift` (a game ahead loses the leaver and its room moves on; a
+  hosted game ahead is cancelled with its room; a begun game, an hour or five weeks old, keeps its roster and
+  its room loses the leaver's row, one member fewer and one epoch on, mirrored by the game, and a second pass
+  changes nothing; the same for a begun game the leaver hosts, which stays theirs; a game with no row of
+  theirs is left alone; back in the group nothing is given back, a pass takes nothing, and a leave without a
+  row moves no epoch).
 - **2026-12-26** (compiled, not run). `OwnGamesPageTests`, `MockEventRepositoryBegunGameTests` (8),
   `MockEventRepositoryCapTests.aStartedGameNeverComesBackToTakeAPlace`,
   `MockEventRepositoryWindowTests.theFinishIsJudgedBeforeTheEventIsReadAndTheWindowAfter`,

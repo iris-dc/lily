@@ -14,6 +14,8 @@ import Foundation
 /// the room.
 final class RoomMessageSender: RoomMessageSending {
     private let repository: any ChatRepository
+    /// Who sends: a message in the room is this send's only under the draft's id and the sender's own.
+    private let identity: any IdentityProvider
     private let cache: any ChatHistoryCache
     private let activity: any RoomActivityRecorder
     private let catchUp: ChatCatchUp
@@ -24,6 +26,7 @@ final class RoomMessageSender: RoomMessageSending {
     private let tryAgainDelay: Duration
 
     init(repository: any ChatRepository,
+         identity: any IdentityProvider,
          cache: any ChatHistoryCache,
          activity: any RoomActivityRecorder,
          catchUp: ChatCatchUp,
@@ -33,6 +36,7 @@ final class RoomMessageSender: RoomMessageSending {
          logger: any Logging,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay) {
         self.repository = repository
+        self.identity = identity
         self.cache = cache
         self.activity = activity
         self.catchUp = catchUp
@@ -47,6 +51,7 @@ final class RoomMessageSender: RoomMessageSending {
         var failure: AppError?
         var storedID: String?
         var markerMoved = false
+        let senderUserID = identity.currentUserID
         // Asked before the send: once the message is stored, a list read meanwhile flags the room for it.
         let hadNothingUnread = !group.hasUnread && !unread.hasUnread(groupID: group.id)
         let what = "Sending message \(draft.clientMessageID) in group \(group.id)"
@@ -58,15 +63,19 @@ final class RoomMessageSender: RoomMessageSending {
                                  report(error, in: group.id)
                              },
                              isExpected: { $0.isChatRefusal })
-        let went = await gate.run(what, settling: { error in await landed(draft, in: group, what: what, despite: error) }, {
+        func settle(_ error: any Error) async -> Bool {
+            await landed(draft, from: senderUserID, in: group, what: what, despite: error)
+        }
+        let went = await gate.run(what, settling: settle, {
             let sent = try await repository.send(groupID: group.id, draft)
             store(sent, in: group.id)
             storedID = sent.message.id
             markerMoved = sent.movedReadMarker
         })
         guard went else { return failure.map(MessageSendOutcome.failed) ?? .dropped }
-        // A message settled by a read of the room stands in the cached room under the draft's id.
-        let messageID = storedID ?? cache.room(for: group.id)?.message(clientMessageID: draft.clientMessageID)?.id
+        // A message settled by a read of the room stands in the cached room under the draft's id, as the sender's.
+        let settled = cache.room(for: group.id)?.message(clientMessageID: draft.clientMessageID, from: senderUserID)
+        let messageID = storedID ?? settled?.id
         if hadNothingUnread, let messageID { followWithReadMarker(messageID, in: group.id, toldBackend: markerMoved) }
         return .sent
     }
@@ -107,9 +116,14 @@ final class RoomMessageSender: RoomMessageSending {
         if realtime.moveEpoch(of: groupID, to: sent.channelEpoch) { realtime.reconcileSubscriptions() }
     }
 
-    /// The backend commits before it answers: after an answer that never came the room is read, and a message
-    /// there under the draft's id is the one this send stored.
-    private func landed(_ draft: MessageDraft, in group: SportGroup, what: String, despite error: any Error) async -> Bool {
+    /// The backend commits before it answers: after an answer that never came the room is read, and the sender's
+    /// message there under the draft's id is the one this send stored. Another member's row under the same id is
+    /// theirs: a client id is deduplicated per sender.
+    private func landed(_ draft: MessageDraft,
+                        from senderUserID: String?,
+                        in group: SportGroup,
+                        what: String,
+                        despite error: any Error) async -> Bool {
         let readBack = LostAnswer<ChatRoomState?>(category: .chat,
                                                   logger: logger,
                                                   leavesOutcomeUnknown: { $0.leavesSendOutcomeUnknown },
@@ -117,7 +131,9 @@ final class RoomMessageSender: RoomMessageSending {
                                                   // The read wrote the cache itself.
                                                   apply: { _ in })
         let id = draft.clientMessageID
-        return await readBack.settle(what, despite: error) { $0?.message(clientMessageID: id) != nil }.isLanded
+        return await readBack.settle(what, despite: error) { room in
+            room?.message(clientMessageID: id, from: senderUserID) != nil
+        }.isLanded
     }
 
     /// The room as the cache holds it after a read: its first page for a room never read, else what came since.

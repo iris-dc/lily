@@ -13,10 +13,14 @@ nonisolated enum MockGroupChatFixtures {
     static let fridayPadelToken = "MockFridayPadelInvite1"
     static let morningRunnersToken = "MockMorningRunnersLink"
     static let cityLeagueToken = "MockFullChatInviteLink"
-    /// The fixtures' invite tokens by chat.
-    static let inviteTokens = [fridayPadelID: fridayPadelToken,
-                               morningRunnersID: morningRunnersToken,
-                               cityLeagueID: cityLeagueToken]
+    /// The link each fixture chat starts with, as its owner asked for it; a launch opened with one joins by it
+    /// however many links the run asks for after.
+    static var inviteLinks: [String: [MockInviteLink]] {
+        let tokens = [fridayPadelID: (fridayPadelToken, ownerName),
+                      morningRunnersID: (morningRunnersToken, "Aiko"),
+                      cityLeagueID: (cityLeagueToken, "Dev")]
+        return tokens.mapValues { [MockInviteLink(token: $0.0, askedBy: MockGroupFixtures.memberID(for: $0.1))] }
+    }
     /// The bytes behind a token the mock issues: 128 bits, as the backend's.
     static let inviteTokenBytes = 16
     /// The chats the caller is not in, with their people, the owner first.
@@ -118,5 +122,11 @@ nonisolated enum MockGroupChatFixtures {
             now.addingTimeInterval(-daysAgo * .day)
         }
     }
+}
+
+/// A link of a mock chat that joins: its token, and who asked for it.
+nonisolated struct MockInviteLink: Hashable, Sendable {
+    let token: String
+    let askedBy: String
 }
 #endif

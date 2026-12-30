@@ -2123,3 +2123,43 @@ the first capture is `fix/y3-shots/JUDGE.md` under
   fault (eleven openings, all right): `build-test-and-simulator.md`, this date. Seen and left, in another
   slice's folder: `SettingsChoiceRow` reads `cardWidth` the same way, inside its popover alone; not measured.
   Proof: the walk in the order that failed, twice (the report `fix-lily-a.md` of the review folder).
+
+- **The invite sheet and its reset alert at the largest type size (2026-12-30, on the owner's order after the
+  check of 2026-12-29: the alert's sentence cut at rest in English and Russian, the Russian title broken as
+  «приглашен / ие?», Share and Copy broken as «Поделит / ься» and «Скопиро / вать»).** Three things, seen on a
+  402 pt phone at AX XXXL in the mock world.
+  - **The alert is the system's and scrolls what it has no room for, with no sign of it; so the words are
+    short.** The sentence is "Every link to this chat stops working." in the seven languages, and five
+    translations of the title lost "invite" (`localization.md`, this date). The alert's text column is 306 pt
+    wide, the title is set at 53 pt semibold and the sentence at 49 pt; its window is 433 pt high when each
+    button's label takes one line and 371 pt when the red one takes two («Сбросить / ссылку»). What stands at
+    rest now: the title on two lines and the sentence whole in en (three lines), ru (four), pl (four) and pt
+    (five); in fr and uk the title on two lines and four of the sentence's five lines ("… cesseront de",
+    «… перестануть»: plainly cut, the last word a drag away); in es the title on three lines, hyphenated by the
+    system ("¿Restable- / cer el / enlace?"), and three of four lines ("… chat dejarán"). No title breaks
+    without a hyphen, and no button label breaks at all.
+  - **Share and Copy were already one above the other at every size** (`LinkShareCard`'s `VStack`), so stacking
+    was not the fix. What a word lacks at that size is the capsule's own room: of the card's 354 pt the system's
+    capsule gives its label about 286 (what fits brackets it: «Поділитися», 284 pt at the button's 53 pt medium,
+    and "Skopiowano", 285, stand whole; «Поделиться», 295, does not; the old label's glyph and «Поделит», 262
+    together, had no room for the next letter). So the two labels are the bar's `DetailBarPrimaryLabel`: the
+    glyph with the word while both fit, then the word alone, then the glyph alone, never a second line; both
+    buttons carry their word as the accessibility label. At AX XXXL on the 402 pt phone: en, es, fr and pt keep
+    the glyph with the word on both buttons; pl has "Udostępnij" and "Skopiowano" alone and Copy with its glyph;
+    uk has both words alone and the check mark for "Copied"; **ru has the two glyphs alone**, since neither
+    «Поделиться» nor «Скопировать» (321 pt) fits the capsule at any layout, and the check mark for "Copied".
+    At the ordinary size nothing moved: the sheets in English and Russian are the pictures of 2026-12-29 pixel
+    for pixel below the status bar, but for the link's own characters. The iPad's form sheet was looked at
+    once: one line of link, both capsules with glyph and word in the readable column.
+  - **Left, for the owner.** (1) Whether a glyph alone is right for Russian at that size. The words can stand
+    whole there only outside the system's capsule (a text action, as "Reset link" is, has the column's 354 pt),
+    in a smaller font, or under a cap on the type size; none of these was the order. (2) Copy's capsule is
+    lower while it shows the check mark alone (ru 89 pt to 73, uk 93 to 73, for the two seconds), and what
+    stands under it steps up with it; the same step is 4 pt at the ordinary size (54 pt to 50), where the
+    label is the one it was. Both labels standing in the capsule with one drawn would end it at every size.
+  - **Evidence.** `LinkShareCardLabelTests` (the card with the Russian words is no higher than with the English
+    ones at AX XXXL, also while Copy reads "Copied", and as high at the ordinary sizes; the label's three forms
+    by the room it is given), which fails on the card as it was (two issues);
+    `LilyGroupChatTests/testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt` reads the short sentence. The
+    pictures, by language and size, with the walk's log of every frame:
+    `~/.claude/projects/<project>/groups-plan/admin-read/shots-fix/`, the report `fix-largest-type.md` beside it.

@@ -16,6 +16,9 @@ final class MockGroupRepository: GroupRepository {
     /// When the game behind an event's room starts, by room id, for the rooms the event mock registered: the
     /// backend lists a game's room among the caller's only until the game is `mineGameRoomsWindow` over.
     var gameStarts: [String: Date] = [:]
+    /// The rooms of begun games whose roster still names the caller while they hold no row there: such a room
+    /// counts one member fewer than its game has players.
+    var roomsLeftOnRoster: Set<String> = []
     /// The mock world's bucket, where the caller's own photo is read for their row in a roster.
     var photos = MockPhotoStore()
     /// The draft behind each group made here, by client id: Laurel compares a repeated create with what it stored and

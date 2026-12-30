@@ -76,6 +76,19 @@ struct RemoteGroupChatInviteLinkTests {
         await #expect(throws: AppError.network) { try await repository.join(token: token) }
     }
 
+    /// The ask has an allowance of its own, and an ask or a reset can lose a race for the chat's links: neither
+    /// is the route's failure. The first reads as the throttle any write can meet, with the wait the backend
+    /// names beside it, the second as a write to repeat.
+    @Test func anAskOverItsAllowanceOrInARaceIsNotTheRoutesFailure() async {
+        client.error = refusal("RATE_LIMITED", status: 429)
+        await #expect(throws: AppError.rateLimited(retryAfter: nil)) { try await repository.inviteLink(chatID: "c") }
+        client.error = APIError.http(status: 429, body: APIErrorBody(code: "RATE_LIMITED", message: "m"), retryAfter: 6)
+        await #expect(throws: AppError.rateLimited(retryAfter: 6)) { try await repository.inviteLink(chatID: "c") }
+        client.error = refusal("TRY_AGAIN")
+        await #expect(throws: AppError.tryAgain) { try await repository.inviteLink(chatID: "c") }
+        await #expect(throws: AppError.tryAgain) { try await repository.resetInviteLink(chatID: "c") }
+    }
+
     @Test(arguments: [APIError.http(status: 500, body: nil), .decodingFailed, .notHTTPResponse,
                       .http(status: 400, body: APIErrorBody(code: "VALIDATION_FAILED", message: "m"))])
     func everyLinkRouteFallsBackToTheSameFailure(failure: APIError) async {

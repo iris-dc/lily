@@ -3,7 +3,9 @@ import SwiftUI
 /// A link to hand out: the link in full on a card, a line about it where the sheet has one, and under them Share
 /// as the call to action with Copy as its quiet sibling. Share asks the app's presenter for the system's sheet
 /// (`ShareButton`); Copy says "Copied" in place for a moment, so the copy needs no popup. What is shared, the
-/// copy itself and its moment are the sheet's model's; the texts and the identifiers are the sheet's.
+/// copy itself and its moment are the sheet's model's; the texts and the identifiers are the sheet's. A word too
+/// long for its capsule beside the glyph stands alone, and one the capsule cannot hold at all gives way to the
+/// glyph (`DetailBarPrimaryLabel`): no label breaks inside a word.
 struct LinkShareCard: View {
     /// The link, with the name the log gives it when it is shared.
     let request: ShareRequest
@@ -43,21 +45,23 @@ struct LinkShareCard: View {
         GlassEffectContainer(spacing: DesignTokens.Spacing.md) {
             VStack(spacing: DesignTokens.Spacing.md) {
                 ShareButton(request: request) {
-                    Label(labels.share, systemImage: DesignTokens.Symbols.share)
+                    DetailBarPrimaryLabel(title: labels.share, systemImage: DesignTokens.Symbols.share)
                 }
                 .lilyProminentButton()
+                .accessibilityLabel(labels.share)
                 .accessibilityIdentifier(identifiers.share)
-                AsyncButton(action: onCopy, label: { copyLabel })
-                    .lilyGlassButton(labelColor: .lilyInk)
-                    .accessibilityIdentifier(identifiers.copy)
+                AsyncButton(action: onCopy) {
+                    DetailBarPrimaryLabel(title: copyTitle,
+                                          systemImage: isCopied ? DesignTokens.Symbols.copied : DesignTokens.Symbols.copy)
+                }
+                .lilyGlassButton(labelColor: .lilyInk)
+                .accessibilityLabel(copyTitle)
+                .accessibilityIdentifier(identifiers.copy)
             }
         }
     }
 
-    private var copyLabel: some View {
-        Label(isCopied ? labels.copied : labels.copy,
-              systemImage: isCopied ? DesignTokens.Symbols.copied : DesignTokens.Symbols.copy)
-    }
+    private var copyTitle: String { isCopied ? labels.copied : labels.copy }
 }
 
 /// What Share reads, and Copy before and for a moment after a copy.

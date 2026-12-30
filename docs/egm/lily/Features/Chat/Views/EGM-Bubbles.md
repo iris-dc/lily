@@ -67,8 +67,9 @@ Citations are `lily/<path>/<File>.swift:Symbol`, from the repository root.
   [`lily/Features/Chat/Views/MessageBubble.swift:MessageBubble.senderDeleted`].
 - A deleted message draws its placeholder in italics; a poll draws `PollBubble`; anything else `BubbleContent`
   [`lily/Features/Chat/Views/MessageBubble.swift:MessageBubble.bubble`].
-- A bubble is an accessibility container identified by the client id when the message has one, else the server id,
-  so the caller's keeps its identity across the swap from unsent to stored
+- A bubble is an accessibility container identified as its row is: the caller's own by its client id when the
+  message has one, so it keeps its identity across the swap from unsent to stored, and anybody else's (and one
+  of the caller's without a client id) by the server id, since two senders may use one client id
   [`lily/Features/Chat/Views/MessageBubble.swift:MessageBubble.identifier`].
 - A row takes at most `bubbleMaxWidthFraction` of the transcript's width and hugs its side. Lifted under its
   context menu it keeps its whole rectangle (`contentShape(.contextMenuPreview, .rect)`, 2026-12-27): the system's

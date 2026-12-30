@@ -252,7 +252,8 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   over `AppNavigation.leaveShell()`, which lowers the profile sheet and lets the landing fade in over the shell
   (the why, the film and the navigation side are in `shell-and-navigation.md`, same date). With no preparation
   `signOut()` is what it was. The order after that is unchanged: the store clears, the state flips, observers hear
-  `sessionDidEnd()`, then the pool; a sign-in that landed meanwhile still stands, and the one-sign-out slot is
+  `sessionDidEnd()`, then the pool; a sign-in that landed meanwhile still stands (superseded 2026-12-29:
+  nobody signs in while a sign-out runs, see that date), and the one-sign-out slot is
   held for the whole of it, the preparation included. A second sign-out while one is in flight is turned away by
   that slot before its preparation runs: what the first caller prepared (a cover over the shell) is the first
   one's to take back, which is why Settings notes inside its closure whether it ran.
@@ -1555,3 +1556,88 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   (`DELETE /api/me/devices?before=`), so a device registered since keeps its row. The whole of it:
   `inbox-people-and-push.md`, this date. `APIJSONCoding.instantText(_:)` is how an instant goes into a query
   item (the body encoder's form, to the second in UTC).
+
+- **Nobody signs in while a session is being ended, and every last word is followed by the end (2026-12-29,
+  carried over from the parked encryption work, which found it; the fix is the controller's and names nothing
+  of encryption).** A sign-out gave its observers their last word and then looked whether the state had
+  changed; if a sign-in had landed meanwhile it "stood down": the store and the state were left and no
+  observer heard `sessionDidEnd()`. The word can take seconds (the device's unregistration, the statistics
+  flush), and Amplify lets a sign-in through meanwhile (it ends the pool's old session on the way). What
+  followed: another account was signed in over the first account's per-user state, since most observers clear
+  in `sessionDidEnd()` alone (the chat's room cache with the opened rooms, the unread marks, the outbox, Mine,
+  the shell's lists), the shell was not built anew (`shellGeneration`), and the attachment loader and the disk
+  cache, shut in their last word (`isEnding`), stayed shut for the rest of the process: no picture loaded until
+  a relaunch. And when it was the same person signing in again, the state equalled the one being ended, so
+  the sign-out cleared the store and signed them out again a moment after their sign-in.
+  The cure is one rule in `SessionController`, with no observer changed: (1) a request is sent only once no
+  sign-out is in flight, the pool's part included (`launch` awaits `signOutInFlightEnds()`; the waiters are
+  continuations resumed as `holdingSignOutSlot` gives the slot back), so the pool hears the sign-out before
+  the next sign-in and the wait counts against the step's deadline like any wait for a turn; (2) a request
+  still out as a sign-out begins is given up (`giveUpAttemptStillOut()`: one waiting its turn is never sent, a
+  sign-in the pool answers afterwards is undone as a late one is); (3) the launch's check that answers inside
+  a sign-out is dropped (`A sign-out is running`); (4) `settleEndedSession` always tells `sessionDidEnd()`.
+  The one change of state a last word can still meet is a choice to browse made while a signed-out state was
+  being ended, which stands (store and state left, the pool not told) with the end told all the same. So the
+  latch in `AttachmentLoader` and `DiskAttachmentCache` is gone without a line changed in either: each is
+  opened by the end, and the end now always comes. Telling the observers afterwards that a sign-out stood
+  down was weighed and left: it would come after `sessionDidSignIn`, when a sweep takes the new person's
+  fresh state with it (and the push coordinator would silence the device for them).
+  What a person can reach: through the whole of a last word the state is still signed in, so the landing
+  takes no touch (`AppRootView`); the stretch they can act in is the one after it, when the session has ended
+  on the device and the pool is still being told. The slot is held through both.
+  Not covered, by reading and not run: a sign-in over a signed-in shell with no sign-out between them (the
+  landing stays up for an instant after a registration on it) tells observers `sessionDidSignIn` and no end.
+  `AppNavigation.shellLeaveDidSettle()` is still called by Settings and now only repeats what
+  `sessionDidEnd()` did. Still unpinned: the three other ends (`endExpiredSession`, `endDeletedSession`, the
+  launch check's own) with a request waiting behind them, and a sign-up, a confirmation or a reset given up
+  by a sign-out that begins.
+  Tests (written on a Mac whose simulator service was lost: type-checked, **not run** on this date; they ran
+  green on the parked branch over the same controller): `SessionControllerSignOutSlotTests` (a sign-in asked
+  for inside a last word, same account and another; a request still out; one given up while it waited; a
+  restore answer; a choice to browse), `SessionControllerPoolSignOutTests` (the pool's part, parked through
+  `FakeAuthService.holdsSignOut` / `isHoldingSignOut` / `releaseSignOut()`, a hold apart from `holdsRequests`:
+  a sign-in sent once the pool has answered or refused; a second sign-out turned away; a restore answer
+  dropped; the email form's deadline), `AppDependenciesHandOverTests` and `+Pool` (the mock composition root
+  and the app's own observers: the second account finds no cached room, unread mark, unsent bubble, list of
+  Home or Explore, Mine, or held invite link of the first, the shell is built anew, and the same person
+  signing in again stays signed in and reads their rooms), `AttachmentHandOverTests` (the real loader and disk
+  cache over folders of the test's own, across a sign-in inside a last word and across a choice to browse
+  inside one).
+
+## 2026-12-29, after the review: every sign-in's wait for its turn has the deadline, and what the slot's tests now pin (review findings RA-02 and RA-05 of `review-lily.md`)
+
+- **RA-02.** The step deadline was written for the email form, whose steps are requests; a provider that opens
+  a sheet of its own, where a person types, has none. Since a sign-in waits for a sign-out in flight, that
+  left Apple's and Google's buttons waiting without a bound, all three disabled and no popup, for as long as
+  the pool took to hear the sign-out. The rule is now one for every kind: a request that waits its turn behind
+  a sign-out or an earlier request (`AuthFlight.waitsItsTurn`) is held to `AppConfig.Auth.stepDeadline` until
+  it is sent. Past it the slot is given back with the `.authTimedOut` popup and the request is never sent, as
+  for the email form. Once the pool is asked, a provider's sign-in is waited for to its end as before, and
+  one with nothing ahead sets no timer at all (`SessionController+Slot.swift:answers`).
+- **RA-05, the slot.** `SessionControllerSlotEndsTests`: a sign-in asked for while the pool is told of an
+  expired session's end, of a deleted account's end, or inside the last word of the end the restore brings,
+  is sent once that end is over; a sign-up, a confirmation, a new password and a reset's request still out
+  when a sign-out begins are answered by the pool all the same and sign nobody in (`answersCancelledCalls`);
+  a request that wakes into a second sign-out goes on waiting (the `while` of `signOutInFlightEnds`), is
+  given up by it and is never sent. `SessionControllerPoolSignOutTests` has the provider's deadline: past it
+  behind the pool, sent after its turn, and with nothing ahead.
+- **RA-05, the hand-over over every store.** The two hand-over tests now run over one root
+  (`AppDependenciesHandOverTests+Stores.makeRoot`: the mock world with the caller a coach, a profile without
+  interests, Premium one game short of a milestone and offering its welcome, list snapshots as files in a
+  folder of the test's own) for an account that registered on the device, and fill and read twenty-seven
+  stores, found from `AppDependencies.finishWiring` and the four `sessionObservers` lists: the chat cache,
+  unread marks, unsent bubbles, Explore's and Home's events, Find's coaches, Mine, the held and the opened
+  invite link, the inbox, the profile, the account, the block list, bookings, the own coach, packs, the
+  coach's kept answers, the coach cache, the review sheet, a coach photo on its way up, Premium, its Home
+  card, the welcome offer, the interests page, a tournament's page, the device registration, and the list
+  snapshots on disk. Each test first proves every one of them holds something. None holds anything when the
+  last observer hears the end (the last word's test) or while the pool is being told (the pool's test), and
+  none once the second account is in. **No store kept the first account's data.**
+- **What stays, by design.** Five choices live in `UserDefaults` for the device and are a guest's too: the
+  language, the currency, Explore's saved filter, Find's saved filter and the push mutes ("a mute is per
+  device, like the permission it refines", `inbox-people-and-push.md`). The tests pin the mute as staying.
+  Whether a saved filter should go with the account is the owner's call; nothing was changed.
+- **Not read over the root, and why.** The attachment loader, its disk cache and the unsent files are covered
+  by `AttachmentHandOverTests` over folders of the test's own: the root's are the process's, which another
+  suite's sign-out sweeps. The realtime connection, the two fetch-aheads and the interaction recorder hold
+  requests, not answers.

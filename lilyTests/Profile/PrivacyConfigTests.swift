@@ -60,6 +60,19 @@ struct PrivacyConfigTests {
         #expect(last.contains("does not cancel the subscription") && last.contains("coach page is deleted"))
     }
 
+    /// Who reads a chat is said in the served page's words: a moderator, for one of three reasons, each read on
+    /// the audit log, and no moderator removes a message.
+    @Test func thePolicySaysWhenAModeratorReadsAChat() throws {
+        let moderation = try #require(Privacy.storage.paragraphs.first(where: { $0.lead == "Moderation." })).body
+        #expect(moderation.contains("""
+            A chat message cannot be reported, so no report holds a copy of one. A moderator can read the \
+            messages and files of a chat when that is needed to keep the service safe, to help with a problem \
+            you ask us about, or to meet a legal duty. Each such read is recorded in the audit log with the \
+            moderator and the reason. No moderator removes a chat message.
+            """))
+        #expect(moderation.contains("never message text"), "the audit log still holds no message's words")
+    }
+
     /// Every key the screen shows, in English (the keys themselves): each section's texts.
     private static var copyTexts: [String] {
         Privacy.sections.flatMap { section in

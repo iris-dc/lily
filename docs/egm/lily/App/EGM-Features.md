@@ -41,8 +41,9 @@ choose between the backend and the mock (the data layer chose once, at launch).
   builds.
 - `lily/App/AppDependencies+Groups.swift:GroupDependencies`: the collaborators of groups, chat, the inbox and
   moderation for the app's lifetime: `myGroups`, `me`, `inbox`, `blocks`, `chatHistory`, `outbox`,
-  `unreadCenter`, `catchUp`, `realtime`, `attachments`, `pasteboard`, `groupChanges`, `tournamentChanges`,
-  `tournamentDetails`, `tournamentPreloader`, and `sessionObservers`.
+  `unreadCenter`, `catchUp`, `realtime`, `attachments`, `pasteboard`, `heldInviteLinks` (the one
+  `InviteLinkMemory`: the group chats' invite links the session was answered, which every link sheet reads),
+  `groupChanges`, `tournamentChanges`, `tournamentDetails`, `tournamentPreloader`, and `sessionObservers`.
 - Accessors: `groupRepository`, `inviteRepository`, `pendingInviteRepository`, `tournamentInviteRepository`,
   `eventInviteRepository`, `meRepository`, `moderationRepository`, `myGroups`, `me`, `blocks`, `groupChanges`
   (`lily/App/AppDependencies+Groups.swift:myGroups`); `inboxRepository`, `inbox`
@@ -148,8 +149,8 @@ choose between the backend and the mock (the data layer chose once, at launch).
 - `GroupDependencies` is built once; every screen reads the same `MyGroupsStore`, `InboxStore`, `BlockListStore`,
   chat history cache, outbox and realtime controller (`lily/App/AppDependencies+Groups.swift:GroupDependencies`).
 - The groups' session observers are told in this order: Mine, me, the inbox, the blocks, the chat history, the
-  catch-up, the outbox, the unsent files, the unread centre, the attachment loader, the attachment cache, the
-  realtime controller, the tournament preloader, the tournament details. The loader ends its downloads before
+  catch-up, the outbox, the unsent files, the unread centre, the held invite links, the attachment loader,
+  the attachment cache, the realtime controller, the tournament preloader, the tournament details. The loader ends its downloads before
   the cache sweeps; the outbox drops its files before their folder is swept
   (`lily/App/AppDependencies+Groups.swift:sessionObservers`).
 - The realtime endpoint provider is built once `MeStore` exists, because the real one reads what `GET /api/me`

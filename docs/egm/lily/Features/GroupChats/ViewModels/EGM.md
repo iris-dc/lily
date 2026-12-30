@@ -14,7 +14,7 @@ which actions the caller is offered and the ending of the room everywhere once t
 sheet models conform to `DraftSubmitting` (`Issue` is `GroupChatDraft.Issue`), so the shared `DraftSheet` drives
 them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`. The screens are in
 [Views](../Views/EGM.md). Invite links (2026-12-02) add two more: `GroupChatInviteLinkViewModel` (the link sheet of
-the info screen: the link read once, copied, reset by the owner) and `JoinGroupChatViewModel` (the sheet a link
+the info screen: a link asked for once a session and kept in memory, copied, reset by the owner) and `JoinGroupChatViewModel` (the sheet a link
 opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`; neither logs a link or a token.
 Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy button reads "Copied" in a
 `MomentaryFlag` ([Concurrency](../../../Core/Concurrency/EGM.md)), the flag the coach share sheet's model
@@ -61,11 +61,11 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `refreshFromStore()`; private `endIfOut()`.
 - `@Observable final class GroupChatInviteLinkViewModel`
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel]` (2026-12-02);
-  `init(chat: SportGroup, repository: any GroupChatRepository, pasteboard: any Pasteboard, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, sleep: @escaping Sleep = systemSleep)`;
+  `init(chat: SportGroup, repository: any GroupChatRepository, links: any InviteLinkKeeping, pasteboard: any Pasteboard, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, sleep: @escaping Sleep = systemSleep)`;
   read-only `link: URL?`, `isLoading`, `loadFailed`, `isResetting`, `justCopied` (since 2026-12-11 (Phase 2)
   computed, `copied.isRaised`; a stored flag until then); `let canReset: Bool`;
   `phase: LoadPhase` (2026-12-10; [Changes](../../../Core/Changes/EGM.md));
-  `load() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copied: MomentaryFlag` (since
+  `load() async`, `retry() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copied: MomentaryFlag` (since
   2026-12-11 (Phase 2), built in `init` from `AppConfig.AssociatedLinks.copiedDuration` and the `sleep` given;
   until then the model kept `sleep` and a count of its copies, `copies`), `noteLoadFailure()`,
   `landed(_:replacing:despite:)`.
@@ -189,21 +189,51 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
 - Main-actor isolated by the target's default; the `startRoom`, `onCreated` and `onChange` callbacks are
   `@MainActor`.
-- Link sheet: `canReset` is `chat.role == .owner`. `load()` is dropped while one is out and once a link is held, so
-  the link is read once; the read makes the link when the chat has none, so it runs in the gate (one `TRY_AGAIN`
-  repeat, a cancellation silent). A failed read sets `loadFailed`, is logged at error and reaches the popup; the
-  next `load()` clears the flag and reads again
-  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:load]`. `phase` (2026-12-10) is
+- Link sheet: `canReset` is `chat.role == .owner`. The backend answers a new link at every ask and a chat holds
+  only so many, so the sheet asks once a session: `init` takes the link the session holds for the chat
+  (`InviteLinkKeeping.link(of:)`), which is on the first frame of a sheet that opens again, and `load()` is
+  dropped while one is out and once a link is held. The backend ends links without a word to their holders
+  (the owner's reset on another device, the chat's cap), so a link held as the sheet opened is asked about
+  once an opening, by the first `load()`: `repository.previewInvite(token:)`, a read that makes no link.
+  `AppError.inviteLinkNotFound` takes the link off the screen and out of the session's memory
+  (`InviteLinkKeeping.forget`), unless a reset put another in its place meanwhile, and the same `load()` asks
+  for one; any other answer, a failure of any other kind and a cancellation keep the link and show nothing
+  (debug lines). A link the sheet was answered itself, a later `load()` and a link that is not the app's shape
+  are not asked about
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:dropIfDead]`. The ask makes a link, so it runs in the gate (one
+  `TRY_AGAIN` repeat, a cancellation silent), and its answer is kept (`InviteLinkKeeping.keep`). A failed ask
+  keeps nothing, sets `loadFailed`, is logged (at warning for the route's used-up allowance, `.rateLimited`,
+  else at error) and reaches the popup, the allowance in the popup's rate-limit words; the next `load()` clears
+  the flag and asks again. While a reset is owed and the caller may reset (`canReset` and
+  `InviteLinkKeeping.owesReset`), `init` sets `loadFailed`, so the sheet stands on its retry from its first
+  frame, and `load()` does nothing: the opening asks for no link and writes nothing. `retry()` is the sheet's
+  retry: the owed reset when one is, else `load()`
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:load]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:retry]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:hold]`. `phase` (2026-12-10) is
   `.arrived` once a link is held, else `.failed` while `loadFailed`, else `.waiting` (before the first read and
   through a retry), never `.gone`; a reset swaps the link under `.arrived`, so what the sheet keys by the phase
   stays put
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:phase]`.
-- `reset()` needs `canReset`, a held link and no reset in flight. A failure that leaves the outcome unknown
-  (`.network`, `.inviteLinkUnavailable`) reads the link back through `LostAnswer` before any popup: the fresh link
-  is shown, and a link other than the old one means the reset landed (nothing reported). A refusal, or a read-back
-  that finds the same link or fails, reaches the popup and keeps the link on screen
+- `reset()` needs `canReset`, a held link and no reset in flight; its answer is shown and kept. It runs in the
+  gate like the ask, so a lost race for the chat's links (`TRY_AGAIN`) is repeated once and the repeat's answer
+  is the link; lost twice it is a refusal. A refusal
+  reaches the popup and keeps the link on screen and in the session's memory. A failure that leaves the outcome
+  unknown (`.network`, `.inviteLinkUnavailable`) cannot be settled by asking for a link (that is always a new
+  one), so the reset is made once more (with its own `TRY_AGAIN` repeat): two resets leave one live link as one
+  does, the repeat's answer is shown and nothing is reported. When the repeat gives no answer or is refused,
+  nothing says whether the link held still joins, nor whether the others were ended: `link` becomes `nil`,
+  `loadFailed` is set so the sheet stands on its retry, the first failure reaches the popup, and the reset is
+  owed (`InviteLinkKeeping.noteResetOwed`), unless the repeat's refusal is for good
+  (`AppError.refusesInviteLinkResetForGood`: `.groupNotFound`, `.notAMember`, `.insufficientRole`), which only
+  forgets the link. An owed reset is made by `retry()` (`resetOwed`): in the gate, `isResetting` throughout,
+  its answer shown, kept and the debt ended; a failure reaches the popup and leaves the retry with the reset
+  still owed, except a refusal for good, which ends the debt (`InviteLinkKeeping.settleReset`) so that the
+  next retry asks. No link is asked for, by this sheet or the next opening, while the reset is owed: an ask
+  ends no link
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:reset]`,
-  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:landed]`.
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:resetAgain]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:resetOwed]`.
 - `copy()` puts `link.absoluteString` on the pasteboard, sets `justCopied` and clears it after
   `AppConfig.AssociatedLinks.copiedDuration` (2 s; `AppConfig.InviteLinks.copiedDuration` until 2026-12-11
   (Phase 2), when the constant moved) unless a later copy started meanwhile; without a link it
@@ -283,14 +313,24 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `[lily/Core/Auth/Interfaces/IdentityProvider.swift:IdentityProvider.isStillCaller]`.
 - No `Task {}` spawns and no timers of their own beyond the `tryAgainDelay` sleep inside `WriteGate` and
   `CreateFlow`; no `.errorPopup` mounts.
-- Invite links (2026-12-02): `repository.inviteLink(chatID:)` on the first load and on a reset's read-back,
-  `repository.resetInviteLink(chatID:)`, `pasteboard.copy(_:)`, one `sleep` per copy (slept by the model's
+- Invite links: `repository.inviteLink(chatID:)` on a load while the session holds no link of the chat,
+  `repository.resetInviteLink(chatID:)` on a reset, once more after a lost answer and on every retry of an
+  owed reset, the session's `InviteLinkKeeping` written with every answer and, after an unsettled reset,
+  emptied of the chat's link and told the reset is owed,
+  `pasteboard.copy(_:)`, one `sleep` per copy (slept by the model's
   `MomentaryFlag` since 2026-12-11 (Phase 2));
-  `repository.previewInvite(token:)` on a load, a read-back and a catch-up, `repository.join(token:)`,
+  `repository.previewInvite(token:)` on a load, a read-back and a catch-up, and once by the link sheet that
+  opens on a held link, `repository.join(token:)`,
   `store.add(chat)` and `onJoined(chat)` after a join. Logging under `.groups`: debug "Invite link of group chat
-  <id> loaded" and "... copied", info "Invite link of group chat <id> reset"; the gate's "<what> failed" lines for
-  "Reading the invite link of group chat <id>", "Resetting the invite link of group chat <id>" and "Joining group
-  chat <id> by invite link"; debug "Invite link leads to group chat <id> (<n> members)", warning "An invite link no
+  <id> answered" and "... copied", debug "Invite link of group chat <id> held from an earlier opening still
+  joins" and "... could not be checked and is kept: <error>", info "Invite link of group chat <id> held from an
+  earlier opening joins no longer: asking for another", info "Invite link of group chat <id> reset" and "... reset by the repeat",
+  info "Resetting the invite link of group chat <id>: the answer was lost, resetting once more", warning "Invite
+  link of group chat <id> is held no longer: its reset's answer was lost and the repeat failed (<error>); the
+  reset is owed" (or "is off"), info "Invite link of group chat <id> reset: the reset owed is settled" and
+  "The reset owed for group chat <id> is off: this person resets nothing there"; the
+  gate's "<what> failed" lines for "Asking for an invite link of group chat <id>", "Resetting the invite link of
+  group chat <id>", "Resetting the invite link of group chat <id>, as owed" and "Joining group chat <id> by invite link"; debug "Invite link leads to group chat <id> (<n> members)", warning "An invite link no
   longer works", error "Reading an invite link failed", info "Group chat <id> entered by invite link (<n>
   members)" and "Group chat <id> opened from its invite link; the caller is in it already", warning "Could not
   refresh an invite link's chat after a refused join"; the gate's line for someone already in reads "Fetching group
@@ -308,8 +348,23 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   (the aligned create in `aDraftChangedAfterAnUnknownOutcomeIsBroughtInLineWithTheStoredChat` and
   `aFailedAligningKeepsTheSheetAndTheNextSubmitAlignsAgain`), `GroupChatSheetsViewModelTests.swift` (the add's
   read-back and catch-up, the rename), `GroupChatInfoViewModelTests.swift`).
-- Invite links: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift` (`theLinkIsReadOnceForTheChat`,
-  `onlyTheOwnerResets`, `aLostAnswerWhoseResetLandedShowsTheNewLinkWithoutAPopup`,
+- Invite links: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift` (`theLinkIsAskedForOnceForTheChat`,
+  `onlyTheOwnerResets`, `aRefusedResetReachesThePopupAndKeepsTheLink`) and `+Kept.swift`
+  (`theAnsweredLinkIsShownAgainWithoutAnotherAsk`, `theLinksGoWhenTheSessionChangesHands`,
+  `aFailedAskKeepsNothing`, `anAskOverItsAllowanceIsSaidByThePopup` (with the wait the refusal names and
+  without), `anAskThatLosesTheRaceTwiceLeavesTheRetry`, `aLostRaceOnTheResetIsRepeatedOnce`,
+  `aResetThatLosesTheRaceTwiceKeepsTheLinkUnderThePopup`, `aResetWhoseAnswerWasLostIsMadeOnceMore`,
+  `theRepeatedResetRepeatsALostRace`), `+OwedReset.swift` (`aResetThatWentUnansweredIsOwedAndTheRetryMakesIt`,
+  `anOwedResetThatFailsAgainStaysOwed`, `aSheetOpenedAgainWithTheResetOwedStandsOnItsRetry`,
+  `aResetRefusedForGoodIsOwedNoLonger`, `theDebtIsTheOwnersAndTheSessions`), `+HeldLink.swift` (the check
+  of a held link: `aHeldLinkThatStillJoinsIsCheckedOnceAnOpeningAndKept`, `aLinkAnsweredInThisOpeningIsNotChecked`,
+  `aHeldLinkThatDiedIsForgottenAndAnotherAskedFor`, `aDeadLinkWhoseReplacementFailsLeavesTheRetry`,
+  `aCheckThatCouldNotBeMadeKeepsTheLinkAndSaysNothing`, `aCheckCutShortByTheSheetKeepsTheLink`,
+  `aCheckAnsweredAfterAResetLeavesTheResetsLinkAlone`) and, over the mock backend,
+  `InviteLinkSheetOverMockTests.swift` (a link the owner's other phone reset and one the chat's cap ended are
+  replaced when the sheet opens again; one that still joins is shown again and none is spent; a reset tapped
+  offline is made by the retry, in the same sheet and in one opened again, leaving the mock one link and the
+  earlier ones dead: `aResetTappedOfflineIsMadeByTheRetry`),
   `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace` (the one sleep asked for is
   `AppConfig.AssociatedLinks.copiedDuration` since 2026-12-11 (Phase 2)),
   `anEarlierCopysTimerDoesNotEndALaterOnesConfirmation`, `thereIsNothingToCopyBeforeTheLinkIsRead`, and,
@@ -328,8 +383,8 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
 
 ### The follow-up after the merge, 2026-12-26 (part 11)
 
-- `AppError.leavesInviteLinkOutcomeUnknown` (`.network` or `.inviteLinkUnavailable`) is the one test both link
-  view models hand `LostAnswer`
+- `AppError.leavesInviteLinkOutcomeUnknown` (`.network` or `.inviteLinkUnavailable`) is the one test of both link
+  view models: the join's hands it to `LostAnswer`, the link sheet's repeats its reset on it
   [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:AppError.leavesInviteLinkOutcomeUnknown`].
 - `GroupChatInviteLinkViewModel.copy()` copies through `Pasteboard.copy(secret:for:)` with
   `AppConfig.InviteLinks.copyLifetime`: the link stays on this device and leaves the clipboard after ten minutes

@@ -12,6 +12,7 @@ struct InviteLinkShareRequestTests {
     private func makeViewModel() -> GroupChatInviteLinkViewModel {
         GroupChatInviteLinkViewModel(chat: .groupChatFixture(id: "c", role: .owner),
                                      repository: repository,
+                                     links: InviteLinkMemory(),
                                      pasteboard: SpyPasteboard(),
                                      errorCenter: ErrorCenter(logger: logger),
                                      logger: logger,

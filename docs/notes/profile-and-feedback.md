@@ -715,3 +715,56 @@ says what became of it. `ActivityPagingTests`: `aReloadKeepsThePagesReadAndRenew
   rotation, an accessibility type size (the rule for it is unit-tested only). Tests: `ChoiceListPlacementTests`;
   the walks `LilySettingsTests.testPickingALanguageInSettingsRelabelsItInPlace`, `LilyLanguageTests` and
   `LilyProfileTests.testPickingACurrencyOnProfileChangesThePriceFieldsSymbol` pick from the lists.
+
+## 2026-12-29: the legal texts say that a moderator can read a chat (the owner's decision; the app's half of Laurel's change)
+
+The owner, today: "I changed my mind about admins not being able to read chats. Let's revert it. Admins should
+be able to read", and, asked how: through an audited command, read only. Laurel has the read (three operator
+routes and the `admin chat` commands; each call takes a reason and leaves one entry on the audit log, and a
+read that cannot be recorded is refused) and its two pages say so. The app follows the pages word for word and
+changes nothing else: it calls none of those routes and offers an operator nothing, as before. What the owner
+did not take back stands: nothing a person writes is censored, filtered or judged, a chat message cannot be
+reported, and no operator removes one (`AGENTS.md`, "No censorship", reworded in place). Superseded and marked
+in `chat.md`, 2026-12-27: "No operator reads a chat" and the two legal sentences quoted there.
+
+- **Privacy policy, "Moderation."** (`AppBranding+PrivacyDetails.swift`). "A chat message cannot be reported, so
+  no report holds a copy of one, and no moderator reads a chat." reads "A chat message cannot be reported, so no
+  report holds a copy of one. A moderator can read the messages and files of a chat when that is needed to keep
+  the service safe, to help with a problem you ask us about, or to meet a legal duty. Each such read is recorded
+  in the audit log with the moderator and the reason. No moderator removes a chat message."
+- **Terms, "Reporting and moderation"** (`AppBranding+Terms.swift`). "A chat message cannot be reported, and no
+  moderator reads or removes one: a message is removed by its author or by an admin of its chat." reads "A chat
+  message cannot be reported, and a moderator may read a chat for safety, support or legal reasons and never
+  removes a message: a message is removed by its author or by an admin of its chat."
+- **No date and no version to change.** The page's stamp reads "Last updated 29 December 2026."; the app shows
+  neither a date nor a version of either document (the owner's decisions of 2026-11-08, above), and Laurel left
+  the terms' version at 1, so nothing asks anybody to accept anything again.
+- **Sentences left as they were, for the owner to read beside the new ones** (Laurel's report names the same
+  two): "Only the coach and the client see a session and its notes." ("Coaching.": a moderator who reads the two
+  people's conversation sees the session's card and the note sent with a request) and "a private group only to
+  its members" ("Who we share data with").
+- **The catalog.** The two paragraphs' keys are replaced in place, each translation the old one with the new
+  clauses set in; the six languages owe a native read (`localization.md`, this date).
+- **The contract.** `docs/egm/lily/Config/EGM-AppBranding.md` states what the two documents say of a chat's
+  reader. No other contract of the app stated the old rule: `Features/Chat/Interfaces` says an operator who is
+  no member is refused like any stranger on the routes the app calls, which stands.
+- **Tests.** `PrivacyConfigTests.thePolicySaysWhenAModeratorReadsAChat` and
+  `TermsConfigTests.theTermsSayWhenAModeratorReadsAChat` pin the two passages whole; no test pinned the old
+  sentences.
+- **Checked.** The pages' text (tags and entities taken out) against the app's literals and the catalog's keys,
+  by a script kept outside the tree at the time (its output is in
+  `~/.claude/projects/<project>/groups-plan/admin-read/words.md`): every sentence Laurel changed is in the app's
+  source and in a catalog key, the two it replaced are gone from both, the eight paragraphs of either page that
+  speak of a moderator or a chat are equal character for character, and the two pinned passages are on the
+  pages word for word. Of the other eighteen paragraphs fifteen are equal; the three that differ did before and
+  are the app's own wording by decision (the terms' and the policy's "Changes", and "described above" where the
+  page says "in section 2"). `./scripts/ci.sh lint`: `==> lint OK`. A compile for testing without the simulator
+  service (`generic/platform=iOS Simulator`, continuing after errors): the four changed sources compiled for
+  both architectures with no Swift error, `CompileAssetCatalogVariant` the one failed command (no runtime); the
+  six compiled string tables hold both new keys with the catalog's values and neither old one.
+- **Not checked.** No test ran and nothing was seen on a screen: the Mac's simulator service was lost. To run
+  once it is back: `PrivacyConfigTests`, `TermsConfigTests`, `LocalizedCatalogTests`, `SignUpAgreementTests`
+  and the other catalog and language suites; the walks `LilySettingsTests.testThePrivacyRowPushesThePolicyInApp`,
+  `testTheTermsRowPushesTheTermsInApp` and `LilySignInTests.testSignUpShowsTheAgreementFootnoteWithWorkingLinks`
+  (the moderation paragraph of the policy is 251 characters longer; the screen scrolls). The six translations
+  by a native reader.

@@ -105,11 +105,14 @@ nonisolated extension AppBranding.Privacy {
     private static var moderationKept: Paragraph {
         Paragraph(lead: localized("Moderation."), body: localized("""
             An abuse report, including a copy of a reported review so it can be judged even after a \
-            deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one, and \
-            no moderator reads a chat. Moderator actions, and every event and account deletion, are written to \
-            an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's \
-            name, a status, a reason — never message text or email addresses, and has no expiry, because it is \
-            what holds moderators accountable (our legitimate interest in keeping the service safe).
+            deletion, is kept 180 days. A chat message cannot be reported, so no report holds a copy of one. A \
+            moderator can read the messages and files of a chat when that is needed to keep the service safe, to \
+            help with a problem you ask us about, or to meet a legal duty. Each such read is recorded in the audit \
+            log with the moderator and the reason. No moderator removes a chat message. Moderator actions, and \
+            every event and account deletion, are written to an audit log that holds identifiers and short labels \
+            of what changed — an event's title, a group's or tournament's name, a status, a reason — never message \
+            text or email addresses, and has no expiry, because it is what holds moderators accountable (our \
+            legitimate interest in keeping the service safe).
             """))
     }
 

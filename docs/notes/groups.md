@@ -209,7 +209,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   hold the same load-and-search state twice.
 - 2026-12-02 — **Group chat invite links** (on the owner's "let's add an invite to the chat. So that anyone can join
   by link invite"; the contract with Laurel is `groups-plan/group-chat-invite-links-plan.md`, rose needs nothing).
-  A chat has at most one link, `https://api.iskra.red/join#<token>` (written on `iskra.red` since 2026-12-13,
+  A chat has at most one link (superseded 2026-12-29: every ask makes a link and a chat holds twenty; see that
+  date), `https://api.iskra.red/join#<token>` (written on `iskra.red` since 2026-12-13,
   both hosts opened; see that date): 128 random bits as 22 base64url characters in
   the **fragment**, which no browser sends, so the token reaches no server log, proxy or referrer. Any member reads
   and shares it, the owner resets it (the old link is dead at once, also for people who were removed, which the
@@ -244,7 +245,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   reads "Copied" with a checkmark for two seconds instead of raising a popup, and for the owner "Reset link" behind
   the centered alert "Reset the invite link?". `GroupChatInviteLinkViewModel` reads the link once through a
   `WriteGate` (the read makes the link when the chat has none, so `TRY_AGAIN` is repeated), and a reset whose answer
-  was lost reads the link back before any popup (`LostAnswer`: another link means it landed).
+  was lost reads the link back before any popup (`LostAnswer`: another link means it landed) (superseded
+  2026-12-29: a link asked for is always another one, so the reset is repeated instead; see that date).
   **Joining.** The root wears `inviteLinkSheets(dependencies:)` (`InviteLinkPresenter`): `.onOpenURL` and
   `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` hand the URL to `InviteLinkRouter` (`Core/Navigation`),
   which keeps a parsed link as pending, ignores anything else, takes the profile sheet down and drops the link with
@@ -683,3 +685,122 @@ Not run on a simulator (the service was lost during the step); the tests compile
   so `sendIfServed` answers `nil` and the sheet shows its empty state. Only reads go through `sendIfServed`
   (the pending invites, the packs' list, the Premium state): a write answered 405 stays a failure
   (`PendingInvitesTests.aBackendWithoutTheRouteServesNothing`).
+
+## 2026-12-29: a group chat's invite links are made per ask, and the session keeps the one it was answered
+
+Carried over from the parked encryption work, whose review found the token stored readable; nothing of
+encryption comes with it. Built to the wire as `groups-plan/e2ee-review/fix-laurel-chat.md` names it ("Wire
+changes" and "Refinement"), then held against Laurel's report of this round once it stood
+(`groups-plan/admin-read/laurel-carry.md`, "Wire changes (what the app must follow)"): the ask's `409
+TRY_AGAIN` and `429 RATE_LIMITED` with `Retry-After`, the `404 INVITE_LINK_NOT_FOUND` of an ended link at the
+preview and the join, the cap of twenty with the asker's own oldest first, and the reset's `200 {url}` as the
+only link that joins. Nothing in the app or the mock differed; four tests were added for what no test held
+(below).
+
+**What changed at the backend.** Laurel keeps no readable token any more, only the digests of a chat's live
+links, so it has no link it could answer twice: every `POST …/invite-link` makes a new one. A chat holds
+twenty (`invite-links.max-per-chat`); one more ask ends the asker's own oldest, or the chat's oldest when the
+asker holds none, so nobody ends other members' links by asking. A reset ends them all and answers the only
+one that joins from then on. The ask has a rate bucket of its own and may answer `429`, and an ask or a reset
+that loses a race for the chat's list is `409 TRY_AGAIN`. No route, field or code changed.
+
+**What followed in the app.**
+
+- **The sheet asks once a session.** A sheet that asked at every opening would spend one of the chat's twenty
+  each time and hand the person a different link at every look. `InviteLinkMemory` (`InviteLinkKeeping`, one
+  for the app's lifetime, `GroupDependencies.heldInviteLinks`, among the session's observers) keeps the link
+  each chat's sheet was answered, in memory alone: a link lets its holder in and is written nowhere.
+  `GroupChatInviteLinkViewModel` starts from it (the link is on the first frame of a sheet that opens again)
+  and asks only when none is held. The memory is emptied when the session ends and when a sign-in or the
+  launch's restore begins one. After a reset it holds the reset's answer, the only link that joins.
+- **A held link is asked about once an opening.** A session is the process's lifetime, days on a phone, and
+  the backend ends links without a word to whoever holds them (the owner's reset on another device, the
+  chat's cap), and a member has no reset to get out of a dead one. So a sheet that opens on a held link shows
+  it at once and its first `load()` asks the preview whether it still joins
+  (`GroupChatRepository.previewInvite(token:)`, the read the join sheet uses: it makes no link and spends none
+  of the chat's twenty). Only `inviteLinkNotFound` drops the link: it leaves the screen and the memory, and
+  the same `load()` asks for another, which is kept. Any other answer keeps it; so does a check that could
+  not be made (offline, the preview's allowance used up, an answer without a known code) and one cut short by
+  the sheet going away, and none of them shows or warns of anything: the link may well join. A later `load()`
+  (the content appearing again, the retry) does not ask, and neither does a sheet that was just answered its
+  link. A reset that lands while the check is out is left alone (the check drops only the link it asked
+  about). The cost: one preview a sheet opening that finds a held link; between the check and its answer the
+  held link is on screen with Share and Copy, so a dead one can be shared for that long.
+- **A reset whose answer was lost** used to read the link back and compare it with the old one. A link asked
+  for is now always another one, so that proves nothing: the reset is made once more (two resets leave one
+  live link, as one does; the repeat has its own `TRY_AGAIN` repeat), and its answer is the link. When the
+  repeat gives no answer or is refused, nothing says whether the link held still joins: it is dropped from
+  the screen and from the session, the first failure reaches the popup, and the sheet stands on its retry,
+  whose ask is answered a link that joins whichever way the resets went (superseded 2026-12-29, after the
+  review: the retry makes the reset again, see the entry of that name). A refused reset (the allowance, a
+  suspended account, a chat that is gone) keeps the link as before.
+- **The ask's allowance** reaches the app as `.rateLimited` like any `429`, with the wait its `Retry-After`
+  names (a few seconds: ten asks a minute, five at once), and is said by the shared popup in its rate-limit
+  words; the sheet stands on its retry. The log takes it at warning, as the refusal any write can meet. A
+  refused ask still costs one of the allowance, and the retry is not held back for the wait: the popup says
+  to try again in a few seconds.
+- **A lost race** (`409 TRY_AGAIN`, the chat's links written at the same moment) is repeated once by the
+  sheet's gate, for the ask and for the reset alike, as every write of the app is (`WriteGate`,
+  `LostRace.attemptTwice`); the repeat's answer is the link shown and kept. Lost twice, the ask leaves the
+  retry and the reset leaves the link on screen, each under the popup.
+- **The mock** makes a token per ask, keeps a chat's live links oldest first with who asked for each
+  (`MockInviteLink`), makes room at the cap (`AppConfig.InviteLinks.maxLivePerChat`) by ending the asker's
+  own, oldest first, and the chat's oldest only for what those do not cover, and a reset leaves the one it
+  answers. The fixture chats start with the link their owner asked for, which goes on joining, so a launch
+  opened with one (`-open-url`) walks the join as before. The mock keeps no allowance for asks: nothing in a
+  mock run can reach one now that the sheet asks once a session.
+- **Nothing takes two answers for one link any more.** Changed with it: the mock's suite, the link sheet's
+  suite (now with `+Kept` and `+HeldLink`), `LinkHostsRoutingTests.theMocksHandOutLinksOnTheSitesHost`,
+  `AppDependenciesGroupChatTests` and the UI walk `testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt` (a
+  member reads a link made for the ask, not the fixture's).
+- **The words stay** (superseded 2026-12-29, after the review: the sentence was replaced, see the entry of
+  that name). "The current link stops working, also for people who were removed from the chat." is
+  still true of the link on screen; that a reset ends every other link of the chat too is not said. New copy
+  is the owner's call, and so is a way for a member to ask for a new link.
+
+Tests (type-checked, **not run** on this date: the Mac's simulator service was lost; they ran green on the
+parked branch over the same view model and mock, but for the four added after Laurel's report:
+`anAskThatLosesTheRaceTwiceLeavesTheRetry`, `aLostRaceOnTheResetIsRepeatedOnce`,
+`aResetThatLosesTheRaceTwiceKeepsTheLinkUnderThePopup`, the allowance's popup with a named wait, and in
+the mock's suite a reset that ends another member's link too): `GroupChatInviteLinkViewModelTests` with `+Kept` and
+`+HeldLink`, `InviteLinkSheetOverMockTests`, `MockGroupChatInviteLinkTests`,
+`RemoteGroupChatInviteLinkTests.anAskOverItsAllowanceOrInARaceIsNotTheRoutesFailure`,
+`AppDependenciesGroupChatTests`, `LinkHostsRoutingTests`; the hand-over tests of `auth-and-backend.md`, this
+date, look for a held link after the session changed hands.
+
+## 2026-12-29, after the review: a reset that went unanswered is owed, and the question says what a reset ends (review findings RA-01 and RA-04 of `review-lily.md`)
+
+- **What was wrong (RA-01).** When a reset and its one repeat both failed, the sheet dropped the link and
+  stood on "Try again", which asked for a link. An ask ends no link. The commonest way there is a reset tapped
+  with no connection: neither request left the phone, every old link still joined, and the retry showed a link
+  the sheet had never shown, with nothing to say the reset had not happened. The reset is the only revocation
+  a chat has.
+- **The rule now.** A reset the owner asked for whose answer and repeat both went unanswered is **owed**
+  (`InviteLinkKeeping.owesReset`, kept with the links in `InviteLinkMemory`, so for the session and not on
+  disk). While it is owed the sheet shows no link as the chat's, in the sheet that asked and in one opened
+  later, which stands on its retry from the first frame and asks and writes nothing by opening. The retry
+  (`GroupChatInviteLinkViewModel.retry`) makes the reset again, through the gate; its answer is the one link
+  that joins from then on and ends the debt. A failure of that reset reaches the popup and leaves the retry
+  with the reset still owed (a lost connection, the allowance, a lost race). The backend's word that this
+  person resets nothing in the chat (`.groupNotFound`, `.notAMember`, `.insufficientRole`) ends the debt, and
+  the retry then asks, as a member's does; so does a sheet opened by somebody who is no longer the owner. The
+  session's end drops the debt with the links.
+- **Why the opening does not reset by itself.** The owner confirmed the reset once, was told it failed, and
+  may open the sheet much later: a write made by opening a sheet would end every member's link at a moment
+  nobody chose. The retry is a tap.
+- **The question (RA-04).** "The current link stops working, also for people who were removed from the chat."
+  was whole while a chat had one link. A reset now ends every link of the chat, whoever asked for it, so the
+  sentence is "Every link to this chat stops working, also for people who were removed from it." (80
+  characters for 79), a new key in the seven languages, the old one removed; the six translations are
+  machine-written and **owed a native read** (`localization.md`, this date). (Superseded 2026-12-30: the
+  sentence is "Every link to this chat stops working.", short enough for the system's alert to show whole at
+  the largest type size; `design-and-ui.md` and `localization.md`, that date.)
+- **Evidence.** `GroupChatInviteLinkViewModelTests+OwedReset` (the retry resets and asks for no link; a reset
+  that fails again stays owed; a sheet opened again stands on its retry and its opening asks and writes
+  nothing; a refusal for good ends the debt, from the repeat or from a later retry; the debt is the owner's and
+  the session's), `InviteLinkSheetOverMockTests.aResetTappedOfflineIsMadeByTheRetry` over the mock backend
+  behind a connection that can be gone (`UnsteadyGroupChats`): offline, the reset and its repeat never leave,
+  both earlier links still join and the mock holds two; back online the retry leaves it one link, the one on
+  screen, and the owner's and a member's earlier links are dead, in the same sheet and in one opened again.
+  The UI walk `LilyGroupChatTests/testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt` reads the new
+  sentence in the alert.

@@ -23,7 +23,10 @@ final class SessionController {
     /// The address of a sign-up made here whose answer the form never heard (it came after the form was
     /// released, or was lost on its way): the account may stand, so its next sign-up goes on to the sign-in.
     @ObservationIgnored var unheardSignUp: String?
-    private var isSigningOut = false
+    /// Read by the slot's file, which holds a request made meanwhile to its turn's deadline.
+    private(set) var isSigningOut = false
+    /// The requests asked for while a sign-out runs: each waits for it to be over before the pool is asked.
+    @ObservationIgnored private var heldBySignOut: [CheckedContinuation<Void, Never>] = []
     /// Set while the delete-account flow runs (`beginAccountDeletion()`): the deletion job's global sign-out makes
     /// racing 401s expected, so an expired-session report must not end the session under the locked sheet or raise
     /// the popup; the flow ends the session itself through `endDeletedSession()`. Stored here, set only by the
@@ -93,6 +96,10 @@ final class SessionController {
             logger.debug(.auth, "Session changed during the restore check; the check's answer is dropped")
             // The service writes the store while it checks; a guest choice made meanwhile must be what the next launch reads.
             if state == .guest { sessionStore.save(.guest) }
+            return
+        }
+        guard !isSigningOut else {
+            logger.debug(.auth, "A sign-out is running; the restore check's answer is dropped")
             return
         }
         switch (verified, cached) {
@@ -184,21 +191,36 @@ final class SessionController {
         }
     }
 
-    /// Runs `body` as the one sign-out in flight; a second caller is turned away and does nothing. Internal for
-    /// `+AccountDeletion`.
+    /// Runs `body` as the one sign-out in flight; a second caller is turned away and does nothing. Nobody signs in
+    /// while it runs: a request still out is given up as it begins, and one asked for meanwhile is sent once it is
+    /// over (`signOutInFlightEnds()`). So every observer hears a session's end before the next session begins, and
+    /// the pool hears the sign-out before the next sign-in. Internal for `+AccountDeletion`.
     func holdingSignOutSlot(_ body: () async -> Void) async {
         guard !isSigningOut else {
             logger.debug(.auth, "Ignored sign-out: another sign-out is in progress")
             return
         }
         isSigningOut = true
-        defer { isSigningOut = false }
+        defer {
+            isSigningOut = false
+            let waiting = heldBySignOut
+            heldBySignOut = []
+            waiting.forEach { $0.resume() }
+        }
+        giveUpAttemptStillOut()
         await body()
     }
 
+    /// Returns once no sign-out is in flight. Internal for the slot's file.
+    func signOutInFlightEnds() async {
+        while isSigningOut {
+            await withCheckedContinuation { heldBySignOut.append($0) }
+        }
+    }
+
     /// Ends the session on the device: observers get a last word while the user is still signed in (a device to
-    /// unregister), then the store and the state clear before anyone is told it ended. `false` when the session changed
-    /// hands during that last word (a sign-in landed meanwhile), which stands.
+    /// unregister), then the store and the state clear before anyone is told it ended. `false` when a choice to
+    /// browse was made during that last word, which stands.
     @discardableResult
     private func endLocalSession(after preparation: (() async -> Void)? = nil) async -> Bool {
         let ending = state
@@ -209,18 +231,21 @@ final class SessionController {
     }
 
     /// The end's common tail after the observers' last word: the store clears, the state flips, `message` is logged
-    /// and observers are told it ended, in that order; `false` when the session changed hands during the last word
-    /// (a sign-in landed meanwhile), which stands. Internal for `+AccountDeletion`.
+    /// and observers are told it ended, in that order. No sign-in lands while a sign-out runs, so the state can
+    /// have changed during the last word only by a choice to browse: that stands and the pool is left alone
+    /// (`false`), and the observers are told the end all the same, since each of them had its last word.
+    /// Internal for `+AccountDeletion`.
     func settleEndedSession(from ending: SessionState, saying message: String) -> Bool {
-        guard state == ending else {
-            logger.debug(.auth, "Session changed while it was ending; the sign-out stands down")
-            return false
+        let ended = state == ending
+        if ended {
+            sessionStore.clear()
+            state = .signedOut
+            logger.info(.auth, message)
+        } else {
+            logger.debug(.auth, "Session changed while it was ending; the choice made meanwhile stands")
         }
-        sessionStore.clear()
-        state = .signedOut
-        logger.info(.auth, message)
         notifySessionEnded()
-        return true
+        return ended
     }
 
     /// Each observer's last word, one after another. Internal for `+AccountDeletion`, whose end asks for the word
@@ -244,7 +269,8 @@ final class SessionController {
     }
 
     /// A sign-in that landed for `user`: the state flips and the observers are told whether it is the one a
-    /// registration made here was waiting for. Internal for the attempts' file.
+    /// registration made here was waiting for. Never inside a sign-out: a request waits for one in flight before
+    /// it is sent, and one sent earlier was given up as the sign-out began. Internal for the attempts' file.
     func adoptSignIn(of user: AuthUser, by provider: AuthProvider) {
         let overShell = state.showsShell
         let isNewAccount = takeRegistration(completedBy: provider)

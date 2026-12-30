@@ -14,6 +14,7 @@ struct RoomMessageSenderReadMarkerTests {
 
     init() {
         sender = RoomMessageSender(repository: harness.chat,
+                                   identity: harness.identity,
                                    cache: harness.cache,
                                    activity: harness.store,
                                    catchUp: harness.catchUp,
@@ -90,6 +91,7 @@ struct RoomMessageSenderReadMarkerTests {
 
         let fresh = RealtimeHarness()
         let other = RoomMessageSender(repository: fresh.chat,
+                                      identity: fresh.identity,
                                       cache: fresh.cache,
                                       activity: fresh.store,
                                       catchUp: fresh.catchUp,

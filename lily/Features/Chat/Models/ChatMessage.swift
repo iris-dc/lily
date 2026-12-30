@@ -120,6 +120,14 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
         userID != nil && senderUserId == userID
     }
 
+    /// What the transcript draws the message under. The caller's own keeps the id of the unsent bubble it
+    /// replaces (the client id), so the transcript sees one row change rather than a row leave and another
+    /// arrive. Anybody else's stands under its own id: a client id is its sender's alone, and two senders may
+    /// use the same one.
+    func rowID(isOwn: Bool) -> String {
+        isOwn ? clientMessageId ?? id : id
+    }
+
     /// The same message with `poll` as its state: a vote's answer or a refresh replacing the counts held.
     func replacingPoll(_ poll: Poll) -> ChatMessage {
         var copy = self

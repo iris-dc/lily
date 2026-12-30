@@ -853,3 +853,64 @@ the catalog does elsewhere. Machine-written, **owed a native read** with the res
   the moment." (a game withheld while its host is suspended answers under the same code; `events.md`, this
   date). Each translation is the old one with the clause set in. Machine-written, **owed a native read**. The
   catalog holds 1,516 keys.
+
+- **Two legal paragraphs replaced in place (2026-12-29, a moderator's read of a chat; `profile-and-feedback.md`,
+  this date).** The privacy policy's "Moderation." paragraph and the terms' "Reporting and moderation"
+  paragraph take the served pages' new sentences; the old keys are gone, the new ones stand at the same
+  positions (729 and 66), and each translation is the old one with the new clauses set in, by one
+  read-modify-write over the catalog's JSON (byte-stable before and after; no other key or value moved). The
+  words follow each paragraph's own and the catalog's: a chat is «чат» / «чат» / "chat" / "czat", "discussion" in
+  French and "conversa" in Portuguese, as these two paragraphs already had it; files are «файлы» / «файли» /
+  "archivos" / "fichiers" / "pliki" / "ficheiros"; the audit log «журнал аудита» / «журнал аудиту» / "registro de
+  auditoría" / "journal d’audit" / "dziennik audytu" / "registo de auditoria"; "to keep the service safe" as
+  the paragraph's last clause has it. "A problem you ask us about" is «с проблемой, с которой вы к нам
+  обратились», "un problema que nos plantees", "un problème que vous nous soumettez" (not "signalez", which
+  is the word for a report there), "problem, z którym się do nas zwracasz", "um problema que nos apresente";
+  "a legal duty" is «требований закона» / «вимог закону» in the two languages that would not say "legal duty"
+  that way, "obligación legal", "obligation légale", "obowiązek prawny", "dever legal"; "for safety, support
+  or legal reasons" names the support as help to users in ru, uk and pl («для помощи пользователям», «для
+  допомоги користувачам», "w ramach pomocy użytkownikom") and as "asistencia", "assistance", "apoio".
+  Machine-written, **owed a native read**, Russian included (its native pass of 2026-10-15 predates these
+  sentences; the register was matched to the paragraph's own). The catalog holds 1,518 keys, before and after.
+
+## 2026-12-29, after the review: the reset's question (review finding RA-04)
+
+One key replaced, the count unchanged (1,518): "The current link stops working, also for people who were
+removed from the chat." is gone and "Every link to this chat stops working, also for people who were removed
+from it." stands in its place, since a reset ends every link of a chat. Each translation is the old one with
+its subject made "every link to this chat": «Все ссылки на этот чат перестанут работать, в том числе для тех,
+кого из него удалили.», "Todos los enlaces a este chat dejarán de funcionar, también para quienes fueron
+expulsados.", "Tous les liens vers cette discussion ne fonctionneront plus, y compris pour les personnes qui
+en ont été retirées.", «Усі посилання на цей чат перестануть працювати, зокрема й для тих, кого з нього
+видалили.», "Wszystkie linki do tego czatu przestaną działać, także dla osób z niego usuniętych.", "Todos os
+links para esta conversa deixam de funcionar, também para quem foi removido dela." Machine-written, **owed a
+native read**, Russian included. (Superseded 2026-12-30, below: the sentence is short.)
+
+## 2026-12-30: the reset's question made short, five of its titles shortened (the largest type size)
+
+Why, and the pictures: `design-and-ui.md`, this date. The catalog holds 1,518 keys, before and after; one
+read-modify-write over its JSON (byte-stable before and after; no other key or value moved);
+`scripts/l10n-check.py` passes.
+
+- **One key replaced.** "Every link to this chat stops working, also for people who were removed from it." is
+  gone and "Every link to this chat stops working." stands at its position, with the owner's sentences: «Все
+  ссылки на этот чат перестанут работать.», "Todos los enlaces a este chat dejarán de funcionar.", "Tous les
+  liens vers cette discussion cesseront de fonctionner.", «Усі посилання на цей чат перестануть працювати.»,
+  "Wszystkie linki do tego czatu przestaną działać.", "Todos os links para esta conversa deixam de
+  funcionar." The system's alert scrolls the words it has no room for and shows no sign of it: at the largest
+  type size the long sentence showed five of its six lines in English, cut where it read as finished, and two
+  of eight in Russian.
+- **Five translations of "Reset the invite link?" shortened** (the key and its English stay; the alert is its
+  one user, `AppBranding.GroupChats.InviteLink.resetConfirmation`): «Сбросить ссылку?» (was «Сбросить
+  ссылку-приглашение?», which broke as «приглашен / ие?»), «Скинути посилання?» (was «Скинути
+  посилання-запрошення?»), "Zresetować link?" (was "Zresetować link z zaproszeniem?"), "¿Restablecer el
+  enlace?" (was "¿Restablecer el enlace de invitación?"), "Réinitialiser le lien ?" (was "Réinitialiser le lien
+  d’invitation ?", whole on three lines; on two it leaves the sentence a line more). Each now asks in the words
+  of the button under it (the key "Reset link"), and the sheet's own title says that the link is an invite.
+  "Repor o link de convite?" stays: two lines, whole.
+- **What still breaks.** Spanish: "¿Restablecer" is wider than the alert's column at the largest size (311 pt
+  for 306), so the system sets the title on three lines with a hyphen of its own, "¿Restable- / cer el /
+  enlace?". "Restablecer" is the catalog's verb for a reset, on the button under the title too, and the
+  catalog's Spanish questions keep their article; left as it is.
+- Machine-written apart from the six sentences, which are the owner's; **owed a native read**, Russian
+  included.

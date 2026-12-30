@@ -44,8 +44,9 @@ extension ChatViewModel {
         }
     }
 
-    /// The caller's own stored message under the client id, as the room holds it now.
-    private func landedMessage(for clientMessageID: String) -> ChatMessage? {
-        room.message(clientMessageID: clientMessageID).flatMap { $0.isSent(by: identity.currentUserID) ? $0 : nil }
+    /// The caller's own stored message under the client id, as the room holds it now. Another member's row
+    /// under the same id is theirs, and stands for no bubble here.
+    func landedMessage(for clientMessageID: String) -> ChatMessage? {
+        room.message(clientMessageID: clientMessageID, from: identity.currentUserID)
     }
 }

@@ -27,8 +27,10 @@ implementations in `Implementations/`.
   sleep: @escaping Sleep = systemSleep, now: @escaping () -> Date = Date.init)` (2026-12-24: `sleep` is what an
   attempt's deadline waits on, `now` the clock the pause between mails is read from).
   Observable state: `state: SessionState` (read-only), `authenticatingProvider: AuthProvider.Kind?` (set by the
-  slot's file alone), `mailsAsked: [SentAuthMail: Date]` (2026-12-24). Not observed, for the extensions:
-  `flight: AuthFlight?`, `sentFlight: UUID?`, `unheardSignUp: String?` (2026-12-24). Exposed dependencies:
+  slot's file alone), `mailsAsked: [SentAuthMail: Date]` (2026-12-24), `isSigningOut: Bool` (set by
+  `holdingSignOutSlot` alone; the slot's file reads it when it makes a flight). Not observed, for the extensions:
+  `flight: AuthFlight?` (`id`, `request`, `work`, `waitsItsTurn`), `sentFlight: UUID?`, `unheardSignUp: String?`
+  (2026-12-24). Exposed dependencies:
   `authService`, `sessionStore`, `errorCenter`, `logger`, `sleep`, `now`.
 - Methods (`SessionController.swift`): `restore() async`; `@discardableResult signIn(with: AuthProvider) async -> Bool`;
   `signIn(withEmail: EmailCredentials) async -> EmailAuthResult`; `continueAsGuest()`;
@@ -43,7 +45,8 @@ implementations in `Implementations/`.
   `+EmailConfirmation` extension).
 - Extension (`lily/Core/Auth/SessionController+Slot.swift`, 2026-12-24): `authenticating<Outcome: Sendable>(_
   request: AuthRequest, busy: Outcome, _ attempt: @escaping () async -> Outcome) async -> Outcome`;
-  `dropUnansweredAttempt()`; `var answerIsHeard: Bool`.
+  `dropUnansweredAttempt()`; `giveUpAttemptStillOut()`; `var answerIsHeard: Bool`. In the main file, for the
+  slot: `signOutInFlightEnds() async`.
 - Extension (`lily/Core/Auth/SessionController+Attempts.swift`, 2026-12-24; the first two moved from the main file):
   `performSignIn(with: AuthProvider) async -> EmailAuthResult`;
   `@discardableResult report(_ error: any Error, during step: String, fallback: AppError = .unknown) -> EmailAuthResult`;
@@ -72,7 +75,9 @@ implementations in `Implementations/`.
   that throws (offline) keeps the cache; a refresh token the pool refuses mid-run reaches `endExpiredSession()` through
   `SessionExpiryReporter.onSessionExpired`, wired by the composition root (`lily/App/AppDependencies+Session.swift`). If
   `state` changed during the check the answer is dropped, and a `.guest` chosen meanwhile is
-  saved again (the service writes the store while it checks). Otherwise: the same user is verified; a pool session the
+  saved again (the service writes the store while it checks). An answer that arrives while a sign-out is in
+  flight is dropped too (a debug line, `A sign-out is running`): it signs nobody in, and the sign-out ends at
+  the pool whatever session the check found. Otherwise: the same user is verified; a pool session the
   cache missed or disagrees with sets `.signedIn` and tells observers `sessionDidRestore()`; no pool session over a cached `.signedIn`
   runs `endLocalSession()`; no pool session otherwise changes nothing (`SessionController.swift:verifyCachedSession`).
 - One authentication at a time (`SessionController.swift:authenticating`): while `authenticatingProvider` is set another
@@ -90,12 +95,19 @@ implementations in `Implementations/`.
     it (trimmed, lower-cased); anything else typed differently is another request.
   - **A different request waits its turn** (`launch`): its task first awaits the one still out, whose answer it
     drops (the task is cancelled), so the pool is never asked two things at once and the undoing of a late
-    sign-in never meets a newer one.
+    sign-in never meets a newer one. It then awaits a sign-out in flight (`signOutInFlightEnds()`), the pool's
+    part included: nothing is asked of the pool while a session is being ended, and the wait counts against the
+    step's deadline like the wait for its turn. A flight made behind either is marked
+    (`AuthFlight.waitsItsTurn`: an earlier flight had not ended, or `isSigningOut`).
   - **A request given up while it waited its turn is never sent**: after that wait the task looks at its own
     cancellation before the attempt starts (an info line, `never sent`). Given up means: its deadline passed
     while it waited (`release` cancels it), its caller went away, or its step was left.
-  - **The deadline** is `AppConfig.Auth.stepDeadline(for:)`: 20 s for the email form's steps, their follow-up
-    requests included; none for a provider that opens a sheet of its own. Past it the slot is given back, one
+  - **The deadline** of an answer is `AppConfig.Auth.stepDeadline(for:)`: 20 s for the email form's steps, their
+    follow-up requests included; none for a provider that opens a sheet of its own, once the pool is asked. The
+    wait for a turn is held to the same 20 s (`AppConfig.Auth.stepDeadline`) whatever the provider: a
+    provider's flight that `waitsItsTurn` sets the timer too, and when it fires the flight is released only if
+    it has not been sent (`sentFlight != flight.id`), never to be sent; one that was sent is waited for to its
+    end. A provider's request with nothing ahead of it sets no timer (`answers(_:)`). Past it the slot is given back, one
     popup says the answer is taking long (`AuthRequest.unansweredError`: `.authTimedOut`, or
     `.recovery(.resetUnanswered)` for a new password, which adds what to do if the pool took it), a warning
     line names the step and whether the request stays out or was never sent, and the caller hears `busy`. No
@@ -160,13 +172,25 @@ implementations in `Implementations/`.
   (`SessionController+Attempts.swift:nextMailDate`, `SessionController+EmailConfirmation.swift:resendConfirmationCode`,
   `SessionController+PasswordReset.swift:requestPasswordReset`).
 - One sign-out at a time (`SessionController.swift:holdingSignOutSlot`, `isSigningOut`); a second caller does nothing.
+- Nobody signs in while a sign-out runs (`SessionController.swift:holdingSignOutSlot`,
+  `SessionController+Slot.swift:giveUpAttemptStillOut`, `launch`). As the slot is taken, a request still out is
+  given up whether or not a caller waits for it (its task is cancelled, an info line, `a session is ending`):
+  one still waiting its turn is never sent, and a sign-in the pool answers afterwards is undone
+  (`undoLateSignIn`). A request asked for while the slot is held is sent once it is free; the waiters are
+  continuations (`heldBySignOut`) resumed as the slot is given back. So `adoptSignIn` never runs between an
+  end's last word and `sessionDidEnd()`, whoever signs in (another account, or the same person on the landing
+  a sign-out drew), and the pool hears the sign-out before the next sign-in.
+- Every last word is followed by the end (`SessionController.swift:settleEndedSession`): the only change of
+  `state` an end's last word can meet is `continueAsGuest()` from `.signedOut`. That choice stands (the store
+  and the state are left, a debug line, the pool is not told) and observers hear `sessionDidEnd()` all the
+  same, so what an observer shut in its last word opens again.
 - Sign-out order (`SessionController.swift:signOut(after:)`, `endLocalSession(after:)`): await every observer's
-  `sessionWillEnd()` while still signed in; then, only if `state` is unchanged, `sessionStore.clear()`,
+  `sessionWillEnd()` while still signed in; then `sessionStore.clear()`,
   `state = .signedOut`, `sessionDidEnd()` to observers; last `authService.signOut(.userSignedOut(account:))`, whose
   failure is only logged. The account is the ending user's address, read before the session is ended: the store
   is empty by the time the pool is told, and the service pays what that account still owes of a password reset
-  by it ([Implementations](./Implementations/EGM.md); 2026-12-24, the third look's must-fix 1). A
-  sign-in that landed during the last word stands: `endLocalSession()` answers `false` and `signOut()` skips the pool.
+  by it ([Implementations](./Implementations/EGM.md); 2026-12-24, the third look's must-fix 1). When a
+  choice to browse was made during the last word, `endLocalSession()` answers `false` and `signOut()` skips the pool.
 - A caller's preparation (2026-12-04): `signOut(after:)` hands `preparation` to `endLocalSession(after:)`, which
   starts it in a `Task` before the last word (only when there is one), awaits `notifySessionWillEnd()` and then
   the task, and only then settles the end. The preparation and the last word run side by side and the session
@@ -192,7 +216,7 @@ implementations in `Implementations/`.
   otherwise, inside `holdingSignOutSlot`, `endLocalSession()`, then `AppError.sessionExpired` is reported unless it is
   already the current popup, then `authService.signOut(.unasked)` through the shared `signOutOfPool(_:)` (an expired
   session pays nothing of what its account owes: it cannot ask the pool for anything), whose failure is only
-  logged. A report while a sign-out runs is turned away; one whose session changed hands during the last word stands down.
+  logged. A report while a sign-out runs is turned away.
 - Account deletion (the deletion contract; `SessionController+AccountDeletion.swift:endDeletedSession`): `beginAccountDeletion()` sets
   a stand-down under which `endExpiredSession()` ends nothing and shows no popup (the job's global sign-out makes
   racing 401s expected while the locked sheet is up; the flow owns the end); `cancelAccountDeletion()` lifts it.
@@ -202,7 +226,7 @@ implementations in `Implementations/`.
   `.accountDeleted(account:)` (clearing local tokens, and striking what the account owed of a password reset
   without asking the pool: the backend ends a deleted account's sessions itself; refusal only logged); it reports
   nothing to `ErrorCenter` and always lifts the stand-down, with-nobody-signed-in
-  included (a debug line). The changed-hands guard stands down like `endLocalSession`'s. The three methods
+  included (a debug line). The end settles through the same `settleEndedSession` as a sign-out's. The three methods
   are the `AccountDeletionSession` protocol (2026-11-07), so `DeleteAccountViewModel` never names the concrete controller.
 - `performSignIn` (through `adoptSignIn(of:by:)` since 2026-12-24): success reads `state.showsShell` before the
   change, sets `state = .signedIn` and, in the same
@@ -361,6 +385,40 @@ implementations in `Implementations/`.
   the last word said and the preparation held the state is still signed in, and releasing it ends the session
   with one `sessionDidEnd()`; that a second sign-out while one is in flight is turned away before its
   preparation is `SessionObserverTests.aSignOutTurnedAwayNeverRunsItsPreparation`, 2026-12-04).
+- Nobody signs in inside a sign-out: `lilyTests/Auth/SessionControllerSignOutSlotTests.swift` (a sign-in asked
+  for during a held last word is sent once the sign-out is over, for the same account and for another, each
+  observer hearing the end with nobody signed in and the pool hearing the sign-out first; a request the pool was
+  asked earlier signs nobody in when it answers inside the last word; one given up while it waited is never
+  sent; a restore answer inside a sign-out is dropped; a choice to browse inside a last word stands and the end
+  is still told). Over the mock composition root and the app's own observers:
+  `lilyTests/App/AppDependenciesHandOverTests.swift` (the second account finds no cached room, no unread
+  mark, no unsent bubble, no list of Home, Explore or Mine and no held invite link of the first, and the shell
+  is built anew; the same person signing in again stays signed in and reads their rooms). The loader and the
+  disk cache open again, after a sign-in asked for inside a last word and after a choice to browse made
+  inside one: `lilyTests/Chat/AttachmentHandOverTests.swift`.
+- The slot is held through the pool's part of a sign-out, the stretch a person can act in (the session has
+  ended on the device, the landing takes touches): `lilyTests/Auth/SessionControllerPoolSignOutTests.swift`,
+  over a `FakeAuthService` whose sign-out is parked at the pool (`holdsSignOut`). A sign-in asked for there is
+  sent once the pool has answered, and also once it has refused; a second sign-out is turned away before its
+  preparation and lets a waiting request through no sooner; the launch check's answer signs nobody in; the
+  email form's sign-in past its deadline is given back with the popup and never sent, and the same tap again
+  is sent once the pool has answered; Apple's and Google's the same
+  (`aProviderSignInPastTheDeadlineBehindThePoolIsNeverSentAndTheNextTapIs`), while one sent after its turn
+  outlasts the deadline and one with nothing ahead sets none. Over the mock composition root on such a pool:
+  `AppDependenciesHandOverTests.anotherAccountSigningInWhileThePoolIsBeingToldFindsNothingOfTheFirst`
+  (`lilyTests/App/AppDependenciesHandOverTests+Pool.swift`). Each of them fails when `signOut(after:)` tells
+  the pool after `holdingSignOutSlot` has returned.
+- The slot over the other ends and the other requests: `lilyTests/Auth/SessionControllerSlotEndsTests.swift`.
+  A sign-in asked for while the pool is told of an expired session's end or a deleted account's, or inside the
+  last word of the end the restore brings, is sent once that end is over; a sign-up, a confirmation, a new
+  password and a reset's request still out when a sign-out begins are answered by the pool and sign nobody in;
+  a request that wakes into a second sign-out goes on waiting, is given up by it and is never sent.
+- Every store of the root at a hand-over: `lilyTests/App/AppDependenciesHandOverTests+Stores.swift` names
+  twenty-seven (the chat's, the lists, Mine, the inbox, the profile, the account, the block list, the coaches'
+  stores and caches, the packs, Premium with its card and welcome, the interests page, a tournament's page, the
+  two invite links, the device registration and the list snapshots as files on disk), fills each for an account
+  that registered here, and both hand-over tests find none holding anything when the end has been told and
+  none once the second account is in. A push mute is the device's and stays.
 - The reset and the taken address (2026-12-23; the taken address rewritten 2026-12-24):
   `lilyTests/Auth/SessionControllerPasswordResetTests.swift` (asking),
   `SessionControllerPasswordResetConfirmTests.swift` (confirming: the sign-in after it, the refusals, the expired

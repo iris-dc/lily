@@ -29,9 +29,8 @@ final class MockGroupChatRepository: GroupChatRepository {
     let logger: any Logging
     private let now: () -> Date
     private var creations: [String: Creation] = [:]
-    /// The invite token of each chat that has one: the fixtures' from the start, any other chat's from the first time
-    /// a member asks for its link.
-    var inviteTokens = MockGroupChatFixtures.inviteTokens
+    /// The links of each chat that join, oldest first: the fixtures' from the start, and one more for every ask.
+    var inviteLinks = MockGroupChatFixtures.inviteLinks
 
     init(groups: MockGroupRepository,
          events: MockEventRepository? = nil,
